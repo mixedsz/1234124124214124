@@ -72,7 +72,7 @@ function ProductEditor({ product, onClose }: { product: Product; onClose: () => 
   });
   const save = () => run('save', async () => {
     await api('/api/admin/products', { id: product.id, description: text === (product.tebexDescription ?? '') ? null : text, images });
-    return 'Saved. It can take a minute to show on the website.';
+    return 'Saved and checked. Open the page to see it.';
   });
   const reset = () => run('reset', async () => {
     if (!window.confirm('Go back to the description and pictures from Tebex?')) return '';

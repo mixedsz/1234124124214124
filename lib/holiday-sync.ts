@@ -1,7 +1,7 @@
 import 'server-only';
 import { cachedJson, readJson, writeJson } from '@/lib/store';
 import { discord } from '@/lib/discord';
-import { Coupon, createCoupon, createGiftCard, deleteCoupon, tebexAdmin } from '@/lib/tebex-admin';
+import { createCoupon, createGiftCard, deleteCoupon } from '@/lib/tebex-admin';
 import {
   cleanSettings, currentOccurrence, endMoment, findHoliday, HolidayPublic, HolidayRecord, HolidayRecords, HolidaySettings,
 } from '@/lib/holidays';
@@ -56,10 +56,6 @@ export async function syncHoliday(): Promise<HolidayRecord | null> {
       if (record.couponId) await deleteCoupon(record.couponId);
       delete record.code; delete record.couponId; delete record.percent;
       if (choice.discount) {
-        const existing = await tebexAdmin<Coupon[]>('GET', '/coupons');
-        if (Array.isArray(existing) && existing.some(c => c.code?.toUpperCase() === now.code)) {
-          throw new Error(`Your Tebex store already has a coupon called ${now.code}. Delete it there first.`);
-        }
         const coupon = await createCoupon({ code: now.code, type: 'percentage', value: choice.discount, expires, note: `${now.holiday.name} (automatic)` });
         Object.assign(record, { code: now.code, couponId: coupon.id, percent: choice.discount });
       }

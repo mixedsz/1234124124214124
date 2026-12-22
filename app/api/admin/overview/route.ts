@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
 import { getPackages } from '@/lib/tebex';
-import { tebexAdmin } from '@/lib/tebex-admin';
+import { listCoupons, tebexAdmin } from '@/lib/tebex-admin';
 import { productEdits } from '@/lib/products';
 
 export const dynamic = 'force-dynamic';
 
-const attempt = async (path: string) => {
+const attempt = async (work: Promise<unknown>) => {
   try {
-    const data = await tebexAdmin<unknown>('GET', path);
+    const data = await work;
     return { data: Array.isArray(data) ? data : [] };
   } catch (err) {
     return { error: (err as Error).message };
@@ -18,7 +18,7 @@ const attempt = async (path: string) => {
 export async function GET(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
-  const [payments, coupons, products, edits] = await Promise.all([attempt('/payments?limit=100'), attempt('/coupons'), getPackages(), productEdits()]);
+  const [payments, coupons, products, edits] = await Promise.all([attempt(tebexAdmin('GET', '/payments?limit=100')), attempt(listCoupons()), getPackages(), productEdits()]);
   const set = (name: string) => !!process.env[name];
   return NextResponse.json({
     payments,

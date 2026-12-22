@@ -40,7 +40,14 @@ export const cachedJson = <T,>(pathname: string): Promise<T | null> =>
 
 export async function writeJson(pathname: string, data: unknown): Promise<void> {
   const options = { access: 'public', addRandomSuffix: false, contentType: 'application/json' };
-  await put(`${pathname}.v/${Date.now()}.json`, JSON.stringify(data), options as Parameters<typeof put>[2]);
+  const text = JSON.stringify(data);
+  const { url } = await put(`${pathname}.v/${Date.now()}.json`, text, options as Parameters<typeof put>[2]);
+  // Read it back before anyone is told "Saved"
+  const check = await fetch(url, { cache: 'no-store' });
+  if (!check.ok || (await check.text()) !== text) {
+    await del(url).catch(() => {});
+    throw new Error(`${pathname} was not saved correctly`);
+  }
   revalidateTag(pathname, { expire: 0 });
 }
 

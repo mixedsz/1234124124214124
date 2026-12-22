@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
 import { readAllDocs, writeAllDocs } from '@/lib/docs/store';
+import { toMarkdown } from '@/lib/docs/import';
+import { githubReady, removeDocFromGitHub, saveDocToGitHub } from '@/lib/github';
 import { BUILT_IN_DOCS, cleanContent, toId } from '@/lib/docs/types';
 
 export const dynamic = 'force-dynamic';
@@ -9,6 +11,12 @@ export async function GET(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   return NextResponse.json({ docs: await readAllDocs(), builtIn: BUILT_IN_DOCS, ai: !!process.env.ANTHROPIC_API_KEY });
+}
+
+// The website's own copy is already saved by now, so a GitHub problem is reported, not fatal
+async function copyToGitHub(work: () => Promise<void>): Promise<'saved' | 'off' | string> {
+  if (!githubReady()) return 'off';
+  try { await work(); return 'saved'; } catch (err) { console.error('[Docs GitHub]', err); return (err as Error).message; }
 }
 
 // Body: { action: 'save' | 'publish' | 'unpublish' | 'delete', slug, content?, isNew? }
@@ -39,17 +47,19 @@ export async function POST(req: NextRequest) {
         publishedAt: publish ? now : existing?.publishedAt ?? null,
       };
       await writeAllDocs(existing ? docs.map(d => (d.slug === slug ? record : d)) : [...docs, record]);
-      return NextResponse.json({ doc: record });
+      const github = publish ? await copyToGitHub(() => saveDocToGitHub(slug, toMarkdown(content))) : 'off';
+      return NextResponse.json({ doc: record, github });
     }
 
     if (!existing) return NextResponse.json({ error: 'Page not found.' }, { status: 404 });
     if (body.action === 'unpublish') {
       const record = { ...existing, published: null, publishedAt: null, updatedAt: now };
       await writeAllDocs(docs.map(d => (d.slug === slug ? record : d)));
-      return NextResponse.json({ doc: record });
+      return NextResponse.json({ doc: record, github: await copyToGitHub(() => removeDocFromGitHub(slug)) });
     }
     if (body.action === 'delete') {
       await writeAllDocs(docs.filter(d => d.slug !== slug));
+      await copyToGitHub(() => removeDocFromGitHub(slug));
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });

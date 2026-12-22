@@ -26,7 +26,7 @@ function Coupons() {
       // The code works through the end of the chosen day, in your time zone
       const expires = form.expires ? new Date(`${form.expires}T23:59:59`).toISOString() : '';
       await api('/api/admin/coupons', { ...form, expires });
-      setMessage({ kind: 'ok', text: `${form.code.toUpperCase()} is live in Tebex and works at checkout.` });
+      setMessage({ kind: 'ok', text: `${form.code.toUpperCase()} is in your Tebex store, checked just now.` });
       setForm(EMPTY); await reload();
     } catch (err) { setMessage({ kind: 'error', text: (err as Error).message }); }
     setBusy('');
@@ -83,7 +83,7 @@ function GiftCards() {
     e.preventDefault(); setBusy('create'); setMessage(null);
     try {
       const { card } = await api<{ card: GiftCard }>('/api/admin/gift-cards', { amount, note });
-      setMessage({ kind: 'ok', text: `Gift card created: ${card.code}` });
+      setMessage({ kind: 'ok', text: `Gift card created and confirmed in Tebex: ${card.code}` });
       setAmount(''); setNote(''); await reload();
     } catch (err) { setMessage({ kind: 'error', text: (err as Error).message }); }
     setBusy('');

@@ -46,7 +46,7 @@ function cleanMarkdown(text: string): string {
     .replace(/\n{3,}/g, '\n\n'));
 }
 
-interface Parsed { title: string; meta: Record<string, string>; intro: string; sections: { title: string; body: string }[] }
+interface Parsed { title: string; meta: Record<string, string>; intro: string; sections: { id?: string; title: string; body: string }[] }
 
 function parse(raw: string): Parsed {
   let text = raw.trim();
@@ -64,7 +64,7 @@ function parse(raw: string): Parsed {
 
   let title = meta.title ?? '';
   const intro: string[] = [];
-  const sections: { title: string; lines: string[] }[] = [];
+  const sections: { id?: string; title: string; lines: string[] }[] = [];
   let code = '';
   for (const line of text.split('\n')) {
     const f = line.match(/^\s*(`{3,}|~{3,})/);
@@ -72,11 +72,11 @@ function parse(raw: string): Parsed {
     const h = code ? null : line.match(/^(#{1,6})\s+(.*?)\s*#*$/);
     if (h?.[1].length === 1 && !title) { title = h[2]; continue; }
     if (h?.[1].length === 1 && h[2] === title) continue;
-    if (h && h[1].length <= 2) { sections.push({ title: h[2].replace(/[*`]/g, ''), lines: [] }); continue; }
+    if (h && h[1].length <= 2) { const id = h[2].match(/\s*\{#([\w-]+)\}$/); sections.push({ id: id?.[1], title: h[2].slice(0, id?.index).replace(/[*`]/g, ''), lines: [] }); continue; }
     // Our pages only use one size of heading inside a section
     (sections.at(-1)?.lines ?? intro).push(h ? `### ${h[2]}` : line);
   }
-  return { title: title.replace(/[*`]/g, '').trim(), meta, intro: intro.join('\n').trim(), sections: sections.map(s => ({ title: s.title, body: s.lines.join('\n').trim() })) };
+  return { title: title.replace(/[*`]/g, '').trim(), meta, intro: intro.join('\n').trim(), sections: sections.map(s => ({ id: s.id, title: s.title, body: s.lines.join('\n').trim() })) };
 }
 
 // "Documentation" lists on a start page that only link to the pages being imported
@@ -85,15 +85,22 @@ const onlyLinks = (body: string) => {
   return lines.length > 0 && lines.every(l => /^(\s*[-*]\s+\[|\s*\|)/.test(l)) && lines.filter(l => /\]\(/.test(l)).length >= lines.length - 2;
 };
 
+/** The reverse of parsePages: one page as a Markdown file that can be imported again. */
+export function toMarkdown(d: DocContent): string {
+  const line = (s: string) => s.replace(/\s*\n\s*/g, ' ');
+  const head = [`title: ${line(d.title)}`, `emoji: ${d.emoji}`, `tagline: ${line(d.tagline)}`, `labels: ${d.badges.join(', ')}`, `card: ${line(d.cardDesc)}`, ...(d.productId ? [`product: ${d.productId}`] : [])];
+  return `---\n${head.join('\n')}\n---\n\n${d.sections.map(s => `## ${line(s.title)}${s.id === toId(s.title) ? '' : ` {#${s.id}}`}\n\n${s.body.trim()}`).join('\n\n')}\n`;
+}
+
 export function parsePages(pages: ImportPage[]): DocContent {
   const parsed = pages.map(p => ({ ...parse(p.text), url: p.url, name: p.name })).filter(p => p.intro || p.sections.length);
   if (parsed.length === 0) throw new Error('No documentation text was found.');
   const [first, ...rest] = parsed;
 
   let sections: { id: string; title: string; body: string }[];
-  const add = (title: string, body: string) => ({ id: toId(title), title, body });
+  const add = (title: string, body: string, id?: string) => ({ id: id ?? toId(title), title, body });
   if (rest.length === 0) {
-    sections = [...(first.intro && first.sections.length !== 0 ? [add('Overview', first.intro)] : []), ...first.sections.map(s => add(s.title, s.body))];
+    sections = [...(first.intro && first.sections.length !== 0 ? [add('Overview', first.intro)] : []), ...first.sections.map(s => add(s.title, s.body, s.id))];
     if (sections.length === 0) sections = [add('Overview', first.intro)];
     // An intro and a separate Overview belong together
     if (sections.length > 1 && sections[0].id === 'overview' && sections[1].id === 'overview') {
@@ -118,6 +125,7 @@ export function parsePages(pages: ImportPage[]): DocContent {
     tagline,
     badges: (meta.labels || 'FiveM').split(','),
     cardDesc: meta.card || tagline.slice(0, 140),
+    productId: meta.product,
     sections: sections.map(s => ({ ...s, body: relink(s.body).trim() })),
   });
 }

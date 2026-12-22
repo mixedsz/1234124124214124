@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ExternalLink, FileText, FolderInput, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, Download, ExternalLink, FileText, FolderInput, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { DocsArticle } from '@/components/docs-article';
 import { basicDoc, niceTitle } from '@/lib/docs/basic';
-import { ImportPage, parsePages } from '@/lib/docs/import';
+import { ImportPage, parsePages, toMarkdown } from '@/lib/docs/import';
 import { claudePrompt } from '@/lib/docs/prompt';
 import { scanZip, ScriptScan } from '@/lib/docs/scan';
 import { DocContent, DocRecord, toId } from '@/lib/docs/types';
@@ -265,6 +265,14 @@ function Editor({ start, onClose }: { start: Editing; onClose: () => void }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
+  const download = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([toMarkdown(doc)], { type: 'text/markdown' }));
+    a.download = `${slug || 'page'}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
   const set = (patch: Partial<DocContent>) => setDoc(d => ({ ...d, ...patch }));
   const setSection = (i: number, patch: Partial<DocContent['sections'][0]>) => set({ sections: doc.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const move = (i: number, by: number) => { const next = [...doc.sections]; [next[i], next[i + by]] = [next[i + by], next[i]]; set({ sections: next }); };
@@ -273,13 +281,16 @@ function Editor({ start, onClose }: { start: Editing; onClose: () => void }) {
     if (action === 'delete' && !window.confirm(`Delete "${doc.title}" for good? This can't be undone.`)) return;
     setBusy(action); setMessage(null);
     try {
-      const r = await api<{ doc?: DocRecord }>('/api/admin/docs', { action, slug, content: doc, isNew });
+      const r = await api<{ doc?: DocRecord; github?: string }>('/api/admin/docs', { action, slug, content: doc, isNew });
       if (action === 'delete') { onClose(); return; }
       if (r.doc) {
         if (action !== 'unpublish') { setDoc(r.doc.draft); setSaved(r.doc.draft); }
         setSlug(r.doc.slug); setIsNew(false); setPublished(!!r.doc.published);
       }
-      setMessage({ kind: 'ok', text: { save: published ? 'Edits saved. Visitors still see the published version until you publish again.' : 'Draft saved. Only you can see it.', publish: `Published at flakedev.com/docs/${r.doc?.slug}`, unpublish: 'Taken offline. It is a draft again.' }[action] });
+      const text = { save: published ? 'Edits saved. Visitors still see the published version until you publish again.' : 'Draft saved. Only you can see it.', publish: `Published at flakedev.com/docs/${r.doc?.slug}`, unpublish: 'Taken offline. It is a draft again.' }[action];
+      const failed = action === 'publish' && !!r.github && r.github !== 'off' && r.github !== 'saved';
+      const copy = failed ? ` The page is live, but the GitHub copy failed: ${r.github}` : action === 'publish' && r.github === 'saved' ? '. A copy is saved in your GitHub repo.' : '';
+      setMessage({ kind: failed ? 'info' : 'ok', text: text + copy });
     } catch (e) { setMessage({ kind: 'error', text: (e as Error).message }); }
     setBusy('');
   };
@@ -290,6 +301,7 @@ function Editor({ start, onClose }: { start: Editing; onClose: () => void }) {
         <button onClick={() => { if (!dirty || window.confirm('Leave without saving your changes?')) onClose(); }} className="flex items-center gap-1.5 text-sm text-neutral-400 hover:text-white"><ArrowLeft className="w-4 h-4" /> All pages</button>
         <div className="flex gap-2 flex-wrap">
           <Button className="xl:hidden" onClick={() => setPane(p => (p === 'edit' ? 'preview' : 'edit'))}>{pane === 'edit' ? 'Preview' : 'Edit'}</Button>
+          <Button onClick={download}><Download className="w-4 h-4" /> Download</Button>
           <Button busy={busy === 'save'} disabled={!!busy || !dirty || !slug} onClick={() => act('save')}>{published ? 'Save edits' : 'Save draft'}</Button>
           <Button kind="primary" busy={busy === 'publish'} disabled={!!busy || !slug} onClick={() => act('publish')}>{published ? 'Publish changes' : 'Publish'}</Button>
         </div>

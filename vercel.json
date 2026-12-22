@@ -11,5 +11,10 @@
       "path": "/api/holiday/sync",
       "requestMethod": "GET"
     }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "docs-content": false
+    }
   }
 }

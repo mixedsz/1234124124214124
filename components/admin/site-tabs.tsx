@@ -113,7 +113,37 @@ export function DiscordBot() {
 }
 
 export function Website() {
-  return <div className="grid lg:grid-cols-2 gap-6 items-start"><ShowcaseVideo /><FeaturedServers /></div>;
+  return <div className="space-y-6"><SystemCheck /><div className="grid lg:grid-cols-2 gap-6 items-start"><ShowcaseVideo /><FeaturedServers /></div></div>;
+}
+
+interface CheckResult { name: string; status: 'ok' | 'fail' | 'off'; detail: string }
+const CHECK_LOOK = {
+  ok: ['Works', 'bg-green-500/10 text-green-300'],
+  fail: ['Problem', 'bg-red-500/10 text-red-300'],
+  off: ['Not set up', 'bg-neutral-800 text-neutral-400'],
+};
+
+function SystemCheck() {
+  const [checks, setChecks] = useState<CheckResult[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const run = async () => {
+    setBusy(true); setProblem(''); setChecks(null);
+    try { setChecks((await api<{ checks: CheckResult[] }>('/api/admin/check', {})).checks); } catch (e) { setProblem((e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <Card title="Is everything working?" action={<Button kind="primary" busy={busy} onClick={run}>{busy ? 'Checking' : 'Check everything'}</Button>}>
+      <p className="text-sm text-neutral-400">Really saves a test file, and creates and deletes a 1% test discount code in Tebex. It&apos;s never shown on your website.</p>
+      {problem && <div className="mt-4"><Notice kind="error">{problem}</Notice></div>}
+      {checks && <ul className="divide-y divide-neutral-800 mt-4">{checks.map(c => (
+        <li key={c.name} className="flex items-start gap-4 py-3 text-sm">
+          <span className={`w-24 flex-shrink-0 text-center text-xs font-medium px-2 py-1 rounded-md ${CHECK_LOOK[c.status][1]}`}>{CHECK_LOOK[c.status][0]}</span>
+          <div className="min-w-0"><p className="text-white font-medium">{c.name}</p><p className="text-neutral-400 mt-0.5 break-words">{c.detail}</p></div>
+        </li>
+      ))}</ul>}
+    </Card>
+  );
 }
 
 function ShowcaseVideo() {
