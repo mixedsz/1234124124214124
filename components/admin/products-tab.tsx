@@ -9,7 +9,7 @@ type Product = OverviewData['products'][number];
 const TEBEX = 'https://creator.tebex.io/packages';
 
 export function Products() {
-  const { data, error, reload } = useLoad<OverviewData>('/api/admin/overview');
+  const { data, error, reload } = useLoad<Pick<OverviewData, 'products'>>('/api/admin/overview?part=products');
   const [editing, setEditing] = useState<Product | null>(null);
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!data) return <Loading />;

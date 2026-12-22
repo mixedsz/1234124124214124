@@ -2,7 +2,7 @@ import { del, list, put } from '@vercel/blob';
 import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
-import { discord, DiscordError, GUILD_ID, readBotConfig } from '@/lib/discord';
+import { discord, DiscordError, findGuild, readBotConfig } from '@/lib/discord';
 import { checkGitHub, githubReady } from '@/lib/github';
 import { createCoupon, deleteCoupon, listCoupons, tebexAdmin } from '@/lib/tebex-admin';
 import { getPackages } from '@/lib/tebex';
@@ -43,13 +43,14 @@ async function bot(): Promise<string> {
     discord<{ name: string; interactions_endpoint_url: string | null }>('GET', '/applications/@me'),
     readBotConfig(),
   ]);
-  await discord('GET', `/guilds/${GUILD_ID}/channels`);
-  if (!config || !app.interactions_endpoint_url) return `${app.name} is in your server, but not turned on yet. Do that in the Discord bot tab.`;
+  const { guild } = await findGuild();
+  if (!guild) throw new Error(`${app.name} isn't in any Discord server. Add it in the Discord bot tab.`);
+  if (!config || !app.interactions_endpoint_url) throw new Error(`${app.name} is in ${guild.name}, but not turned on yet. Do that in the Discord bot tab.`);
   await discord('GET', `/channels/${config.channelId}/messages/${config.promptMessageId}`).catch(err => {
     if (err instanceof DiscordError && err.status === 404) throw new Error('The review embed is gone from its channel. Repost it in the Discord bot tab.');
     throw err;
   });
-  return `${app.name} is connected and the review embed is in place.`;
+  return `${app.name} is connected in ${guild.name} and the review embed is in place.`;
 }
 
 // Really tries each connection. Only touches temporary test data, which it removes again.

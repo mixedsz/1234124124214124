@@ -11,8 +11,11 @@ export async function api<T>(url: string, body?: unknown, method?: string): Prom
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
+      // Never spin forever. Writing docs with AI is the only slow job
+      signal: AbortSignal.timeout(url.includes('/generate') ? 310_000 : 45_000),
     });
-  } catch {
+  } catch (e) {
+    if ((e as Error).name === 'TimeoutError') throw new Error('No answer after 45 seconds. Refresh the page and try again.');
     throw new Error('Could not reach the website. Check your connection and try again.');
   }
   const data = await res.json().catch(() => ({}));

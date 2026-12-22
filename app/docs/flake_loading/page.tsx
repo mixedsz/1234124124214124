@@ -285,7 +285,7 @@ export default function FlakeLoadingDocsPage() {
   "socials": [
     {
       "label": "Discord",
-      "link": "https://discord.gg/flakedev",
+      "link": "https://discord.gg/yourserver",
       "icon": "fab fa-discord",
       "color": "linear-gradient(125.11deg, #5c8ed0 29.36%, #5c8ed0 90.83%)"
     }

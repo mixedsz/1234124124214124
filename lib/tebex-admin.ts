@@ -3,6 +3,11 @@ import 'server-only';
 // Tebex Plugin API: the only official way to manage a store from outside.
 // https://docs.tebex.io/plugin/endpoints
 export async function tebexAdmin<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const data = await request(method, path, body);
+  return (data?.data ?? data) as T;
+}
+
+async function request(method: string, path: string, body?: unknown) {
   const secret = process.env.TEBEX_SECRET_KEY;
   if (!secret) throw new Error('Add TEBEX_SECRET_KEY in Vercel first.');
   const res = await fetch(`https://plugin.tebex.io${path}`, {
@@ -10,11 +15,18 @@ export async function tebexAdmin<T>(method: string, path: string, body?: unknown
     headers: { 'X-Tebex-Secret': secret, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
-  });
-  if (res.status === 204) return undefined as T;
+    signal: AbortSignal.timeout(12_000),
+  }).catch(() => { throw new Error('Tebex took too long to answer. Try again in a minute.'); });
+  if (res.status === 429) throw new Error('Tebex is limiting requests right now. Wait a minute and try again.');
+  if (res.status === 204) return undefined;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error_message ?? data.message ?? data.error ?? `Tebex returned an error (HTTP ${res.status}).`);
-  return (data?.data ?? data) as T;
+  if (!res.ok) {
+    if (res.status === 403) throw new Error('Tebex did not accept TEBEX_SECRET_KEY. It should be the secret key of your game server in Tebex.');
+    // Show every problem Tebex reports, not just the first
+    const all = data.errors && typeof data.errors === 'object' ? Object.values(data.errors).flat().filter(x => typeof x === 'string').join(' ') : '';
+    throw new Error(all || data.error_message || data.message || (typeof data.error === 'string' && data.error) || `Tebex returned an error (HTTP ${res.status}).`);
+  }
+  return data;
 }
 
 export interface Coupon { id: number; code: string; discount?: { type?: string; percentage?: number | string; value?: number | string } }
@@ -36,23 +48,21 @@ export interface NewCoupon {
 
 const utc = (d: Date) => d.toISOString().slice(0, 19).replace('T', ' ');
 
-/** Every coupon: Tebex hands them out 25 at a time. */
+/** Every coupon. Tebex hands them out 25 at a time, so the rest are fetched together. */
 export async function listCoupons(): Promise<Coupon[]> {
-  const all: Coupon[] = [];
-  for (let page = 1; page <= 20; page++) {
-    const batch = await tebexAdmin<Coupon[]>('GET', `/coupons?page=${page}`);
-    const fresh = Array.isArray(batch) ? batch.filter(c => !all.some(x => x.id === c.id)) : [];
-    all.push(...fresh);
-    if (fresh.length < 25) break;
-  }
-  return all;
+  const first = await request('GET', '/coupons?page=1');
+  const last = Math.min(10, Number(first?.pagination?.lastPage) || 1);
+  const rest = await Promise.all(Array.from({ length: last - 1 }, (_, i) => request('GET', `/coupons?page=${i + 2}`)));
+  const all = [first, ...rest].flatMap(p => (Array.isArray(p?.data) ? (p.data as Coupon[]) : []));
+  return [...new Map(all.map(c => [c.id, c])).values()];
 }
 
 /** Creates a code, then looks it up in Tebex to be sure it exists with the right discount. */
 export async function createCoupon(c: NewCoupon): Promise<Coupon> {
-  if ((await listCoupons()).some(x => x.code?.toUpperCase() === c.code)) throw new Error(`Your Tebex store already has a code called ${c.code}.`);
+  const same = (x: Coupon) => x.code?.toUpperCase() === c.code;
+  if ((await listCoupons()).some(same)) throw new Error(`Your Tebex store already has a code called ${c.code}.`);
   await postCoupon(c);
-  const made = (await listCoupons()).find(x => x.code?.toUpperCase() === c.code);
+  const made = (await listCoupons()).find(same);
   if (!made) throw new Error(`Tebex accepted ${c.code}, but it isn't in your coupon list. Check your Tebex dashboard before sharing it.`);
   const value = Number(c.type === 'percentage' ? made.discount?.percentage : made.discount?.value);
   if (Number.isFinite(value) && value !== c.value) {
@@ -62,21 +72,30 @@ export async function createCoupon(c: NewCoupon): Promise<Coupon> {
   return made;
 }
 
-const postCoupon = (c: NewCoupon) =>
-  tebexAdmin<unknown>('POST', '/coupons', {
+// Tebex's docs mark most of these as optional, but the live API rejects a coupon when some
+// are missing (even the discount type that isn't used), so every field is always sent.
+const postCoupon = (c: NewCoupon) => {
+  const today = new Date().toISOString().slice(0, 10);
+  return tebexAdmin<unknown>('POST', '/coupons', {
     code: c.code,
     effective_on: 'basket',
+    packages: [],
+    categories: [],
     discount_type: c.type,
-    ...(c.type === 'percentage' ? { discount_percentage: c.value } : { discount_amount: c.value }),
+    discount_amount: c.type === 'amount' ? c.value : 0,
+    discount_percentage: c.type === 'percentage' ? c.value : 0,
     redeem_unlimited: c.uses ? 'false' : 'true',
-    ...(c.uses && { expire_limit: c.uses }),
+    expire_limit: c.uses ?? 1,
     expire_never: c.expires ? 'false' : 'true',
-    ...(c.expires && { expire_date: utc(c.expires) }),
+    expire_date: c.expires ? utc(c.expires) : today,
+    start_date: today,
     basket_type: c.subscriptions ? 'both' : 'single',
     minimum: 0,
+    discount_application_method: 0,
     redeem_limit: c.perCustomer ?? 0,
     note: c.note ?? 'Created in the website admin panel',
   });
+};
 
 export const deleteCoupon = (id: number) => tebexAdmin<void>('DELETE', `/coupons/${id}`);
 

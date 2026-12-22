@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { Menu, X, ShoppingCart, ChevronDown, LogOut, User, Loader2, Package, LayoutDashboard } from 'lucide-react';
+import { HolidayLights } from '@/components/holiday-layer';
 import { useBasket } from '@/contexts/basket-context';
 import { useCurrency } from '@/contexts/currency-context';
 import { createBasket, getAuthUrl } from '@/lib/tebex';
@@ -83,9 +84,9 @@ export function Header() {
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
-    fetch(`https://discord.com/api/v9/invites/flakedev?with_counts=true`, { signal: controller.signal })
+    fetch('/api/discord-members', { signal: controller.signal })
       .then(r => r.json())
-      .then(data => { if (data.approximate_member_count) setDiscordMembers(data.approximate_member_count); })
+      .then(data => { if (data?.members) setDiscordMembers(data.members); })
       .catch(() => {})
       .finally(() => clearTimeout(timeout));
     return () => { controller.abort(); clearTimeout(timeout); };
@@ -213,7 +214,7 @@ export function Header() {
             {/* Discord */}
             <div className="relative hidden sm:block">
               <a
-                href="https://discord.gg/flakedev"
+                href="/discord"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex p-2 text-neutral-400 hover:text-[#5865F2] transition"
@@ -286,7 +287,7 @@ export function Header() {
                         Manage Orders &amp; Subscriptions
                       </button>
                       <a
-                        href="https://discord.gg/flakedev"
+                        href="/discord"
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => setProfileOpen(false)}
@@ -394,7 +395,7 @@ export function Header() {
                     Manage Orders
                   </button>
                   <a
-                    href="https://discord.gg/flakedev"
+                    href="/discord"
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setMobileMenuOpen(false)}
@@ -429,6 +430,7 @@ export function Header() {
           </div>
         )}
       </div>
+      <HolidayLights />
     </header>
   );
 }

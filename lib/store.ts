@@ -18,7 +18,7 @@ const versionOf = (pathname: string, file: string) => {
 };
 
 async function versions(pathname: string) {
-  const { blobs } = await list({ prefix: pathname });
+  const { blobs } = await list({ prefix: pathname, abortSignal: AbortSignal.timeout(10_000) });
   return blobs
     .map(b => ({ url: b.url, version: versionOf(pathname, b.pathname), uploaded: new Date(b.uploadedAt).getTime() }))
     .filter(b => b.version >= 0)
@@ -29,7 +29,7 @@ async function versions(pathname: string) {
 export async function readJson<T>(pathname: string): Promise<T | null> {
   const [latest] = await versions(pathname);
   if (!latest) return null;
-  const res = await fetch(`${latest.url}?v=${latest.uploaded}`, { cache: 'no-store' });
+  const res = await fetch(`${latest.url}?v=${latest.uploaded}`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`Could not read ${pathname} (HTTP ${res.status})`);
   return (await res.json()) as T;
 }
@@ -43,7 +43,7 @@ export async function writeJson(pathname: string, data: unknown): Promise<void> 
   const text = JSON.stringify(data);
   const { url } = await put(`${pathname}.v/${Date.now()}.json`, text, options as Parameters<typeof put>[2]);
   // Read it back before anyone is told "Saved"
-  const check = await fetch(url, { cache: 'no-store' });
+  const check = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   if (!check.ok || (await check.text()) !== text) {
     await del(url).catch(() => {});
     throw new Error(`${pathname} was not saved correctly`);

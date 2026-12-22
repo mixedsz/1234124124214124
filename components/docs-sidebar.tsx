@@ -483,7 +483,7 @@ export function DocsSidebar() {
         {/* Bottom links */}
         <div className="mt-6 pt-5 border-t border-neutral-800 px-2 space-y-1">
           <a
-            href="https://discord.gg/flakedev"
+            href="/discord"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-sm text-neutral-500 hover:text-white hover:bg-neutral-800/60 transition"
@@ -573,7 +573,7 @@ export function DocsMobileNav() {
             />
             <div className="pt-4 mt-4 border-t border-neutral-800 space-y-1">
               <a
-                href="https://discord.gg/flakedev"
+                href="/discord"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-sm text-neutral-500 hover:text-white transition py-1.5 px-2"

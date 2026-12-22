@@ -16,7 +16,7 @@ export function DocsFooter() {
           <Link href="/terms" className="text-xs text-neutral-600 hover:text-neutral-400 transition">Terms</Link>
           <Link href="/refunds" className="text-xs text-neutral-600 hover:text-neutral-400 transition">Refunds</Link>
           <a
-            href="https://discord.gg/flakedev"
+            href="/discord"
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-neutral-600 hover:text-neutral-400 transition"

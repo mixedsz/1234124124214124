@@ -15,7 +15,7 @@ export async function GET() {
   lastRun = Date.now();
   try {
     await syncHoliday();
-    await tidyStore([...HOLIDAY_FILES, 'reviews.json', 'showcase-video.json', 'config/discord-bot.json', 'config/docs-pages.json', 'config/featured-servers.json', 'config/products.json']);
+    await tidyStore([...HOLIDAY_FILES, 'reviews.json', 'showcase-video.json', 'config/discord-bot.json', 'config/docs-pages.json', 'config/featured-servers.json', 'config/products.json', 'config/site.json']);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[Holiday]', err);

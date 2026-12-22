@@ -99,7 +99,7 @@ export default function LoginPage() {
 
           <p className="mt-6 text-center text-xs text-neutral-600">
             Need help?{' '}
-            <a href="https://discord.gg/flakedev" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 transition underline">
+            <a href="/discord" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 transition underline">
               Join our Discord
             </a>
           </p>

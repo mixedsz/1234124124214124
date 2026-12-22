@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
-import { connectBot, discord, DiscordError, GUILD_ID, readBotConfig, setupReviews, sweepChannel } from '@/lib/discord';
+import { connectBot, discord, DiscordError, findGuild, inviteLink, readBotConfig, setupReviews, sweepChannel } from '@/lib/discord';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -9,15 +9,19 @@ export async function GET(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   try {
-    const [app, channels, config] = await Promise.all([
-      discord<{ name: string; interactions_endpoint_url: string | null }>('GET', '/applications/@me'),
-      discord<{ id: string; name: string; type: number; position: number }[]>('GET', `/guilds/${GUILD_ID}/channels`),
+    const [app, { guild, guilds }, config] = await Promise.all([
+      discord<{ id: string; name: string; interactions_endpoint_url: string | null }>('GET', '/applications/@me'),
+      findGuild(req.nextUrl.searchParams.get('guild')),
       readBotConfig(),
     ]);
+    const channels = guild ? await discord<{ id: string; name: string; type: number; position: number }[]>('GET', `/guilds/${guild.id}/channels`) : [];
     return NextResponse.json({
       name: app.name,
+      invite: inviteLink(app.id),
+      guild: guild && { id: guild.id, name: guild.name },
+      guilds,
       connected: app.interactions_endpoint_url === `${req.nextUrl.origin}/api/discord/interactions`,
-      channels: channels.filter(c => c.type === 0).sort((a, b) => a.position - b.position).map(c => ({ id: c.id, name: c.name })),
+      channels: channels.filter(c => c.type === 0 || c.type === 5).sort((a, b) => a.position - b.position).map(c => ({ id: c.id, name: c.name })),
       config,
     });
   } catch (err) {
@@ -36,7 +40,8 @@ export async function POST(req: NextRequest) {
     if (body.action !== 'setup' || !id.test(body.channelId) || !id.test(body.resultsChannelId)) {
       return NextResponse.json({ error: 'Pick a channel first.' }, { status: 400 });
     }
-    await connectBot(req.nextUrl.origin);
+    const { guild_id } = await discord<{ guild_id: string }>('GET', `/channels/${body.channelId}`);
+    await connectBot(req.nextUrl.origin, guild_id);
     const warning = await setupReviews(body.channelId, body.resultsChannelId, body.lock === true);
     return NextResponse.json({ ok: true, warning });
   } catch (err) {

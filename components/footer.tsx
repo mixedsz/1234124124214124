@@ -187,7 +187,7 @@ export function Footer({ storeName = 'Flake Development', showCta = true }: Foot
               <h3 className="font-semibold text-white mb-4">Socials</h3>
               <ul className="space-y-2">
                 <li>
-                  <a href="https://discord.gg/flakedev" target="_blank" rel="noopener noreferrer" className="text-sm text-neutral-400 hover:text-white transition">
+                  <a href="/discord" target="_blank" rel="noopener noreferrer" className="text-sm text-neutral-400 hover:text-white transition">
                     Discord
                   </a>
                 </li>

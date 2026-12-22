@@ -18,11 +18,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let body: { videoUrl?: string; title?: string };
+  let body: { videoUrl?: string | null; title?: string };
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
 
   const { videoUrl, title } = body;
+  if (body.videoUrl === null) {
+    // Back to showing the newest upload
+    await writeShowcaseVideo({ videoId: '', title: '', updatedAt: new Date().toISOString() });
+    return NextResponse.json({ success: true, videoId: null });
+  }
   if (!videoUrl) return NextResponse.json({ error: 'videoUrl is required' }, { status: 400 });
 
   const videoId = extractVideoId(videoUrl);

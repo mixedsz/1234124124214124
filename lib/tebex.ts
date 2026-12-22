@@ -113,6 +113,7 @@ export async function getWebstore(): Promise<WebstoreInfo | null> {
   try {
     const response = await fetch(`${TEBEX_API_BASE}/accounts/${PUBLIC_TOKEN}`, {
       next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -138,6 +139,7 @@ export async function getCategories(): Promise<TebexCategory[]> {
   try {
     const response = await fetch(`${TEBEX_API_BASE}/accounts/${PUBLIC_TOKEN}/categories?includePackages=1`, {
       next: { revalidate: 30 },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -177,6 +179,7 @@ export async function getPackage(id: number): Promise<TebexPackage | null> {
   try {
     const response = await fetch(`${TEBEX_API_BASE}/accounts/${PUBLIC_TOKEN}/packages/${id}`, {
       next: { revalidate: 60 },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -202,6 +205,7 @@ export async function getCategory(id: number): Promise<TebexCategory | null> {
   try {
     const response = await fetch(`${TEBEX_API_BASE}/accounts/${PUBLIC_TOKEN}/categories/${id}?includePackages=1`, {
       next: { revalidate: 60 },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {

@@ -14,7 +14,7 @@ export function Discounts() {
 }
 
 function Coupons() {
-  const { data, error, reload } = useLoad<OverviewData>('/api/admin/overview');
+  const { data, error, reload } = useLoad<Pick<OverviewData, 'coupons'>>('/api/admin/overview?part=coupons');
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState<Message>(null);

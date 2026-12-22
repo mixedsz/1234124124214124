@@ -8,9 +8,10 @@ const API = 'https://discord.com/api/v10';
 const CONFIG_PATH = 'config/discord-bot.json';
 const LOGO_URL = 'https://flakedev.com/flake-icon-192.png';
 const BLUE = 0x3b82f6;
-export const GUILD_ID = process.env.DISCORD_GUILD_ID || '1056710846938361976';
+const USUAL_GUILDS = [process.env.DISCORD_GUILD_ID, '1056710846938361976'];
 
 export interface BotConfig {
+  guildId?: string;
   channelId: string;          // where the "Leave a Review" embed lives
   resultsChannelId: string;   // where submitted reviews are posted
   promptMessageId: string;
@@ -31,9 +32,11 @@ export async function discord<T = Record<string, unknown>>(method: string, path:
     headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
-  });
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => { throw new DiscordError(0, 0, 'Discord took too long to answer. Try again.'); });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new DiscordError(401, 0, 'Discord did not accept DISCORD_BOT_TOKEN. Copy it again from the Developer Portal (Bot, Reset Token), update it in Vercel and redeploy.');
   if (!res.ok) throw new DiscordError(res.status, data.code ?? 0, data.message ?? `Discord returned HTTP ${res.status}`);
   return data as T;
 }
@@ -44,6 +47,21 @@ const quiet = <T,>(p: Promise<T>) => p.catch(() => null);
 export const botConfig = () => cachedJson<BotConfig>(CONFIG_PATH);
 export const readBotConfig = () => readJson<BotConfig>(CONFIG_PATH);
 export const writeBotConfig = (c: BotConfig) => writeJson(CONFIG_PATH, c);
+
+// ── Which server ──────────────────────────────────────────────────────────────
+
+export interface Guild { id: string; name: string }
+
+/** Asks Discord which servers the bot is really in, instead of trusting a saved ID. */
+export async function findGuild(wanted?: string | null): Promise<{ guild: Guild | null; guilds: Guild[] }> {
+  const [guilds, config] = await Promise.all([discord<Guild[]>('GET', '/users/@me/guilds'), botConfig().catch(() => null)]);
+  const guild = [wanted, config?.guildId, ...USUAL_GUILDS].flatMap(id => guilds.find(g => g.id === id) ?? [])[0] ?? guilds[0] ?? null;
+  return { guild, guilds: guilds.map(({ id, name }) => ({ id, name })) };
+}
+
+/** Adds the bot with: view, send, embed, read history, manage messages, manage roles */
+export const inviteLink = (appId: string) =>
+  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268528640`;
 
 // ── Request signature ─────────────────────────────────────────────────────────
 
@@ -211,17 +229,17 @@ const COMMANDS = [
 ];
 
 /** Points Discord at this website, so no separate bot has to run. */
-export async function connectBot(origin: string): Promise<void> {
+export async function connectBot(origin: string, guildId: string): Promise<void> {
   const app = await discord<{ id: string }>('GET', '/applications/@me');
   await discord('PATCH', '/applications/@me', { interactions_endpoint_url: `${origin}/api/discord/interactions` });
-  await discord('PUT', `/applications/${app.id}/guilds/${GUILD_ID}/commands`, COMMANDS);
+  await discord('PUT', `/applications/${app.id}/guilds/${guildId}/commands`, COMMANDS);
 }
 
 const VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n;
 const PUBLIC_THREADS = 1n << 35n, PRIVATE_THREADS = 1n << 36n, SEND_IN_THREADS = 1n << 38n;
 const TYPING = SEND | PUBLIC_THREADS | PRIVATE_THREADS | SEND_IN_THREADS;
 
-async function setLock(channelId: string, lock: boolean): Promise<void> {
+async function setLock(channelId: string, guildId: string, lock: boolean): Promise<void> {
   type Overwrite = { id: string; type: number; allow: string; deny: string };
   const [me, channel] = await Promise.all([
     discord<{ id: string }>('GET', '/users/@me'),
@@ -237,9 +255,9 @@ async function setLock(channelId: string, lock: boolean): Promise<void> {
       deny: String(BigInt(mine?.deny ?? 0) & ~(VIEW | SEND | EMBED)),
     });
   }
-  const everyone = current(GUILD_ID);
+  const everyone = current(guildId);
   const allow = BigInt(everyone?.allow ?? 0), deny = BigInt(everyone?.deny ?? 0);
-  await discord('PUT', `/channels/${channelId}/permissions/${GUILD_ID}`, {
+  await discord('PUT', `/channels/${channelId}/permissions/${guildId}`, {
     type: 0,
     allow: String(lock ? allow & ~TYPING : allow),
     deny: String(lock ? deny | TYPING : deny & ~TYPING),
@@ -249,6 +267,7 @@ async function setLock(channelId: string, lock: boolean): Promise<void> {
 /** Posts the embed and saves the setup. Returns a warning if the channel could not be locked. */
 export async function setupReviews(channelId: string, resultsChannelId: string, lock: boolean): Promise<string | null> {
   const old = await readBotConfig();
+  const { guild_id: guildId } = await discord<{ guild_id: string }>('GET', `/channels/${channelId}`);
   const prompt = await discord<{ id: string }>('POST', `/channels/${channelId}/messages`, promptMessage);
   if (old) await quiet(discord('DELETE', `/channels/${old.channelId}/messages/${old.promptMessageId}`));
 
@@ -256,7 +275,7 @@ export async function setupReviews(channelId: string, resultsChannelId: string, 
   let locked = false;
   if (lock || old?.lock) {
     try {
-      await setLock(channelId, lock);
+      await setLock(channelId, guildId, lock);
       locked = lock;
     } catch (err) {
       if (!(err instanceof DiscordError)) throw err;
@@ -265,6 +284,7 @@ export async function setupReviews(channelId: string, resultsChannelId: string, 
     }
   }
   await writeBotConfig({
+    guildId,
     channelId,
     resultsChannelId,
     promptMessageId: prompt.id,

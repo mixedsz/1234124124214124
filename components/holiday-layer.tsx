@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Check, Copy, X } from 'lucide-react';
 import { Falling, findHoliday, HolidayPublic } from '@/lib/holidays';
@@ -49,7 +49,7 @@ function FallingItems({ type, colors }: { type: Falling; colors: string[] }) {
 function Lights({ colors }: { colors: string[] }) {
   const spacing = 56;
   return (
-    <svg className="absolute top-16 left-0 w-full h-7" aria-hidden="true">
+    <svg className="absolute top-full left-0 w-full h-7 pointer-events-none" aria-hidden="true">
       <defs>
         <pattern id="hl-lights" width={spacing * colors.length} height="28" patternUnits="userSpaceOnUse">
           {colors.map((c, i) => {
@@ -97,7 +97,16 @@ function Offer({ holiday, onClose }: { holiday: HolidayPublic; onClose: () => vo
   );
 }
 
-export function HolidayLayer() {
+const HolidayContext = createContext<HolidayPublic | null>(null);
+
+/** Lights hanging from the site's menu. Goes inside the header, so it always moves with it. */
+export function HolidayLights() {
+  const holiday = useContext(HolidayContext);
+  const theme = holiday?.decorations ? findHoliday(holiday.id) : undefined;
+  return theme ? <Lights colors={theme.colors} /> : null;
+}
+
+export function HolidayProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [holiday, setHoliday] = useState<HolidayPublic | null>(null);
   const [showOffer, setShowOffer] = useState(false);
@@ -118,23 +127,21 @@ export function HolidayLayer() {
     return () => clearTimeout(timer);
   }, [hidden]);
 
-  const theme = useMemo(() => (holiday ? findHoliday(holiday.id) : undefined), [holiday]);
-  if (hidden || !holiday || !theme) return null;
+  const shown = hidden ? null : holiday;
+  const theme = shown ? findHoliday(shown.id) : undefined;
 
   const close = () => {
     setShowOffer(false);
-    try { localStorage.setItem('holiday_offer_closed', holiday.offer!.key + holiday.offer!.percent); } catch { /* storage blocked */ }
+    try { localStorage.setItem('holiday_offer_closed', holiday!.offer!.key + holiday!.offer!.percent); } catch { /* storage blocked */ }
   };
   return (
-    <>
-      {holiday.decorations && (
-        <div aria-hidden="true" className="fixed inset-0 z-30 pointer-events-none">
-          <style>{CSS}</style>
-          <Lights colors={theme.colors} />
-          <FallingItems type={theme.falling} colors={theme.colors} />
-        </div>
+    <HolidayContext.Provider value={shown}>
+      {theme && <style>{CSS}</style>}
+      {children}
+      {shown?.decorations && theme && (
+        <div aria-hidden="true" className="fixed inset-0 z-30 pointer-events-none"><FallingItems type={theme.falling} colors={theme.colors} /></div>
       )}
-      {showOffer && holiday.offer && pathname !== '/cart' && <Offer holiday={holiday} onClose={close} />}
-    </>
+      {showOffer && shown?.offer && pathname !== '/cart' && <Offer holiday={shown} onClose={close} />}
+    </HolidayContext.Provider>
   );
 }

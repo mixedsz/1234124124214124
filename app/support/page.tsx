@@ -62,7 +62,7 @@ const faqs: Array<{ q: string; a: React.ReactNode }> = [
     a: (
       <span>
         We have a support team active 7 days a week. We offer support primarily through our Discord (
-        <a href="https://discord.gg/flakedev" target="_blank" rel="noopener noreferrer" className="underline text-blue-400 hover:text-blue-300">discord.gg/flakedev</a>
+        <a href="/discord" target="_blank" rel="noopener noreferrer" className="underline text-blue-400 hover:text-blue-300">discord.gg/flakedev</a>
         ), but we can also provide support via email:{' '}
         <a href="mailto:support@flakedev.com" className="underline text-blue-400 hover:text-blue-300">support@flakedev.com</a>.
       </span>
@@ -187,7 +187,7 @@ export default function SupportPage() {
             <div className="grid md:grid-cols-2 gap-6">
               {/* Discord */}
               <a
-                href="https://discord.gg/flakedev"
+                href="/discord"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600/15 to-blue-600/5 border border-indigo-500/25 hover:border-indigo-500/50 p-8 transition flex flex-col"

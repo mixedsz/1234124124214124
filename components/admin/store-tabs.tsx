@@ -105,7 +105,7 @@ function SalesChart({ payments }: { payments: Payment[] }) {
 }
 
 export function Overview() {
-  const { data, error } = useLoad<OverviewData>('/api/admin/overview');
+  const { data, error } = useLoad<Pick<OverviewData, 'payments' | 'setup'>>('/api/admin/overview?part=payments');
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!data) return <Loading />;
 
@@ -168,7 +168,7 @@ export function Overview() {
 }
 
 export function Orders() {
-  const { data, error } = useLoad<OverviewData>('/api/admin/overview');
+  const { data, error } = useLoad<Pick<OverviewData, 'payments' | 'setup'>>('/api/admin/overview?part=payments');
   const [query, setQuery] = useState('');
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!data) return <Loading />;

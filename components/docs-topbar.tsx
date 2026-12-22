@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { HolidayLights } from '@/components/holiday-layer';
 
 const DiscordIcon = () => (
   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
@@ -22,7 +23,7 @@ export function DocsTopbar() {
 
         {/* Action pills */}
         <a
-          href="https://discord.gg/flakedev"
+          href="/discord"
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5865F2]/15 hover:bg-[#5865F2]/25 text-[#8991F8] text-xs font-semibold transition"
@@ -38,6 +39,7 @@ export function DocsTopbar() {
           Store
         </Link>
       </div>
+      <HolidayLights />
     </header>
   );
 }

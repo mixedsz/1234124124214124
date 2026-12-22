@@ -245,7 +245,7 @@ export default async function HomePage() {
           {/* Discord CTA under reviews */}
           <div className="flex justify-center mt-10">
             <a
-              href="https://discord.gg/flakedev"
+              href="/discord"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-3 px-7 py-3.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-semibold text-sm transition shadow-lg shadow-[#5865F2]/20"

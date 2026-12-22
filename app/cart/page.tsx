@@ -255,7 +255,7 @@ export default function CartPage() {
   const isCartEmpty = packages.length === 0;
 
   return (
-    <div className="min-h-screen bg-neutral-900 flex flex-col" style={{ maxWidth: '100vw', overflowX: 'hidden' }}>
+    <div className="min-h-screen bg-neutral-900 flex flex-col" style={{ maxWidth: '100vw', overflowX: 'clip' }}>
       <Header />
 
       {fiveMToast && (

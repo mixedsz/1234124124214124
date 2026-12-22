@@ -199,7 +199,7 @@ export default async function DocsIntroPage() {
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <a
-                href="https://discord.gg/flakedev"
+                href="/discord"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-neutral-300 text-sm font-semibold transition"
@@ -312,7 +312,7 @@ export default async function DocsIntroPage() {
             <p className="text-neutral-500 text-sm">
               Need help?{' '}
               <a
-                href="https://discord.gg/flakedev"
+                href="/discord"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-blue-400 hover:text-blue-300 underline transition"

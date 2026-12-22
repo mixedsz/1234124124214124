@@ -162,13 +162,13 @@ export default function RootLayout({
               foundingDate: '2020',
               sameAs: [
                 'https://www.youtube.com/@flakedevelopment',
-                'https://discord.gg/flakedev',
+                'https://flakedev.com/discord',
                 'https://flekdev.tebex.io',
               ],
               contactPoint: {
                 '@type': 'ContactPoint',
                 contactType: 'customer support',
-                url: 'https://discord.gg/flakedev',
+                url: 'https://flakedev.com/discord',
                 availableLanguage: 'English',
               },
               knowsAbout: [
