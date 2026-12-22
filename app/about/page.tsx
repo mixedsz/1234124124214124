@@ -7,8 +7,10 @@ import { Users, Award, Code, Heart } from 'lucide-react';
 
 
 export const metadata: Metadata = {
-  title: 'About | Flake Development | QBCore, Qbox & ESX FiveM Scripts',
-}
+  title: 'About',
+  description: 'Who makes Flake Development scripts and how we build resources for FiveM roleplay servers.',
+  alternates: { canonical: '/about' },
+};
 export default async function AboutPage() {
   const webstore = await getWebstore();
   const storeName = webstore?.name || 'Our Store';

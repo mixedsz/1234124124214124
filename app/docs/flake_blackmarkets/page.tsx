@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake Black Markets', alternates: { canonical: 'https://flakedev.com/docs/flake_blackmarkets' } };
+export const metadata: Metadata = {
+  title: 'Flake Black Markets FiveM Script Docs',
+  description: 'A fully configurable black market system for FiveM with dual framework support, direct or pickup delivery, custom currencies, and per-market peds.',
+  alternates: { canonical: '/docs/flake_blackmarkets' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

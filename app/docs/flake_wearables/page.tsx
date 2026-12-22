@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake Wearables', alternates: { canonical: 'https://flakedev.com/docs/flake_wearables' } };
+export const metadata: Metadata = {
+  title: 'Flake Wearables FiveM Script Docs',
+  description: 'A wearable accessories system for FiveM. Players equip chains, watches, bags, bulletproof vests, decals, and t-shirts through an ox_lib context menu, with full illenium-appearance integration.',
+  alternates: { canonical: '/docs/flake_wearables' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

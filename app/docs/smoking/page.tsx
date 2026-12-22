@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake Smoking & Vaping', alternates: { canonical: 'https://flakedev.com/docs/smoking' } };
+export const metadata: Metadata = {
+  title: 'Flake Smoking & Vaping FiveM Script Docs',
+  description: 'A premium smoking and vaping script for FiveM. Built for ESX and QB-Core with dual inventory support, realistic particle effects, joint rolling, and a fully configurable item ecosystem.',
+  alternates: { canonical: '/docs/smoking' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

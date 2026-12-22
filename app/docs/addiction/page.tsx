@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake Addiction', alternates: { canonical: 'https://flakedev.com/docs/addiction' } };
+export const metadata: Metadata = {
+  title: 'Flake Addiction FiveM Script Docs',
+  description: 'A configurable drug addiction system for FiveM. Real-time immunity tracking, withdrawal effects, overdose mechanics, a medication system, and a full in-game admin creator — all persisted to MySQL.',
+  alternates: { canonical: '/docs/addiction' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

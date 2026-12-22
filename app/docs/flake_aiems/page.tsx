@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake AI EMS', alternates: { canonical: 'https://flakedev.com/docs/flake_aiems' } };
+export const metadata: Metadata = {
+  title: 'Flake AI EMS FiveM Script Docs',
+  description: 'An AI-driven EMS revival system for FiveM. When no ambulance players are online, downed players can request an AI paramedic to arrive, provide CPR, and revive them for a fee. Supports ESX and QBCore with multiple ambulance resource compatibility.',
+  alternates: { canonical: '/docs/flake_aiems' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

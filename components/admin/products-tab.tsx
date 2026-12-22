@@ -4,18 +4,23 @@ import { useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink, ImagePlus, Pencil, X } from 'lucide-react';
 import { api, Button, Card, Field, inputClass, Loading, money, Notice, useLoad } from './ui';
 import type { OverviewData } from './store-tabs';
+import { readDescription } from '@/lib/seo';
 
 type Product = OverviewData['products'][number];
 const TEBEX = 'https://creator.tebex.io/packages';
+/** Fewer than about 25 words of real text, not counting framework lists and video links. */
+const isThin = (p: Product) => readDescription(p.edit?.description ?? p.tebexDescription ?? '').prose.length < 150;
 
 export function Products() {
   const { data, error, reload } = useLoad<Pick<OverviewData, 'products'>>('/api/admin/overview?part=products');
   const [editing, setEditing] = useState<Product | null>(null);
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!data) return <Loading />;
+  const thin = data.products.filter(isThin).length;
   if (editing) return <ProductEditor product={editing} onClose={() => { setEditing(null); reload(); }} />;
   return (
     <Card title={`${data.products.length} products`} action={<a className="text-sm text-blue-400 hover:text-blue-300" href={TEBEX} target="_blank" rel="noopener noreferrer">Prices and new products are in Tebex</a>}>
+      {thin > 0 && <div className="mb-4"><Notice kind="info">{thin} {thin === 1 ? 'product has' : 'products have'} almost no text. Google and AI search need a few sentences saying what the script does. Start with the ones marked below.</Notice></div>}
       {data.products.length === 0 ? <p className="text-sm text-neutral-500">No products loaded from Tebex.</p> : (
         <ul className="divide-y divide-neutral-800">
           {data.products.map(p => (
@@ -25,6 +30,7 @@ export function Products() {
                 <span className="text-white truncate block">{p.name}</span>
                 <span className="text-xs text-neutral-500">Product number {p.id}{p.edit && ', edited here'}</span>
               </div>
+              {isThin(p) && <span className="text-xs px-2 py-1 rounded-md bg-yellow-500/10 text-yellow-300">Needs text</span>}
               {p.discount > 0 && <span className="text-xs px-2 py-1 rounded-md bg-green-500/10 text-green-300">On sale</span>}
               <span className="text-white tabular-nums">{money(p.price, p.currency)}</span>
               <button onClick={() => setEditing(p)} aria-label={`Edit ${p.name}`} className="p-2 text-neutral-400 hover:text-white transition"><Pencil className="w-4 h-4" /></button>

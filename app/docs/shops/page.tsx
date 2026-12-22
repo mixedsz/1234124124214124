@@ -6,7 +6,11 @@ import { CodeBlock } from '@/components/docs-code-block';
 
 
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake Shops', alternates: { canonical: 'https://flakedev.com/docs/shops' } };
+export const metadata: Metadata = {
+  title: 'Flake Shops FiveM Script Docs',
+  description: 'A dynamic, database-driven shop system for FiveM. Build and manage custom shops entirely in-game with dual ESX & QB-Core support, multi-currency, pickup mechanics, shop peds, map blips, analytics, and Discord logging.',
+  alternates: { canonical: '/docs/shops' },
+};
 // ── Primitives ────────────────────────────────────────────────────────────────
 
 function Inline({ children }: { children: React.ReactNode }) {

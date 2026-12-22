@@ -18,7 +18,7 @@ const find = async (params: Props['params']) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const doc = await find(params);
   if (!doc) return { title: 'Not found' };
-  return { title: doc.title, description: doc.tagline, alternates: { canonical: `https://flakedev.com/docs/${doc.slug}` } };
+  return { title: `${doc.title} FiveM Script Docs`, description: doc.tagline, alternates: { canonical: `https://flakedev.com/docs/${doc.slug}` } };
 }
 
 export default async function PublishedDocPage({ params }: Props) {

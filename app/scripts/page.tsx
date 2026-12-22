@@ -27,8 +27,8 @@ export default async function StorePage() {
       {/* Page Header */}
       <section className="border-b border-neutral-800 bg-neutral-900/50 py-12 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <h1 className="text-4xl font-bold text-white mb-4">Scripts</h1>
-          <p className="text-neutral-400">Browse all available scripts and resources</p>
+          <h1 className="text-4xl font-bold text-white mb-4">FiveM Scripts</h1>
+          <p className="text-neutral-400">Scripts for QBCore, Qbox and ESX roleplay servers, delivered through Cfx.re.</p>
         </div>
       </section>
 

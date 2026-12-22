@@ -21,6 +21,10 @@ const nextConfig = {
         destination: 'https://flakedev.com/:path*',
         permanent: true,
       },
+      // The Tebex footer links here. These are Tebex's own copies of its legal pages.
+      { source: '/terms/checkout', destination: 'https://checkout.tebex.io/terms', permanent: false },
+      { source: '/terms/:page(impressum|privacy)', destination: 'https://checkout.tebex.io/:page', permanent: false },
+      { source: '/category/:id', destination: '/scripts', permanent: true },
     ];
   },
 }

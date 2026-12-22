@@ -5,7 +5,11 @@ import { getPublishedDocs } from '@/lib/docs/store';
 import Link from 'next/link';
 import { ChevronRight, AlertTriangle, ExternalLink, BookOpen, Check, ArrowRight, Zap } from 'lucide-react';
 
-export const metadata: Metadata = { title: 'Documentation', alternates: { canonical: 'https://flakedev.com/docs' } };
+export const metadata: Metadata = {
+  title: 'FiveM Script Documentation',
+  description: 'Installation and configuration guides for every documented Flake Development FiveM script, plus fixes for Cfx.re escrow errors.',
+  alternates: { canonical: '/docs' },
+};
 
 function Callout({ type = 'warning', children }: { type?: 'warning' | 'info' | 'tip'; children: React.ReactNode }) {
   const s = {

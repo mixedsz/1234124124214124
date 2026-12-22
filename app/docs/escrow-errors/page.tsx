@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Escrow Errors', alternates: { canonical: 'https://flakedev.com/docs/escrow-errors' } };
+export const metadata: Metadata = {
+  title: 'Fix FiveM Escrow Errors',
+  description: 'How to fix common Cfx.re asset escrow errors on a FiveM server, such as missing entitlements and scripts that will not start.',
+  alternates: { canonical: '/docs/escrow-errors' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

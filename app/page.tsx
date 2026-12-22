@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { ProductCard } from '@/components/product-card';
@@ -15,6 +16,7 @@ import { AchievementsSection } from '@/components/achievements-section';
 import { ReviewsPaginated } from '@/components/reviews-paginated';
 
 export const revalidate = 60;
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 const FEATURES = [
   {

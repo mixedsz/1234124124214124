@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake Body Bag', alternates: { canonical: 'https://flakedev.com/docs/flake_bodybag' } };
+export const metadata: Metadata = {
+  title: 'Flake Body Bag FiveM Script Docs',
+  description: 'A professional bodybag, burial, and character-kill system for FiveM. Supports ESX, QBX, and QB-Core with ox_target, qb-target, or TextUI interaction modes.',
+  alternates: { canonical: '/docs/flake_bodybag' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

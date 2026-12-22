@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake One Hand Weapon' };
+export const metadata: Metadata = {
+  title: 'Flake One Hand Weapon FiveM Script Docs',
+  description: 'A lightweight one-handed weapon holding system for FiveM. Toggle a realistic one-hand animation for any weapon via keybind or keep it always on.',
+  alternates: { canonical: '/docs/flake_onehandweapon' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

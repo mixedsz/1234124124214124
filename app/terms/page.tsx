@@ -3,9 +3,10 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 
 export const metadata: Metadata = {
-  title: 'Terms of Sale | Flake Development | QBCore, Qbox & ESX FiveM Scripts',
-  alternates: { canonical: 'https://flakedev.com/terms' },
-}
+  title: 'Terms of Sale',
+  description: 'The terms that apply when you buy a FiveM script from Flake Development.',
+  alternates: { canonical: '/terms' },
+};
 
 export default function TermsPage() {
   return (

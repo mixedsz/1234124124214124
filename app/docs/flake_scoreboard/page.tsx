@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake Scoreboard', alternates: { canonical: 'https://flakedev.com/docs/flake_scoreboard' } };
+export const metadata: Metadata = {
+  title: 'Flake Scoreboard FiveM Script Docs',
+  description: 'An advanced player scoreboard for FiveM with job counters, player history, staff badges, and a modern NUI interface. Supports ESX and QBCore with full search and context menu functionality.',
+  alternates: { canonical: '/docs/flake_scoreboard' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';

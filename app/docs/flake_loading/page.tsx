@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Flake Loading Screen', alternates: { canonical: 'https://flakedev.com/docs/flake_loading' } };
+export const metadata: Metadata = {
+  title: 'Flake Loading Screen FiveM Script Docs',
+  description: 'A modern, customizable FiveM loading screen with background video playback, audio controls, server info, rules, staff showcase, and social links.',
+  alternates: { canonical: '/docs/flake_loading' },
+};
 
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';
