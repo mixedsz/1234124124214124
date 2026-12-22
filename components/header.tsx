@@ -32,9 +32,6 @@ const CoinIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-// Only decides whether the menu link is shown. Real access is checked on the server.
-const OWNER_FIVEM = 'f4arr';
-
 const CURRENCIES = [
   { code: 'USD', flag: '🇺🇸', label: 'US Dollar' },
   { code: 'EUR', flag: '🇪🇺', label: 'Euro' },
@@ -161,7 +158,38 @@ export function Header() {
   };
 
   const showProfile = !loading && isAuthenticated && username;
-  const showAdmin = !!showProfile && username.toLowerCase() === OWNER_FIVEM;
+
+  // The server decides who sees the Admin Panel button. Everyone else gets a "no" and no trace of it.
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [adminLoading, setAdminLoading] = useState(false);
+  useEffect(() => {
+    setShowAdmin(false);
+    if (!showProfile) return;
+    const basketIdent = localStorage.getItem(BASKET_KEY);
+    const key = `menu_${basketIdent}_${username}`;
+    try { const saved = sessionStorage.getItem(key); if (saved) { setShowAdmin(saved === '1'); return; } } catch { /* storage blocked */ }
+    let current = true;
+    fetch('/api/admin/auth/visible', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ basketIdent }) })
+      .then(res => res.json())
+      .then(d => {
+        if (!current) return;
+        setShowAdmin(d.show === true);
+        try { sessionStorage.setItem(key, d.show === true ? '1' : '0'); } catch { /* storage blocked */ }
+      })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [showProfile, username]);
+
+  const openAdmin = async () => {
+    setAdminLoading(true);
+    try {
+      const res = await fetch('/api/admin/auth/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ basketIdent: localStorage.getItem(BASKET_KEY) }) });
+      const d = await res.json();
+      if (d.url) { window.location.assign(d.url); return; }
+      window.alert(d.error ?? 'Could not open the admin panel. Try again.');
+    } catch { window.alert('Could not open the admin panel. Try again.'); }
+    setAdminLoading(false);
+  };
 
   return (
     <header className="sticky top-0 z-50 bg-neutral-900 border-b border-neutral-800">
@@ -270,14 +298,14 @@ export function Header() {
                   <div className="absolute right-0 mt-2 w-64 rounded-xl bg-neutral-800 border border-neutral-700 shadow-xl overflow-hidden">
                     <div className="py-2">
                       {showAdmin && (
-                        <Link
-                          href="/admin"
-                          onClick={() => setProfileOpen(false)}
-                          className="flex items-center gap-3 px-4 py-2.5 text-sm text-blue-400 hover:bg-neutral-700 hover:text-blue-300 transition"
-                        >
-                          <LayoutDashboard className="w-4 h-4" />
-                          Admin Panel
-                        </Link>
+                        <button
+                          onClick={openAdmin}
+                          disabled={adminLoading}
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm text-blue-400 hover:bg-neutral-700 hover:text-blue-300 transition w-full text-left disabled:opacity-60"
+                          >
+                            {adminLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LayoutDashboard className="w-4 h-4" />}
+                            Admin Panel
+                          </button>
                       )}
                       <button
                         onClick={handleOpenPortal}
@@ -378,14 +406,14 @@ export function Header() {
                     </div>
                   </div>
                   {showAdmin && (
-                    <Link
-                      href="/admin"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center gap-2 text-sm font-medium text-blue-400 hover:text-blue-300 transition"
-                    >
-                      <LayoutDashboard className="w-4 h-4" />
-                      Admin Panel
-                    </Link>
+                    <button
+                      onClick={openAdmin}
+                      disabled={adminLoading}
+                      className="flex items-center gap-2 text-sm font-medium text-blue-400 hover:text-blue-300 transition text-left disabled:opacity-60"
+                      >
+                        {adminLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LayoutDashboard className="w-4 h-4" />}
+                        Admin Panel
+                      </button>
                   )}
                   <button
                     onClick={() => { setMobileMenuOpen(false); handleOpenPortal(); }}

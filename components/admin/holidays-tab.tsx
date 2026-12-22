@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { saveHolidayPreview } from '@/components/holiday-layer';
 import { HOLIDAYS, HolidayChoice, HolidayRecords, HolidaySettings, nextOccurrence, todayInNewYork } from '@/lib/holidays';
+import { BotData, channelOptions } from './discord-tab';
+import { Select } from './select';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
 
 interface Data { settings: HolidaySettings; records: HolidayRecords; problem?: string | null }
@@ -18,7 +21,7 @@ function Check({ label, hint, checked, onChange }: { label: string; hint: string
 
 export function Holidays() {
   const { data, error, setData } = useLoad<Data>('/api/admin/holidays');
-  const bot = useLoad<{ channels: { id: string; name: string }[] }>('/api/admin/bot');
+  const bot = useLoad<BotData>('/api/admin/bot');
   const [s, setS] = useState<HolidaySettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -26,6 +29,7 @@ export function Holidays() {
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!data || !s) return <Loading />;
 
+  const channels = channelOptions(bot.data?.groups ?? []);
   const today = todayInNewYork();
   const list = HOLIDAYS.map(h => ({ h, o: nextOccurrence(h, today) })).sort((a, b) => a.o.start.localeCompare(b.o.start));
   const now = list.find(x => x.o.start <= today);
@@ -53,20 +57,18 @@ export function Holidays() {
       <Card title="On your website">
         <div className="space-y-5">
           <Field label="Show">
-            <select className={inputClass} value={s.mode} onChange={e => set({ mode: e.target.value })}>
-              <option value="auto">Each holiday automatically, by date</option>
-              <option value="off">Nothing, switch holidays off</option>
-              {HOLIDAYS.map(h => <option key={h.id} value={h.id}>Always the {h.name} look</option>)}
-            </select>
+            <Select label="Show" value={s.mode} onChange={mode => set({ mode })} groups={[
+              { options: [{ value: 'auto', label: 'Each holiday automatically', hint: 'Follows the calendar' }, { value: 'off', label: 'Nothing', hint: 'Switches holidays off' }] },
+              { label: 'Always show one look', options: HOLIDAYS.map(h => ({ value: h.id, label: h.name })) },
+            ]} />
           </Field>
           <Check label="Decorations" hint="Lights under the menu and falling snow, hearts, leaves and so on" checked={s.decorations} onChange={v => set({ decorations: v })} />
           <Check label="Discount popup" hint="Shows the holiday's code to visitors until they close it" checked={s.popup} onChange={v => set({ popup: v })} />
           <Field label="Also post codes and gift cards in Discord" hint={bot.error ? `Channels could not be loaded: ${bot.error}` : 'Posted once, when the holiday starts'}>
-            <select className={inputClass} value={s.channelId} onChange={e => set({ channelId: e.target.value })}>
-              <option value="">Don&apos;t post</option>
-              {s.channelId && !bot.data?.channels.some(c => c.id === s.channelId) && <option value={s.channelId}>Chosen channel</option>}
-              {bot.data?.channels.map(c => <option key={c.id} value={c.id}>#{c.name}</option>)}
-            </select>
+            <Select label="Discord channel" value={s.channelId || 'off'} onChange={v => set({ channelId: v === 'off' ? '' : v })} groups={[
+              { options: [{ value: 'off', label: "Don't post" }, ...(s.channelId && !channels.some(g => g.options.some(c => c.value === s.channelId)) ? [{ value: s.channelId, label: 'Chosen channel' }] : [])] },
+              ...channels,
+            ]} />
           </Field>
         </div>
       </Card>
@@ -85,7 +87,7 @@ export function Holidays() {
                   </label>
                   <span className="text-sm text-neutral-500">{pretty(o.start)} to {pretty(o.end)}</span>
                   {o.start <= today && <span className="text-xs px-2 py-1 rounded-md bg-green-500/10 text-green-300">On now</span>}
-                  <a href={`/?holiday=${h.id}`} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-400 hover:text-blue-300 ml-auto">Preview look</a>
+                  <a href={`/?holiday=${h.id}`} target="_blank" rel="noopener noreferrer" onClick={() => saveHolidayPreview({ id: h.id, message: c.message, percent: c.discount, code: o.code })} className="text-sm text-blue-400 hover:text-blue-300 ml-auto">Preview with popup</a>
                 </div>
                 {c.enabled && (
                   <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 items-start">

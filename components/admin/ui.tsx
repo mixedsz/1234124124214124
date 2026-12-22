@@ -19,7 +19,7 @@ export async function api<T>(url: string, body?: unknown, method?: string): Prom
     throw new Error('Could not reach the website. Check your connection and try again.');
   }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 404 && data.error === 'Not found') throw new Error('Your login has expired. Refresh the page and log in again.');
+  if (res.status === 404 && data.error === 'Not found') throw new Error('Your login has expired. Go to the website and open Admin Panel from your profile menu again.');
   if (!res.ok) throw new Error(data.error ?? (res.status === 413 ? 'That script is too big to send at once.' : res.status === 504 ? 'That took too long. Try again.' : `Something went wrong (HTTP ${res.status}).`));
   return data as T;
 }

@@ -2,6 +2,8 @@ import { after, NextRequest, NextResponse } from 'next/server';
 import {
   discord, DiscordUser, removeReviewMessage, reviewModal, setupReviews, signatureIsValid, submitReview, sweepChannel,
 } from '@/lib/discord';
+import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
+import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
 import { extractVideoId, writeShowcaseVideo } from '@/lib/showcase-video';
 
@@ -31,13 +33,16 @@ function readFields(components: Field[] = [], out: Record<string, string> = {}):
 }
 
 // Discord wants an answer within 3 seconds, so reply "thinking..." and finish afterwards.
-function later(i: Interaction, work: () => Promise<string>) {
+function later(i: Interaction, work: () => Promise<string | { content?: string; embeds?: unknown[] }>) {
   after(async () => {
-    const content = await work().catch(err => {
+    const answer = await work().catch(err => {
       console.error('[Discord interaction]', err);
       return '❌ Something went wrong and nothing was saved. Please try again in a moment.';
     });
-    await discord('PATCH', `/webhooks/${i.application_id}/${i.token}/messages/@original`, { content })
+    await discord('PATCH', `/webhooks/${i.application_id}/${i.token}/messages/@original`, {
+      ...(typeof answer === 'string' ? { content: answer } : answer),
+      allowed_mentions: { parse: [] },
+    })
       .catch(err => console.error('[Discord reply]', err));
     await sweepChannel().catch(err => console.error('[Discord sweep]', err));
   });
@@ -69,6 +74,16 @@ export async function POST(req: NextRequest) {
 
   if (i.type === 2) {
     if (i.data?.name === 'review') return NextResponse.json(reviewModal);
+
+    if (i.data?.name === 'lookup') {
+      // Customer details are for the owner alone, not for other server admins
+      if (user.id !== OWNER_DISCORD_ID) return say('❌ Only the owner can look up customers.');
+      const customer = String(i.data.options?.[0]?.value ?? '').trim();
+      return later(i, async () => {
+        try { return await lookUpCustomer(customer); }
+        catch (err) { return `❌ ${(err as Error).message}`; }
+      });
+    }
 
     // Everything else is for server administrators only
     if ((BigInt(i.member?.permissions ?? '0') & 8n) === 0n) return say('❌ Only server administrators can use this.');

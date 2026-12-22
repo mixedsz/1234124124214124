@@ -1,15 +1,12 @@
 {
   "name": "flake-review-bot",
   "version": "1.0.0",
-  "description": "Discord review bot for Flake Development",
+  "description": "Optional always-on helper for the review bot",
   "main": "bot.js",
   "scripts": {
-    "start":    "node bot.js",
-    "deploy":   "node deploy-commands.js",
-    "register": "node deploy-commands.js"
+    "start": "node bot.js"
   },
   "dependencies": {
-    "discord.js": "^14.15.3",
-    "dotenv": "^16.4.5"
+    "discord.js": "^14.15.3"
   }
 }

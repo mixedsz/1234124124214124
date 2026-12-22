@@ -3,22 +3,26 @@ import { createPublicKey, verify as edVerify } from 'crypto';
 import { cachedJson, readJson, writeJson } from '@/lib/store';
 import { Review, readReviewsForUpdate, writeReviews } from '@/lib/reviews';
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
+import { BotEmbed, cleanEmbed } from '@/lib/bot-embed';
 
 const API = 'https://discord.com/api/v10';
 const CONFIG_PATH = 'config/discord-bot.json';
 const LOGO_URL = 'https://flakedev.com/flake-icon-192.png';
-const BLUE = 0x3b82f6;
 const USUAL_GUILDS = [process.env.DISCORD_GUILD_ID, '1056710846938361976'];
 
 export interface BotConfig {
   guildId?: string;
   channelId: string;          // where the "Leave a Review" embed lives
-  resultsChannelId: string;   // where submitted reviews are posted
+  resultsChannelId: string;   // where submitted reviews are posted. Empty = website only
   promptMessageId: string;
   sinceId: string;            // only messages newer than this are ever cleaned up
   lock: boolean;
   guideIds?: string[];        // temporary "here's how to review" messages
+  embed?: BotEmbed;
+  restore?: Overwrite[];      // channel permissions from before locking, put back when unlocking
 }
+
+export interface Overwrite { id: string; type: number; allow: string; deny: string }
 
 export class DiscordError extends Error {
   constructor(public status: number, public code: number, message: string) { super(message); }
@@ -94,17 +98,20 @@ const reviewButton = {
   components: [{ type: 2, style: 1, custom_id: 'leave_review', label: 'Leave a Review', emoji: { name: '⭐' } }],
 };
 
-const promptMessage = {
-  embeds: [{
-    color: BLUE,
-    title: '⭐ Leave a Review!',
-    description:
-      "We hugely appreciate any reviews, good or bad! If you're having a problem, please open a ticket first and let us try to solve it for you. 💙\n\n" +
-      '**How it works**\n1. Press **Leave a Review** below\n2. Pick 1 to 5 stars and write your review\n3. Press **Submit** and it goes live on [flakedev.com](https://flakedev.com)',
-    thumbnail: { url: LOGO_URL },
-  }],
-  components: [reviewButton],
-};
+function promptMessage(input?: BotEmbed) {
+  const e = cleanEmbed(input);
+  return {
+    embeds: [{
+      color: parseInt(e.color.slice(1), 16),
+      title: e.title || undefined,
+      description: e.description || undefined,
+      ...(e.logo && { thumbnail: { url: LOGO_URL } }),
+      ...(e.image && { image: { url: e.image } }),
+      ...(e.footer && { footer: { text: e.footer } }),
+    }],
+    components: [{ type: 1, components: [{ ...reviewButton.components[0], label: e.button }] }],
+  };
+}
 
 export const reviewModal = {
   type: 9,
@@ -157,7 +164,7 @@ export async function submitReview(user: DiscordUser, rating: number, product: s
 
   // Post to Discord first, so the review can use the message ID as its own ID
   let messageId: string | null = null;
-  if (config) {
+  if (config?.resultsChannelId) {
     const msg = await discord<{ id: string }>('POST', `/channels/${config.resultsChannelId}/messages`, {
       allowed_mentions: { parse: [] },
       embeds: [{
@@ -192,7 +199,7 @@ export async function submitReview(user: DiscordUser, rating: number, product: s
 
   // Keep the "Leave a Review" embed at the bottom of the channel
   if (config && messageId && config.resultsChannelId === config.channelId) {
-    const prompt = await quiet(discord<{ id: string }>('POST', `/channels/${config.channelId}/messages`, promptMessage));
+    const prompt = await quiet(discord<{ id: string }>('POST', `/channels/${config.channelId}/messages`, promptMessage(config.embed)));
     if (prompt) {
       await quiet(discord('DELETE', `/channels/${config.channelId}/messages/${config.promptMessageId}`));
       await writeBotConfig({ ...config, promptMessageId: prompt.id });
@@ -204,13 +211,17 @@ export async function submitReview(user: DiscordUser, rating: number, product: s
 export async function removeReviewMessage(id: string): Promise<void> {
   if (!/^\d{17,20}$/.test(id)) return;
   const config = await botConfig().catch(() => null);
-  if (config) await quiet(discord('DELETE', `/channels/${config.resultsChannelId}/messages/${id}`));
+  if (config?.resultsChannelId) await quiet(discord('DELETE', `/channels/${config.resultsChannelId}/messages/${id}`));
 }
 
 // ── Setup (from the admin panel or /setup) ────────────────────────────────────
 
 const COMMANDS = [
   { name: 'review', description: 'Leave a review for Flake Development' },
+  {
+    name: 'lookup', description: '[Owner] See what a customer bought and spent', default_member_permissions: '8',
+    options: [{ type: 3, name: 'customer', description: 'FiveM username or email', required: true, max_length: 100 }],
+  },
   {
     name: 'setup', description: '[Admin] Post the Leave a Review embed', default_member_permissions: '8',
     options: [
@@ -239,49 +250,77 @@ const VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n;
 const PUBLIC_THREADS = 1n << 35n, PRIVATE_THREADS = 1n << 36n, SEND_IN_THREADS = 1n << 38n;
 const TYPING = SEND | PUBLIC_THREADS | PRIVATE_THREADS | SEND_IN_THREADS;
 
-async function setLock(channelId: string, guildId: string, lock: boolean): Promise<void> {
-  type Overwrite = { id: string; type: number; allow: string; deny: string };
-  const [me, channel] = await Promise.all([
+const putOverwrite = (channelId: string, o: Overwrite, allow: bigint, deny: bigint) =>
+  discord('PUT', `/channels/${channelId}/permissions/${o.id}`, { type: o.type, allow: String(allow), deny: String(deny) });
+
+/**
+ * Locks the channel so nobody but server admins can type in it, including roles that had been
+ * given permission. Returns what was changed, so unlocking can put it back exactly.
+ */
+async function lockChannel(channelId: string, guildId: string): Promise<Overwrite[]> {
+  const [me, channel, roles] = await Promise.all([
     discord<{ id: string }>('GET', '/users/@me'),
     discord<{ permission_overwrites?: Overwrite[] }>('GET', `/channels/${channelId}`),
+    discord<{ id: string; managed: boolean; tags?: { bot_id?: string } }[]>('GET', `/guilds/${guildId}/roles`),
   ]);
-  const current = (id: string) => channel.permission_overwrites?.find(o => o.id === id);
-  if (lock) {
-    // The bot keeps its own permission to post before everyone else loses theirs
-    const mine = current(me.id);
-    await discord('PUT', `/channels/${channelId}/permissions/${me.id}`, {
-      type: 1,
-      allow: String(BigInt(mine?.allow ?? 0) | VIEW | SEND | EMBED),
-      deny: String(BigInt(mine?.deny ?? 0) & ~(VIEW | SEND | EMBED)),
-    });
+  const all = channel.permission_overwrites ?? [];
+  const blank = (id: string, type: number): Overwrite => ({ id, type, allow: '0', deny: '0' });
+
+  // The bot keeps its own permission to post before everyone else loses theirs
+  const mine = all.find(o => o.id === me.id) ?? blank(me.id, 1);
+  await putOverwrite(channelId, mine, BigInt(mine.allow) | VIEW | SEND | EMBED, BigInt(mine.deny) & ~(VIEW | SEND | EMBED));
+
+  const everyone = all.find(o => o.id === guildId) ?? blank(guildId, 0);
+  const changed = [everyone];
+  await putOverwrite(channelId, everyone, BigInt(everyone.allow) & ~TYPING, BigInt(everyone.deny) | TYPING);
+  const botRoles = new Set(roles.filter(x => x.tags?.bot_id).map(x => x.id));
+  for (const o of all) {
+    if (o.id === me.id || o.id === guildId || botRoles.has(o.id) || (BigInt(o.allow) & TYPING) === 0n) continue;
+    await putOverwrite(channelId, o, BigInt(o.allow) & ~TYPING, BigInt(o.deny));
+    changed.push(o);
   }
-  const everyone = current(guildId);
-  const allow = BigInt(everyone?.allow ?? 0), deny = BigInt(everyone?.deny ?? 0);
-  await discord('PUT', `/channels/${channelId}/permissions/${guildId}`, {
-    type: 0,
-    allow: String(lock ? allow & ~TYPING : allow),
-    deny: String(lock ? deny | TYPING : deny & ~TYPING),
-  });
+  return changed;
+}
+
+async function unlockChannel(channelId: string, guildId: string, restore: Overwrite[] = []): Promise<void> {
+  const channel = await discord<{ permission_overwrites?: Overwrite[] }>('GET', `/channels/${channelId}`);
+  const before = restore.length ? restore : [{ id: guildId, type: 0, allow: '0', deny: '0' }];
+  for (const old of before) {
+    const now = channel.permission_overwrites?.find(o => o.id === old.id) ?? { ...old, allow: '0', deny: '0' };
+    await putOverwrite(channelId, old,
+      (BigInt(now.allow) & ~TYPING) | (BigInt(old.allow) & TYPING),
+      (BigInt(now.deny) & ~TYPING) | (BigInt(old.deny) & TYPING));
+  }
 }
 
 /** Posts the embed and saves the setup. Returns a warning if the channel could not be locked. */
-export async function setupReviews(channelId: string, resultsChannelId: string, lock: boolean): Promise<string | null> {
+export async function setupReviews(channelId: string, resultsChannelId: string, lock: boolean, embedInput?: unknown): Promise<string | null> {
   const old = await readBotConfig();
+  const same = old?.channelId === channelId;
+  const embed = embedInput === undefined ? old?.embed : cleanEmbed(embedInput);
   const { guild_id: guildId } = await discord<{ guild_id: string }>('GET', `/channels/${channelId}`);
-  const prompt = await discord<{ id: string }>('POST', `/channels/${channelId}/messages`, promptMessage);
+  const prompt = await discord<{ id: string }>('POST', `/channels/${channelId}/messages`, promptMessage(embed));
   if (old) await quiet(discord('DELETE', `/channels/${old.channelId}/messages/${old.promptMessageId}`));
+  // Moving to another channel: leave the old one the way it was
+  if (old?.lock && !same) await quiet(unlockChannel(old.channelId, old.guildId ?? guildId, old.restore));
 
   let warning: string | null = null;
   let locked = false;
-  if (lock || old?.lock) {
-    try {
-      await setLock(channelId, guildId, lock);
-      locked = lock;
-    } catch (err) {
-      if (!(err instanceof DiscordError)) throw err;
-      locked = !lock && !!old?.lock;
-      warning = `The embed is posted, but I couldn't change who can type in the channel (${err.message}). Give the bot the "Manage Roles" permission and try again.`;
+  let restore = same ? old?.restore : undefined;
+  try {
+    if (lock) {
+      const changed = await lockChannel(channelId, guildId);
+      // When it was already locked, the first saved permissions are the real originals
+      restore = [...(restore ?? []), ...changed.filter(c => !restore?.some(x => x.id === c.id))];
+      locked = true;
+    } else if (same && old?.lock) {
+      await unlockChannel(channelId, guildId, old.restore);
+      restore = undefined;
     }
+  } catch (err) {
+    if (!(err instanceof DiscordError)) throw err;
+    locked = !lock && !!old?.lock;
+    warning = `The embed is posted, but I couldn't fully change who can type in the channel (${err.message}). Give the bot the "Manage Roles" permission, move its role above your other roles, and save again.`;
   }
   await writeBotConfig({
     guildId,
@@ -289,16 +328,53 @@ export async function setupReviews(channelId: string, resultsChannelId: string, 
     resultsChannelId,
     promptMessageId: prompt.id,
     // Messages from before the first setup are old customer reviews: never touch them
-    sinceId: old?.channelId === channelId ? old.sinceId : prompt.id,
+    sinceId: same ? old.sinceId : prompt.id,
     lock: locked,
-    guideIds: old?.channelId === channelId ? old.guideIds : [],
+    guideIds: same ? old.guideIds : [],
+    embed,
+    restore,
   });
   return warning;
+}
+
+/** Changes the text of the embed that is already in the channel. */
+export async function updateEmbed(input: unknown): Promise<void> {
+  const config = await readBotConfig();
+  if (!config) throw new DiscordError(0, 0, 'Turn the bot on first.');
+  const embed = cleanEmbed(input);
+  let promptMessageId = config.promptMessageId;
+  try {
+    await discord('PATCH', `/channels/${config.channelId}/messages/${promptMessageId}`, promptMessage(embed));
+  } catch (err) {
+    if (!(err instanceof DiscordError) || err.status !== 404) throw err;
+    // Someone deleted it: post it again
+    promptMessageId = (await discord<{ id: string }>('POST', `/channels/${config.channelId}/messages`, promptMessage(embed))).id;
+  }
+  await writeBotConfig({ ...config, embed, promptMessageId });
 }
 
 // ── Keeping the channel clean ─────────────────────────────────────────────────
 
 interface Message { id: string; type: number; pinned: boolean; author: DiscordUser }
+
+/** Tells someone how to leave a review: by DM, or in the channel when their DMs are closed (returns that message's ID). */
+export async function sendGuide(channelId: string, user: { id: string; username: string }): Promise<string | null> {
+  const guide =
+    `your message in <#${channelId}> was removed because that channel is only for reviews left with the form. Here's how:\n` +
+    '1. Press **Leave a Review** below\n2. Pick your stars and write your review\n3. Press **Submit** and it goes live on the website';
+  try {
+    const dm = await discord<{ id: string }>('POST', '/users/@me/channels', { recipient_id: user.id });
+    await discord('POST', `/channels/${dm.id}/messages`, { content: `Hey ${user.username}, ${guide}`, components: [reviewButton] });
+    return null;
+  } catch {
+    const msg = await quiet(discord<{ id: string }>('POST', `/channels/${channelId}/messages`, {
+      content: `Hey <@${user.id}>, ${guide}`,
+      allowed_mentions: { users: [user.id] },
+      components: [reviewButton],
+    }));
+    return msg?.id ?? null;
+  }
+}
 
 /** Deletes messages members typed in the reviews channel and shows them how to review properly. */
 export async function sweepChannel(): Promise<{ deleted: number }> {
@@ -326,22 +402,9 @@ export async function sweepChannel(): Promise<{ deleted: number }> {
   }
 
   const guideIds: string[] = [];
-  const guide =
-    `your message in <#${config.channelId}> was removed because that channel is only for reviews left with the form. Here's how:\n` +
-    '1. Press **Leave a Review** below\n2. Pick your stars and write your review\n3. Press **Submit** and it goes live on the website';
   for (const user of people.values()) {
-    try {
-      const dm = await discord<{ id: string }>('POST', '/users/@me/channels', { recipient_id: user.id });
-      await discord('POST', `/channels/${dm.id}/messages`, { content: `Hey ${user.username}, ${guide}`, components: [reviewButton] });
-    } catch {
-      // DMs closed: explain in the channel instead, and tidy that up on the next pass
-      const msg = await quiet(discord<{ id: string }>('POST', `/channels/${config.channelId}/messages`, {
-        content: `Hey <@${user.id}>, ${guide}`,
-        allowed_mentions: { users: [user.id] },
-        components: [reviewButton],
-      }));
-      if (msg) guideIds.push(msg.id);
-    }
+    const id = await sendGuide(config.channelId, user);
+    if (id) guideIds.push(id);
   }
   if (oldGuides.length || guideIds.length) {
     const latest = (await readBotConfig()) ?? config;

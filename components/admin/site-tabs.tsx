@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Star, Trash2 } from 'lucide-react';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad, when } from './ui';
 
@@ -46,91 +46,6 @@ export function Reviews() {
         ))}
       </ul>
     </Card>
-  );
-}
-
-interface BotData {
-  name: string; connected: boolean; invite: string; channels: { id: string; name: string }[];
-  guild: { id: string; name: string } | null; guilds: { id: string; name: string }[];
-  config: { channelId: string; resultsChannelId: string; lock: boolean } | null;
-}
-
-export function DiscordBot() {
-  const [server, setServer] = useState('');
-  const { data, error, reload } = useLoad<BotData>(`/api/admin/bot${server ? `?guild=${server}` : ''}`);
-  const [channel, setChannel] = useState('');
-  const [results, setResults] = useState('');
-  const [lock, setLock] = useState(true);
-  const [busy, setBusy] = useState('');
-  const [message, setMessage] = useState<Message>(null);
-  useEffect(() => {
-    if (!data?.config) return;
-    setChannel(data.config.channelId);
-    setResults(data.config.resultsChannelId === data.config.channelId ? '' : data.config.resultsChannelId);
-    setLock(data.config.lock);
-  }, [data]);
-  if (error) return <Notice kind="error">{error}</Notice>;
-  if (!data) return <Loading />;
-
-  const act = async (name: string, body: Record<string, unknown>, done: (r: { warning?: string; deleted?: number }) => Message) => {
-    setBusy(name); setMessage(null);
-    try { setMessage(done(await api('/api/admin/bot', body))); await reload(); } catch (e) { setMessage({ kind: 'error', text: (e as Error).message }); }
-    setBusy('');
-  };
-  const live = data.connected && !!data.config;
-  const addBot = <a href={data.invite} target="_blank" rel="noopener noreferrer" className="inline-flex items-center px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#5865F2] hover:bg-[#4752C4] text-white transition">Add the bot to a server</a>;
-
-  if (!data.guild) {
-    return (
-      <div className="space-y-6 max-w-2xl">
-        <Card title={`${data.name} isn't in any Discord server`}>
-          <p className="text-sm text-neutral-400 leading-relaxed mb-5">Add it to your server, then come back here and press Check again. The button already asks for the permissions it needs.</p>
-          <div className="flex gap-3 flex-wrap">{addBot}<Button onClick={reload}>Check again</Button></div>
-        </Card>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6 max-w-2xl">
-      <Notice kind={live ? 'ok' : 'info'}>{live ? `${data.name} is working in ${data.guild.name}. Discord shows it as offline because it runs on your website and only wakes up when someone uses it. That's normal.` : `${data.name} is in ${data.guild.name}. Pick a channel below to turn it on.`}</Notice>
-      <Card title="Review channel">
-        <div className="space-y-5">
-          {data.guilds.length > 1 && (
-            <Field label="Server">
-              <select className={inputClass} value={data.guild.id} onChange={e => { setServer(e.target.value); setChannel(''); setResults(''); }}>
-                {data.guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            </Field>
-          )}
-          <Field label="Post the “Leave a Review” embed in">
-            <select className={inputClass} value={channel} onChange={e => setChannel(e.target.value)}>
-              <option value="">Choose a channel</option>
-              {data.channels.map(c => <option key={c.id} value={c.id}>#{c.name}</option>)}
-            </select>
-          </Field>
-          <Field label="Post submitted reviews in">
-            <select className={inputClass} value={results} onChange={e => setResults(e.target.value)}>
-              <option value="">The same channel</option>
-              {data.channels.map(c => <option key={c.id} value={c.id}>#{c.name}</option>)}
-            </select>
-          </Field>
-          <label className="flex gap-3 text-sm cursor-pointer">
-            <input type="checkbox" className="mt-0.5 w-4 h-4 accent-blue-600" checked={lock} onChange={e => setLock(e.target.checked)} />
-            <span><span className="text-white font-medium">Stop members typing in this channel</span>
-              <span className="block text-neutral-500 mt-1">They can still read it and press the button. Anything typed by a role that can still post is removed within about 15 minutes, and the bot messages them how to leave a review. Messages from before setup are never deleted.</span></span>
-          </label>
-          {message && <Notice kind={message.kind}>{message.text}</Notice>}
-          <div className="flex gap-3 flex-wrap">
-            <Button kind="primary" busy={busy === 'setup'} disabled={!channel || !!busy} onClick={() => act('setup', { action: 'setup', channelId: channel, resultsChannelId: results || channel, lock }, r => (r.warning ? { kind: 'info', text: r.warning } : { kind: 'ok', text: 'Done. The embed is posted and reviews will go straight to your website.' }))}>
-              {data.config ? 'Save and repost embed' : 'Turn on and post embed'}
-            </Button>
-            {data.config && <Button busy={busy === 'sweep'} disabled={!!busy} onClick={() => act('sweep', { action: 'sweep' }, r => ({ kind: 'ok', text: r.deleted ? `Removed ${r.deleted} message${r.deleted === 1 ? '' : 's'}.` : 'The channel is already clean.' }))}>Clean the channel now</Button>}
-          </div>
-        </div>
-      </Card>
-      <p className="text-sm text-neutral-500">Wrong server? <a href={data.invite} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Add the bot to another one</a>, then refresh this page.</p>
-    </div>
   );
 }
 

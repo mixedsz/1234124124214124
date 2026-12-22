@@ -5,7 +5,11 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   const { origin, searchParams } = req.nextUrl;
-  const back = (error?: string) => NextResponse.redirect(`${origin}/admin${error ? `?error=${error}` : ''}`);
+  // Anything but a successful owner login goes to the homepage
+  const back = (problem?: string) => {
+    if (problem) console.warn('[Admin login] Refused:', problem);
+    return NextResponse.redirect(`${origin}/${problem ? '' : 'admin'}`);
+  };
 
   const stateOk = await finishLogin(searchParams.get('state'));
   const code = searchParams.get('code');

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api, Button, Card, Field, inputClass, Loading, money, Notice, useLoad } from './ui';
+import { Select } from './select';
 import type { Coupon, OverviewData } from './store-tabs';
 
 interface GiftCard { id: number; code: string; note?: string; void?: boolean; balance?: { starting: string; remaining: string; currency: string } }
@@ -45,7 +46,7 @@ function Coupons() {
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Discount"><div className="flex gap-2">
             <input required type="number" min="0.01" step="any" className={inputClass} value={form.value} onChange={e => set({ value: e.target.value })} placeholder="20" />
-            <select aria-label="Discount type" className={`${inputClass} !w-28`} value={form.type} onChange={e => set({ type: e.target.value })}><option value="percentage">% off</option><option value="amount">amount</option></select>
+            <div className="w-32 flex-shrink-0"><Select label="Discount type" value={form.type} onChange={type => set({ type })} groups={[{ options: [{ value: 'percentage', label: '% off' }, { value: 'amount', label: 'Amount' }] }]} /></div>
           </div></Field>
           <Field label="Last day (optional)"><input type="date" className={`${inputClass} [color-scheme:dark]`} value={form.expires} onChange={e => set({ expires: e.target.value })} /></Field>
           <Field label="Total uses" hint="Empty for no limit"><input type="number" min="1" className={inputClass} value={form.uses} onChange={e => set({ uses: e.target.value })} /></Field>

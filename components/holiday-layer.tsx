@@ -2,8 +2,15 @@
 
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Check, Copy, X } from 'lucide-react';
-import { Falling, findHoliday, HolidayPublic } from '@/lib/holidays';
+import { ArrowRight, Check, Copy, X } from 'lucide-react';
+import Link from 'next/link';
+import { HolidayScene } from '@/components/holiday-art';
+import { endMoment, Falling, findHoliday, HolidayPublic, nextOccurrence } from '@/lib/holidays';
+
+interface Preview { id: string; message: string; percent: number; code: string }
+const PREVIEW_KEY = 'holiday_preview';
+/** The admin panel hands over what's on screen, so changes can be previewed before saving. */
+export const saveHolidayPreview = (p: Preview) => { try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(p)); } catch { /* storage blocked */ } };
 
 const SHAPES: Record<Exclude<Falling, 'snow' | 'confetti'>, string> = {
   hearts: 'M12 21s-7.5-4.9-10-9.3C.3 8.5 1.8 4.5 5.5 4c2.6-.3 4.9 1.1 6.5 3.3C13.6 5.1 15.9 3.7 18.5 4c3.7.5 5.2 4.5 3.5 7.7C19.5 16.1 12 21 12 21z',
@@ -18,9 +25,11 @@ const CSS = `
 @keyframes hl-fall { from { transform: translate3d(0,-8vh,0) rotate(0) } to { transform: translate3d(var(--drift),108vh,0) rotate(var(--spin)) } }
 @keyframes hl-glow { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
 .hl-item { position: absolute; top: 0; animation: hl-fall linear infinite; will-change: transform }
+@keyframes hl-pop { from { opacity: 0; transform: translateY(40px) scale(.92) } 60% { transform: translateY(-6px) scale(1.01) } to { opacity: 1; transform: none } }
+.hl-pop { animation: hl-pop .6s cubic-bezier(.2,.8,.3,1) both }
 .hl-bulb { animation: hl-glow 2.4s ease-in-out infinite }
 @media (max-width: 640px) { .hl-item:nth-child(2n) { display: none } }
-@media (prefers-reduced-motion: reduce) { .hl-item { display: none } .hl-bulb { animation: none } }
+@media (prefers-reduced-motion: reduce) { .hl-item { display: none } .hl-bulb, .hl-pop { animation: none } }
 `;
 
 // Fixed "random" numbers, so the scene looks natural but never jumps on re-render
@@ -72,27 +81,38 @@ function Lights({ colors }: { colors: string[] }) {
   );
 }
 
-function Offer({ holiday, onClose }: { holiday: HolidayPublic; onClose: () => void }) {
+function Offer({ holiday, preview, onClose }: { holiday: HolidayPublic; preview: boolean; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const offer = holiday.offer!;
-  const color = findHoliday(holiday.id)?.colors[0] ?? '#3b82f6';
+  const colors = findHoliday(holiday.id)?.colors ?? ['#3b82f6', '#60a5fa'];
   // The offer ends at midnight, so show the last full day
   const ends = new Date(new Date(offer.ends).getTime() - 60_000).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric' });
   const copy = () => {
     navigator.clipboard?.writeText(offer.code).catch(() => {});
-    try { localStorage.setItem('holiday_code', offer.code); } catch { /* storage blocked */ }
+    if (!preview) try { localStorage.setItem('holiday_code', offer.code); } catch { /* storage blocked */ }
     setCopied(true);
   };
   return (
-    <aside aria-label="Holiday offer" className="fixed z-50 left-4 right-4 top-24 sm:top-auto sm:right-auto sm:left-6 sm:bottom-6 sm:w-80 rounded-2xl bg-neutral-900 border border-neutral-700 shadow-2xl p-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <button onClick={onClose} aria-label="Close offer" className="absolute top-3 right-3 p-1.5 text-neutral-500 hover:text-white transition"><X className="w-4 h-4" /></button>
-      <p className="text-sm text-neutral-300 pr-8">{holiday.message}</p>
-      <p className="text-3xl font-black text-white mt-1">{offer.percent}% off</p>
-      <button onClick={copy} className="mt-4 w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-dashed text-left transition hover:bg-neutral-800" style={{ borderColor: color }}>
-        <span className="font-mono font-bold text-white tracking-wider" translate="no">{offer.code}</span>
-        <span className="flex items-center gap-1.5 text-sm text-neutral-300">{copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}{copied ? 'Copied' : 'Copy'}</span>
-      </button>
-      <p className="text-xs text-neutral-500 mt-3">{copied ? "It's ready in your cart, just press Apply." : `Use it in your cart by ${ends}. One-time purchases only.`}</p>
+    <aside aria-label="Holiday offer" className="hl-pop fixed z-50 left-4 right-4 top-24 sm:top-auto sm:right-auto sm:left-6 sm:bottom-6 sm:w-[360px] rounded-3xl p-[2px]"
+      style={{ background: `linear-gradient(135deg, ${colors.join(', ')})`, boxShadow: `0 20px 60px -12px ${colors[0]}66` }}>
+      <div className="rounded-[22px] overflow-hidden bg-neutral-950">
+        <div className="relative">
+          <HolidayScene id={holiday.id} className="block w-full h-28 sm:h-[140px]" />
+          {preview && <span className="absolute top-3 left-3 text-xs font-semibold px-2.5 py-1 rounded-full bg-black/70 text-white">Preview, only you see this</span>}
+          <button onClick={onClose} aria-label="Close offer" className="absolute top-3 right-3 p-1.5 rounded-full bg-black/50 hover:bg-black/80 text-white transition"><X className="w-4 h-4" /></button>
+        </div>
+        <div className="px-5 pt-4 pb-5 text-center">
+          <p className="text-white font-semibold text-balance">{holiday.message}</p>
+          <p className="text-5xl font-black mt-1 leading-tight" style={{ color: colors.find(c => c !== '#b45309' && c !== '#3b82f6') ?? colors[0] }}>{offer.percent}% off</p>
+          <button onClick={copy} className="relative mt-4 w-full flex items-center justify-between gap-3 pl-6 pr-5 py-3.5 rounded-xl bg-white text-neutral-950 text-left transition hover:bg-neutral-100">
+            <span aria-hidden="true" className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-neutral-950" /><span aria-hidden="true" className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-neutral-950" />
+            <span className="font-mono font-bold text-lg tracking-wider" translate="no">{offer.code}</span>
+            <span className="flex items-center gap-1.5 text-sm font-semibold border-l-2 border-dashed border-neutral-300 pl-4">{copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}{copied ? 'Copied' : 'Copy'}</span>
+          </button>
+          <Link href="/scripts" onClick={copy} className="mt-3 w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white bg-white/10 hover:bg-white/15 transition">Shop scripts <ArrowRight className="w-4 h-4" /></Link>
+          <p className="text-xs text-neutral-400 mt-3">{copied ? "The code is ready in your cart. Just press Apply." : `Ends ${ends}. One-time purchases only.`}</p>
+        </div>
+      </div>
     </aside>
   );
 }
@@ -110,21 +130,37 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [holiday, setHoliday] = useState<HolidayPublic | null>(null);
   const [showOffer, setShowOffer] = useState(false);
+  const [preview, setPreview] = useState(false);
   const hidden = pathname.startsWith('/admin');
 
   useEffect(() => {
     if (hidden) return;
-    // ?holiday=halloween shows a look early (used by the preview links in the admin panel)
-    const preview = findHoliday(new URLSearchParams(window.location.search).get('holiday') ?? '');
-    if (preview) { setHoliday({ id: preview.id, message: preview.message, decorations: true, offer: null }); return; }
     let timer: ReturnType<typeof setTimeout>;
-    fetch('/api/holiday').then(r => r.json()).then((h: HolidayPublic | null) => {
+    let stopped = false;
+    const showNormal = () => fetch('/api/holiday').then(r => r.json()).then((h: HolidayPublic | null) => {
+      if (stopped) return;
       setHoliday(h);
       let seen = false;
       try { seen = !!h?.offer && localStorage.getItem('holiday_offer_closed') === h.offer.key + h.offer.percent; } catch { /* storage blocked */ }
       if (h?.offer && !seen) timer = setTimeout(() => setShowOffer(true), 2500);
     }).catch(() => {});
-    return () => clearTimeout(timer);
+
+    // ?holiday=halloween previews a holiday. It only works for the logged-in owner: for anyone
+    // else the server refuses, and they see the normal website.
+    const theme = findHoliday(new URLSearchParams(window.location.search).get('holiday') ?? '');
+    if (!theme) showNormal();
+    else fetch('/api/admin/holidays').then(res => {
+      if (!res.ok) return showNormal();
+      if (stopped) return;
+      let p: Partial<Preview> = {};
+      try { p = JSON.parse(localStorage.getItem(PREVIEW_KEY) ?? '{}'); } catch { /* storage blocked */ }
+      if (p.id !== theme.id) p = {};
+      const next = nextOccurrence(theme);
+      setPreview(true);
+      setHoliday({ id: theme.id, message: p.message || theme.message, decorations: true, offer: { key: 'preview', code: next.code, percent: p.percent || 20, ends: endMoment(next).toISOString() } });
+      timer = setTimeout(() => setShowOffer(true), 500);
+    }).catch(showNormal);
+    return () => { stopped = true; clearTimeout(timer); };
   }, [hidden]);
 
   const shown = hidden ? null : holiday;
@@ -132,7 +168,7 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
 
   const close = () => {
     setShowOffer(false);
-    try { localStorage.setItem('holiday_offer_closed', holiday!.offer!.key + holiday!.offer!.percent); } catch { /* storage blocked */ }
+    if (!preview) try { localStorage.setItem('holiday_offer_closed', holiday!.offer!.key + holiday!.offer!.percent); } catch { /* storage blocked */ }
   };
   return (
     <HolidayContext.Provider value={shown}>
@@ -141,7 +177,7 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
       {shown?.decorations && theme && (
         <div aria-hidden="true" className="fixed inset-0 z-30 pointer-events-none"><FallingItems type={theme.falling} colors={theme.colors} /></div>
       )}
-      {showOffer && shown?.offer && pathname !== '/cart' && <Offer holiday={shown} onClose={close} />}
+      {showOffer && shown?.offer && pathname !== '/cart' && <Offer holiday={shown} preview={preview} onClose={close} />}
     </HolidayContext.Provider>
   );
 }

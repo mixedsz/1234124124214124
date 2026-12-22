@@ -8,7 +8,8 @@ import { Overview, Orders } from './store-tabs';
 import { Products } from './products-tab';
 import { Discounts } from './discounts-tab';
 import { Holidays } from './holidays-tab';
-import { Reviews, DiscordBot, Website } from './site-tabs';
+import { Reviews, Website } from './site-tabs';
+import { DiscordBot } from './discord-tab';
 import { Docs } from './docs-tab';
 
 const TABS = [

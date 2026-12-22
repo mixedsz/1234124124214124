@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { basketIsOwner, startLogin } from '@/lib/admin-auth';
+import { basketIsOwner, isOwner, startLogin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
+// The Admin Panel button calls this. Anyone who isn't the owner gets nothing useful back.
 export async function POST(req: NextRequest) {
+  if (await isOwner()) return NextResponse.json({ url: '/admin' });
   const clientId = process.env.DISCORD_CLIENT_ID;
   if (!clientId || !process.env.DISCORD_CLIENT_SECRET) {
     return NextResponse.json({ error: 'Discord login is not set up yet. Add DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in Vercel, then redeploy.' }, { status: 503 });

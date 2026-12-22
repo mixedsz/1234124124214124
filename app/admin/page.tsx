@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { isOwner } from '@/lib/admin-auth';
-import { AdminLogin } from '@/components/admin/login';
 import { AdminApp } from '@/components/admin/admin-app';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Admin', robots: { index: false, follow: false }, alternates: {} };
+export const metadata: Metadata = { title: 'Flake Development', robots: { index: false, follow: false }, alternates: {} };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  if (await isOwner()) return <AdminApp />;
-  return <AdminLogin error={(await searchParams).error} />;
+// Anyone who isn't logged in as the owner lands on the homepage. The owner logs in with the
+// Admin Panel button in the profile menu, which only the owner's FiveM account can see.
+export default async function AdminPage() {
+  if (!(await isOwner())) redirect('/');
+  return <AdminApp />;
 }
