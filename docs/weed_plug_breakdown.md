@@ -1,6 +1,6 @@
 ---
-title: Advanced Weed Plug & Breakdown System
-emoji: 📦
+title: Flake Weed Plug & Breakdown System
+emoji: 🪴
 tagline: Buy weed wholesale from a plug through LB Phone meet-ups, then weigh, package and seal it at a digital scale, with reputation, stock and smell.
 labels: FiveM
 card: Buy weed wholesale from a plug through LB Phone meet-ups, then weigh, package and seal it at a digital scale, with reputation, stock and sme
