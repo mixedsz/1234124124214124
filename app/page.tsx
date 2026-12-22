@@ -3,8 +3,9 @@ import { Footer } from '@/components/footer';
 import { ProductCard } from '@/components/product-card';
 import { RecentPurchases } from '@/components/recent-purchases';
 import { SaleNotification } from '@/components/sale-notification';
-import { getCategories, getWebstore, TebexPackage } from '@/lib/tebex';
-import { getPageReviews, STATIC_REVIEWS } from '@/lib/reviews';
+import { getCategories } from '@/lib/products';
+import { getWebstore, TebexPackage } from '@/lib/tebex';
+import { readReviews, STATIC_REVIEWS } from '@/lib/reviews';
 import Link from 'next/link';
 import { ArrowRight, CloudDownload, Heart, Shield, Headphones } from 'lucide-react';
 import { ScriptShowcase } from '@/components/script-showcase';
@@ -58,7 +59,7 @@ export default async function HomePage() {
 
   const bestSellers = allPackages.slice(0, 6);
 
-  const apiReviews = await getPageReviews();
+  const apiReviews = await readReviews();
   const source = apiReviews.length > 0 ? apiReviews : STATIC_REVIEWS;
   const seen = new Set<string>();
   const displayReviews = source
@@ -180,7 +181,7 @@ export default async function HomePage() {
         <section className="py-16 bg-neutral-900 border-t border-neutral-800">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid lg:grid-cols-2 gap-12 items-center">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-3xl font-bold text-white mb-4">
                   10% off your first purchase
                 </h2>
@@ -191,7 +192,7 @@ export default async function HomePage() {
                   <input
                     type="email"
                     placeholder="handle@example.info"
-                    className="flex-1 px-4 py-3 rounded-xl bg-neutral-900 border border-neutral-700 text-white placeholder-neutral-600 focus:outline-none focus:border-blue-500 transition"
+                    className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-neutral-900 border border-neutral-700 text-white placeholder-neutral-600 focus:outline-none focus:border-blue-500 transition"
                   />
                   <button
                     type="submit"

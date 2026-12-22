@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { Check, X } from 'lucide-react';
 import { Card, inputClass, Loading, money, Notice, useLoad, when } from './ui';
 
@@ -11,23 +10,25 @@ interface Payment {
   player?: { name?: string };
   packages?: { id: number; name: string; quantity?: number }[];
 }
-interface Coupon {
+export interface Coupon {
   id: number; code: string; note?: string;
   discount?: { type?: string; percentage?: number; value?: number };
   expire?: { redeem_unlimited?: string | boolean; expire_never?: string | boolean; limit?: number; date?: string };
 }
 interface Result<T> { data?: T[]; error?: string }
-interface OverviewData {
+export interface OverviewData {
   payments: Result<Payment>;
   coupons: Result<Coupon>;
-  products: { id: number; name: string; image?: string; category?: string; price: number; base: number; discount: number; currency: string }[];
+  products: {
+    id: number; name: string; image?: string; category?: string; price: number; base: number; discount: number; currency: string;
+    tebexImage?: string; tebexDescription?: string; edit: { description?: string; images?: string[] } | null;
+  }[];
   setup: { name: string; what: string; ok: boolean }[];
 }
 
 const DAY = 86_400_000;
 const cur = (p: Payment) => p.currency?.iso_4217 ?? 'USD';
 const paid = (p: Payment) => (p.status ?? 'Complete').toLowerCase() === 'complete';
-const yes = (v: unknown) => v === true || v === 'true';
 
 // Different currencies are never added together
 function total(list: Payment[]): string {
@@ -150,7 +151,7 @@ export function Overview() {
               </Card>
             ))}
           </div>
-          {cut(Date.now() - 30 * DAY) && <p className="text-xs text-neutral-500">Tebex only shares your latest 100 payments here. A + means the real number is higher.</p>}
+          {cut(Date.now() - 30 * DAY) && <p className="text-xs text-neutral-500">This panel counts your latest 100 payments. A + means the real number is higher.</p>}
           <div className="grid xl:grid-cols-3 gap-6">
             <Card title="Sales, last 30 days" className="xl:col-span-2"><SalesChart payments={good} /></Card>
             <Card title="Top sellers, last 30 days">
@@ -180,43 +181,5 @@ export function Orders() {
       <OrdersTable payments={list} />
       <p className="text-xs text-neutral-500 mt-5">Shows your latest 100 payments. For older ones and refunds, use your <a className="text-blue-400 hover:underline" href="https://creator.tebex.io" target="_blank" rel="noopener noreferrer">Tebex dashboard</a>.</p>
     </Card>
-  );
-}
-
-export function Products() {
-  const { data, error } = useLoad<OverviewData>('/api/admin/overview');
-  if (error) return <Notice kind="error">{error}</Notice>;
-  if (!data) return <Loading />;
-  const coupons = data.coupons.data ?? [];
-  return (
-    <div className="space-y-6">
-      <Card title={`Products (${data.products.length})`} action={<a className="text-sm text-blue-400 hover:text-blue-300" href="https://creator.tebex.io" target="_blank" rel="noopener noreferrer">Edit in Tebex</a>}>
-        {data.products.length === 0 ? <p className="text-sm text-neutral-500">No products loaded from Tebex.</p> : (
-          <ul className="divide-y divide-neutral-800">
-            {data.products.map(p => (
-              <li key={p.id} className="flex items-center gap-4 py-3 text-sm">
-                {p.image ? <img src={p.image} alt="" className="w-14 h-9 rounded-md object-cover bg-neutral-800" /> : <span className="w-14 h-9 rounded-md bg-neutral-800" />}
-                <div className="flex-1 min-w-0"><Link href={`/product/${p.id}`} className="text-white hover:text-blue-400 transition truncate block">{p.name}</Link><span className="text-xs text-neutral-500">{p.category} · Product number {p.id}</span></div>
-                {p.discount > 0 && <span className="text-xs px-2 py-1 rounded-md bg-green-500/10 text-green-300">On sale</span>}
-                <span className="text-white tabular-nums">{money(p.price, p.currency)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <Card title="Coupons">
-        {data.coupons.error ? <Notice kind="info">{data.coupons.error}</Notice> : coupons.length === 0 ? <p className="text-sm text-neutral-500">No coupons yet.</p> : (
-          <ul className="divide-y divide-neutral-800">
-            {coupons.map(c => (
-              <li key={c.id} className="flex items-center gap-4 py-3 text-sm flex-wrap">
-                <code className="text-white">{c.code}</code>
-                <span className="text-green-300">{c.discount?.type === 'percentage' ? `${c.discount.percentage}% off` : `${c.discount?.value ?? 0} off`}</span>
-                <span className="text-neutral-500">{yes(c.expire?.redeem_unlimited) ? 'Unlimited uses' : `${c.expire?.limit ?? 0} uses left`}{!yes(c.expire?.expire_never) && c.expire?.date && `, ends ${new Date(c.expire.date).toLocaleDateString()}`}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-    </div>
   );
 }

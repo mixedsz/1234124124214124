@@ -1,5 +1,5 @@
-import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
-import { readJson, writeJson } from '@/lib/store';
+import { revalidatePath } from 'next/cache';
+import { cachedJson, readJson, writeJson } from '@/lib/store';
 
 const BLOB_PATH = 'config/featured-servers.json';
 
@@ -14,14 +14,12 @@ async function readIds(): Promise<string[]> {
 
 async function writeIds(ids: string[]): Promise<void> {
   await writeJson(BLOB_PATH, ids);
-  revalidateTag('featured-servers', { expire: 0 });
   revalidatePath('/');
 }
 
-const loadIds = unstable_cache(readIds, ['featured-servers'], { tags: ['featured-servers'], revalidate: 300 });
-
 export async function getServerIds(): Promise<string[]> {
-  return loadIds().catch(() => DEFAULT_IDS);
+  const ids = await cachedJson<string[]>(BLOB_PATH).catch(() => null);
+  return Array.isArray(ids) ? ids : DEFAULT_IDS;
 }
 
 export async function addServerId(id: string): Promise<{ ids: string[]; added: boolean }> {

@@ -1,4 +1,4 @@
-import { readJson, writeJson } from '@/lib/store';
+import { cachedJson, writeJson } from '@/lib/store';
 
 export interface ShowcaseVideo {
   videoId: string;
@@ -9,7 +9,7 @@ export interface ShowcaseVideo {
 const PATHNAME = 'showcase-video.json';
 
 export async function readShowcaseVideo(): Promise<ShowcaseVideo | null> {
-  return readJson<ShowcaseVideo>(PATHNAME).catch(() => null);
+  return cachedJson<ShowcaseVideo>(PATHNAME).catch(() => null);
 }
 
 export async function writeShowcaseVideo(video: ShowcaseVideo): Promise<void> {

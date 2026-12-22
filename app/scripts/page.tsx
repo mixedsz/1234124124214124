@@ -1,5 +1,6 @@
 import { Header } from '@/components/header';
-import { getCategories, TebexCategory } from '@/lib/tebex';
+import { getCategories } from '@/lib/products';
+import { TebexCategory } from '@/lib/tebex';
 import { Footer } from '@/components/footer';
 import { Suspense } from 'react';
 import { StoreContent } from './store-content';

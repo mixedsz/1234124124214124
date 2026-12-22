@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Bot, ExternalLink, Globe, LayoutDashboard, LogOut, Package, Receipt, Star } from 'lucide-react';
+import { BookOpen, Bot, ExternalLink, Globe, PartyPopper, Tag, LayoutDashboard, LogOut, Package, Receipt, Star } from 'lucide-react';
 import { api } from './ui';
-import { Overview, Orders, Products } from './store-tabs';
+import { Overview, Orders } from './store-tabs';
+import { Products } from './products-tab';
+import { Discounts } from './discounts-tab';
+import { Holidays } from './holidays-tab';
 import { Reviews, DiscordBot, Website } from './site-tabs';
 import { Docs } from './docs-tab';
 
@@ -12,6 +15,8 @@ const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, view: Overview },
   { id: 'orders', label: 'Orders', icon: Receipt, view: Orders },
   { id: 'products', label: 'Products', icon: Package, view: Products },
+  { id: 'discounts', label: 'Discounts', icon: Tag, view: Discounts },
+  { id: 'holidays', label: 'Holidays', icon: PartyPopper, view: Holidays },
   { id: 'docs', label: 'Documentation', icon: BookOpen, view: Docs },
   { id: 'reviews', label: 'Reviews', icon: Star, view: Reviews },
   { id: 'discord', label: 'Discord bot', icon: Bot, view: DiscordBot },

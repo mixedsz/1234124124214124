@@ -5,6 +5,11 @@
       "schedule": "*/15 * * * *",
       "path": "/api/discord/sweep",
       "requestMethod": "GET"
+    },
+    "holiday": {
+      "schedule": "10 5 * * *",
+      "path": "/api/holiday/sync",
+      "requestMethod": "GET"
     }
   }
 }

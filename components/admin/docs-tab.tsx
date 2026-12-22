@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, FileText, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ExternalLink, FileText, FolderInput, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { DocsArticle } from '@/components/docs-article';
 import { basicDoc, niceTitle } from '@/lib/docs/basic';
+import { ImportPage, parsePages } from '@/lib/docs/import';
+import { claudePrompt } from '@/lib/docs/prompt';
 import { scanZip, ScriptScan } from '@/lib/docs/scan';
 import { DocContent, DocRecord, toId } from '@/lib/docs/types';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad, when } from './ui';
@@ -22,12 +24,13 @@ const TEMPLATE: DocContent = {
 };
 
 export function Docs() {
-  const { data, error, reload } = useLoad<{ docs: DocRecord[]; builtIn: string[] }>('/api/admin/docs');
-  const [view, setView] = useState<'list' | 'generate'>('list');
+  const { data, error, reload } = useLoad<{ docs: DocRecord[]; builtIn: string[]; ai: boolean }>('/api/admin/docs');
+  const [view, setView] = useState<'list' | 'generate' | 'import'>('list');
   const [editing, setEditing] = useState<Editing | null>(null);
 
   if (editing) return <Editor start={editing} onClose={() => { setEditing(null); setView('list'); reload(); }} />;
-  if (view === 'generate') return <Generate onDone={setEditing} onBack={() => setView('list')} />;
+  if (view === 'generate') return <Generate ai={!!data?.ai} onDone={setEditing} onBack={() => setView('list')} />;
+  if (view === 'import') return <Import onDone={setEditing} onBack={() => setView('list')} />;
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!data) return <Loading />;
 
@@ -35,6 +38,7 @@ export function Docs() {
     <div className="space-y-6">
       <div className="flex gap-3 flex-wrap">
         <Button kind="primary" onClick={() => setView('generate')}><Sparkles className="w-4 h-4" /> Generate documentation page</Button>
+        <Button onClick={() => setView('import')}><FolderInput className="w-4 h-4" /> Import existing docs</Button>
         <Button onClick={() => setEditing({ slug: '', isNew: true, content: structuredClone(TEMPLATE), published: false })}><Plus className="w-4 h-4" /> Write one myself</Button>
       </div>
       <Card title="Your pages">
@@ -66,13 +70,15 @@ export function Docs() {
 
 // ── Generate ──────────────────────────────────────────────────────────────────
 
-function Generate({ onDone, onBack }: { onDone: (e: Editing) => void; onBack: () => void }) {
+function Generate({ ai, onDone, onBack }: { ai: boolean; onDone: (e: Editing) => void; onBack: () => void }) {
   const [scan, setScan] = useState<ScriptScan | null>(null);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [drag, setDrag] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [answer, setAnswer] = useState('');
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -84,7 +90,7 @@ function Generate({ onDone, onBack }: { onDone: (e: Editing) => void; onBack: ()
 
   const open = async (file?: File) => {
     if (!file) return;
-    setError(''); setScan(null);
+    setError(''); setScan(null); setCopied(false); setAnswer('');
     if (!/\.zip$/i.test(file.name)) { setError('Upload your script as a .zip file.'); return; }
     setBusy('scan');
     try { setScan(scanZip(new Uint8Array(await file.arrayBuffer()), file.name)); }
@@ -95,12 +101,28 @@ function Generate({ onDone, onBack }: { onDone: (e: Editing) => void; onBack: ()
   const finish = (content: DocContent, note?: string) =>
     onDone({ slug: toId(scan!.resource), isNew: true, content, published: false, note });
 
+  const input = () => {
+    const { files, tree, ...facts } = scan!;
+    return { resource: scan!.resource, files, tree, facts: JSON.stringify(facts), notes };
+  };
+
+  const copyForClaude = async () => {
+    setError('');
+    try { await navigator.clipboard.writeText(claudePrompt(input()).prompt); setCopied(true); }
+    catch { setError('Your browser blocked copying. Allow clipboard access for this site and try again.'); }
+  };
+
+  const useAnswer = () => {
+    setError('');
+    try { finish(parsePages([{ text: answer, name: niceTitle(scan!.resource) }]), 'Made from Claude\'s answer. Check the details, then publish.'); }
+    catch (e) { setError((e as Error).message); }
+  };
+
   const write = async () => {
     if (!scan) return;
     setBusy('ai'); setError('');
-    const { files, tree, ...facts } = scan;
     try {
-      const r = await api<{ content: DocContent; partial: boolean }>('/api/admin/docs/generate', { resource: scan.resource, files, tree, facts: JSON.stringify(facts), notes });
+      const r = await api<{ content: DocContent; partial: boolean }>('/api/admin/docs/generate', input());
       finish(r.content, `Written from your script's files.${r.partial || scan.truncated ? ' The script was very large, so some files were left out.' : ''} Check the details, then publish.`);
     } catch (e) { setError((e as Error).message); setBusy(''); }
   };
@@ -134,14 +156,89 @@ function Generate({ onDone, onBack }: { onDone: (e: Editing) => void; onBack: ()
           </Card>
           <Card title="3. Write the page">
             <Field label="Anything it should know? (optional)"><textarea className={`${inputClass} h-24`} value={notes} onChange={e => setNotes(e.target.value)} placeholder="For example: players open the menu with F6. Mention the video tutorial." /></Field>
-            <div className="flex gap-3 flex-wrap mt-5">
-              <Button kind="primary" busy={busy === 'ai'} onClick={write}><Sparkles className="w-4 h-4" /> {busy === 'ai' ? `Writing… ${seconds}s` : 'Write with AI'}</Button>
-              <Button disabled={!!busy} onClick={() => finish(basicDoc(scan), 'This basic version lists what was found in the files. Add your own descriptions, then publish.')}><FileText className="w-4 h-4" /> Basic version, no AI</Button>
+            <div className="mt-6 space-y-6">
+              <div>
+                <h3 className="text-sm font-semibold text-white mb-1">With Claude, free</h3>
+                <ol className="text-sm text-neutral-400 list-decimal pl-5 space-y-1 mb-4">
+                  <li>Copy the prompt. It includes your script&apos;s text files and your docs style.</li>
+                  <li>Paste it into a new chat at <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">claude.ai</a> and send it.</li>
+                  <li>Copy the answer and paste it below.</li>
+                </ol>
+                <Button kind="primary" disabled={!!busy} onClick={copyForClaude}>{copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? 'Copied, now paste it in Claude' : 'Copy prompt for Claude'}</Button>
+                <textarea aria-label="Claude's answer" className={`${inputClass} h-28 mt-4 font-mono text-[13px]`} value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Paste Claude's answer here" />
+                {answer.trim() && <Button kind="primary" className="mt-3" onClick={useAnswer}>Make the page</Button>}
+              </div>
+              <div className="border-t border-neutral-800 pt-5">
+                <h3 className="text-sm font-semibold text-white mb-1">Instant basic version, free</h3>
+                <p className="text-sm text-neutral-400 mb-4">Lists the config, commands, items and install steps found in the files. You add the descriptions.</p>
+                <Button disabled={!!busy} onClick={() => finish(basicDoc(scan), 'This basic version lists what was found in the files. Add your own descriptions, then publish.')}><FileText className="w-4 h-4" /> Make basic version</Button>
+              </div>
+              {ai && (
+                <div className="border-t border-neutral-800 pt-5">
+                  <h3 className="text-sm font-semibold text-white mb-1">Write it here with your API key, paid per use</h3>
+                  <p className="text-sm text-neutral-400 mb-4">{busy === 'ai' ? 'Keep this tab open. Large scripts can take a few minutes.' : 'Sends the script\'s text files to Anthropic.'}</p>
+                  <Button busy={busy === 'ai'} onClick={write}><Sparkles className="w-4 h-4" /> {busy === 'ai' ? `Writing… ${seconds}s` : 'Write with AI'}</Button>
+                </div>
+              )}
             </div>
-            <p className="text-xs text-neutral-500 mt-4">{busy === 'ai' ? 'Keep this tab open. Large scripts can take a few minutes.' : 'AI sends the script\'s text files to Anthropic, reads them and writes a full page in the style of your other docs. Nothing is published until you say so.'}</p>
           </Card>
         </>
       )}
+    </div>
+  );
+}
+
+// ── Import ────────────────────────────────────────────────────────────────────
+
+function Import({ onDone, onBack }: { onDone: (e: Editing) => void; onBack: () => void }) {
+  const [url, setUrl] = useState('');
+  const [mine, setMine] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const picker = useRef<HTMLInputElement>(null);
+
+  const finish = (pages: ImportPage[], missed = 0) => {
+    const content = parsePages(pages);
+    const last = pages[0].url?.split('/').pop();
+    onDone({
+      slug: toId(last ?? content.title).replace(/-/g, '_'), isNew: true, content, published: false,
+      note: `Imported ${pages.length} page${pages.length === 1 ? '' : 's'}${pages.length > 1 ? ', each as its own section' : ''}.${missed ? ` ${missed} could not be read.` : ''} Pictures are not copied. Check it, then publish.`,
+    });
+  };
+  const run = async (work: () => Promise<void> | void) => {
+    setBusy(true); setError('');
+    try { await work(); } catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-neutral-400 hover:text-white"><ArrowLeft className="w-4 h-4" /> All pages</button>
+      <p className="text-sm text-neutral-400 leading-relaxed">If your docs have several pages, like Installation and Configuration, they become the sections of one page here, with the same menu your other docs have.</p>
+      {error && <Notice kind="error">{error}</Notice>}
+      <Card title="From a GitBook link">
+        <div className="space-y-4">
+          <Field label="Link to the script's main page" hint="The pages under it are brought in too."><input className={inputClass} value={url} onChange={e => setUrl(e.target.value)} placeholder="https://your-name.gitbook.io/docs/scripts/your-script" /></Field>
+          <label className="flex gap-3 text-sm text-neutral-300 cursor-pointer"><input type="checkbox" className="mt-0.5 w-4 h-4 accent-blue-600" checked={mine} onChange={e => setMine(e.target.checked)} /> I wrote these docs, or I have permission to use them</label>
+          <Button kind="primary" busy={busy} disabled={!url.trim() || !mine} onClick={() => run(async () => { const r = await api<{ pages: ImportPage[]; missed: number }>('/api/admin/docs/import', { url: url.trim(), mine }); finish(r.pages, r.missed); })}>Import pages</Button>
+        </div>
+      </Card>
+      <Card title="From files">
+        <p className="text-sm text-neutral-400 mb-4">Choose one or more Markdown (.md) files. The first one by name becomes the overview, or the one called readme or overview.</p>
+        <Button disabled={busy} onClick={() => picker.current?.click()}><Upload className="w-4 h-4" /> Choose files</Button>
+        <input ref={picker} type="file" accept=".md,.markdown,.txt" multiple aria-label="Markdown files" className="hidden" onChange={e => {
+          const files = [...(e.target.files ?? [])]; e.target.value = '';
+          if (files.length) run(async () => {
+            const start = (n: string) => (/^(readme|overview|index)\b/i.test(n) ? 0 : 1);
+            files.sort((a, b) => start(a.name) - start(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+            finish(await Promise.all(files.map(async f => ({ name: f.name, text: await f.text() }))));
+          });
+        }} />
+      </Card>
+      <Card title="From text">
+        <textarea aria-label="Documentation text" className={`${inputClass} h-40 font-mono text-[13px]`} value={text} onChange={e => setText(e.target.value)} placeholder={'# Flake Garage\n\nWhat the script does.\n\n## Installation\n\n...'} />
+        <Button kind="primary" className="mt-4" disabled={busy || !text.trim()} onClick={() => run(() => finish([{ text }]))}>Make a page from this text</Button>
+      </Card>
     </div>
   );
 }

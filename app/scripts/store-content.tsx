@@ -1,6 +1,6 @@
 'use client';
 
-import { getCategories, TebexCategory, TebexPackage } from '@/lib/tebex';
+import { TebexCategory, TebexPackage } from '@/lib/tebex';
 import { ProductCard } from '@/components/product-card';
 import { Search } from 'lucide-react';
 import { useState, useEffect } from 'react';

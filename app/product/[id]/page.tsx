@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
-import { getPackage } from '@/lib/tebex';
+import { getPackage } from '@/lib/products';
 import ProductClientPage from './product-client';
 
 // Cache the getPackage call to dedupe between generateMetadata and page render

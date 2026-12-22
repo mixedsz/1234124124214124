@@ -1,5 +1,5 @@
 import { Header } from '@/components/header';
-import { getCategory } from '@/lib/tebex';
+import { getCategory } from '@/lib/products';
 import Link from 'next/link';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 

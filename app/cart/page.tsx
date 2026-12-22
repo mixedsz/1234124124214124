@@ -60,6 +60,13 @@ export default function CartPage() {
   const [couponType, setCouponType] = useState<'coupon' | 'creator_code'>('coupon');
   const [couponTypeOpen, setCouponTypeOpen] = useState(false);
   const [couponCode, setCouponCode] = useState('');
+  const [pictures, setPictures] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    // Fill in the code picked from the holiday popup, and use pictures edited in the admin panel
+    try { setCouponCode(c => c || (localStorage.getItem('holiday_code') ?? '')); } catch { /* storage blocked */ }
+    fetch('/api/product-images').then(r => r.json()).then(setPictures).catch(() => {});
+  }, []);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
 
@@ -307,8 +314,8 @@ export default function CartPage() {
                     <div className="flex items-start gap-4">
                       {/* Product image */}
                       <div className="w-20 h-20 rounded-lg overflow-hidden bg-neutral-800 flex-shrink-0">
-                        {item.image ? (
-                          <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                        {pictures[item.id] ?? item.image ? (
+                          <img src={pictures[item.id] ?? item.image} alt={item.name} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-500/20 to-blue-600/10">
                             <span className="text-xl font-bold text-blue-500/50">{item.name.charAt(0)}</span>

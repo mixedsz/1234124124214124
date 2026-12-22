@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
-  return NextResponse.json({ docs: await readAllDocs(), builtIn: BUILT_IN_DOCS });
+  return NextResponse.json({ docs: await readAllDocs(), builtIn: BUILT_IN_DOCS, ai: !!process.env.ANTHROPIC_API_KEY });
 }
 
 // Body: { action: 'save' | 'publish' | 'unpublish' | 'delete', slug, content?, isNew? }

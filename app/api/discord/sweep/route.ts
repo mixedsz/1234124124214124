@@ -9,6 +9,8 @@ export const maxDuration = 60;
 let lastRun = 0;
 
 export async function GET() {
+  // Test (preview) deployments must not act on the real Discord server
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return NextResponse.json({ ok: true, skipped: true });
   if (Date.now() - lastRun < 20_000) return NextResponse.json({ ok: true, skipped: true });
   lastRun = Date.now();
   try {

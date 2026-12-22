@@ -1,5 +1,5 @@
-import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
-import { readJson, writeJson } from '@/lib/store';
+import { revalidatePath } from 'next/cache';
+import { cachedJson, readJson, writeJson } from '@/lib/store';
 
 export const STATIC_REVIEWS = [
   { id: 's001', discord_id: 'seed030', username: 'MvpSquad', rating: 5, content: 'Appreciate the quick responds and helping me out, if you had a rate system ill rate it 100%... Keep up the good work', verified_purchase: true, created_at: '2025-10-12T22:45:00.000Z' },
@@ -39,20 +39,8 @@ const BLOB_PATHNAME = 'reviews.json';
 
 // For displaying reviews: falls back to an empty list if storage is unavailable.
 export async function readReviews(): Promise<Review[]> {
-  try {
-    return (await readJson<Review[]>(BLOB_PATHNAME)) ?? [];
-  } catch {
-    return [];
-  }
+  return (await cachedJson<Review[]>(BLOB_PATHNAME).catch(() => null)) ?? [];
 }
-
-// For pages: cached, and refreshed as soon as a review is added or deleted.
-const loadReviews = unstable_cache(
-  async () => (await readJson<Review[]>(BLOB_PATHNAME)) ?? [],
-  ['reviews'],
-  { tags: ['reviews'], revalidate: 60 },
-);
-export const getPageReviews = (): Promise<Review[]> => loadReviews().catch(() => []);
 
 // For changing reviews: throws if storage can't be read, so nothing gets wiped.
 // Before the first save, it starts from the reviews the homepage already shows.
@@ -63,7 +51,6 @@ export async function readReviewsForUpdate(): Promise<Review[]> {
 
 export async function writeReviews(reviews: Review[]): Promise<void> {
   await writeJson(BLOB_PATHNAME, reviews);
-  revalidateTag('reviews', { expire: 0 });
   revalidatePath('/');
 }
 

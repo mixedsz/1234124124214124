@@ -1,6 +1,6 @@
 import 'server-only';
 import { createPublicKey, verify as edVerify } from 'crypto';
-import { readJson, writeJson } from '@/lib/store';
+import { cachedJson, readJson, writeJson } from '@/lib/store';
 import { Review, readReviewsForUpdate, writeReviews } from '@/lib/reviews';
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 
@@ -40,6 +40,8 @@ export async function discord<T = Record<string, unknown>>(method: string, path:
 
 const quiet = <T,>(p: Promise<T>) => p.catch(() => null);
 
+/** Cached, so the regular channel check doesn't use up Blob's free allowance. */
+export const botConfig = () => cachedJson<BotConfig>(CONFIG_PATH);
 export const readBotConfig = () => readJson<BotConfig>(CONFIG_PATH);
 export const writeBotConfig = (c: BotConfig) => writeJson(CONFIG_PATH, c);
 
@@ -128,7 +130,7 @@ const avatarUrl = (u: DiscordUser) =>
 // ── Reviews ───────────────────────────────────────────────────────────────────
 
 export async function submitReview(user: DiscordUser, rating: number, product: string, content: string): Promise<string> {
-  const config = await readBotConfig();
+  const config = await botConfig().catch(() => null);
   const reviews = await readReviewsForUpdate();
   const last = reviews.filter(r => r.discord_id === user.id).map(r => new Date(r.created_at).getTime());
   if (last.length && Date.now() - Math.max(...last) < 60_000) {
@@ -183,7 +185,7 @@ export async function submitReview(user: DiscordUser, rating: number, product: s
 
 export async function removeReviewMessage(id: string): Promise<void> {
   if (!/^\d{17,20}$/.test(id)) return;
-  const config = await readBotConfig().catch(() => null);
+  const config = await botConfig().catch(() => null);
   if (config) await quiet(discord('DELETE', `/channels/${config.resultsChannelId}/messages/${id}`));
 }
 
@@ -280,7 +282,7 @@ interface Message { id: string; type: number; pinned: boolean; author: DiscordUs
 
 /** Deletes messages members typed in the reviews channel and shows them how to review properly. */
 export async function sweepChannel(): Promise<{ deleted: number }> {
-  const config = await readBotConfig();
+  const config = await botConfig();
   if (!config) return { deleted: 0 };
   const messages = await discord<Message[]>('GET', `/channels/${config.channelId}/messages?limit=100`);
   const typed = messages.filter(m =>

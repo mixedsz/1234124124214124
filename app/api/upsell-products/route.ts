@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPackages } from '@/lib/tebex';
+import { getPackages } from '@/lib/products';
 
 export const revalidate = 300;
 

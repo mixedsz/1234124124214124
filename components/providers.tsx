@@ -2,6 +2,7 @@
 
 import { BasketProvider } from '@/contexts/basket-context';
 import { CurrencyProvider } from '@/contexts/currency-context';
+import { HolidayLayer } from '@/components/holiday-layer';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 
@@ -42,6 +43,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <BasketProvider>
         <GoogleTranslateApplier />
         {children}
+        <HolidayLayer />
       </BasketProvider>
     </CurrencyProvider>
   );
