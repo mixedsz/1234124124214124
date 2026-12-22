@@ -4,10 +4,11 @@ import { ProductCard } from '@/components/product-card';
 import { RecentPurchases } from '@/components/recent-purchases';
 import { SaleNotification } from '@/components/sale-notification';
 import { getCategories, getWebstore, TebexPackage } from '@/lib/tebex';
-import { readReviews, STATIC_REVIEWS } from '@/lib/reviews';
+import { getPageReviews, STATIC_REVIEWS } from '@/lib/reviews';
 import Link from 'next/link';
 import { ArrowRight, CloudDownload, Heart, Shield, Headphones } from 'lucide-react';
 import { ScriptShowcase } from '@/components/script-showcase';
+import { getServerIds } from '@/lib/server-list';
 import { FeaturedServers } from '@/components/featured-servers';
 import { AchievementsSection } from '@/components/achievements-section';
 import { ReviewsPaginated } from '@/components/reviews-paginated';
@@ -39,9 +40,10 @@ const FEATURES = [
 
 
 export default async function HomePage() {
-  const [webstore, categories] = await Promise.all([
+  const [webstore, categories, serverIds] = await Promise.all([
     getWebstore(),
     getCategories(),
+    getServerIds(),
   ]);
 
   const storeName = webstore?.name || 'Flake Development';
@@ -56,7 +58,7 @@ export default async function HomePage() {
 
   const bestSellers = allPackages.slice(0, 6);
 
-  const apiReviews = await readReviews().catch(() => []);
+  const apiReviews = await getPageReviews();
   const source = apiReviews.length > 0 ? apiReviews : STATIC_REVIEWS;
   const seen = new Set<string>();
   const displayReviews = source
@@ -255,7 +257,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <FeaturedServers />
+        <FeaturedServers ids={serverIds} />
       </main>
 
       <Footer storeName={storeName} />

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';
+import { getPublishedDocs } from '@/lib/docs/store';
 import Link from 'next/link';
 import { ChevronRight, AlertTriangle, ExternalLink, BookOpen, Check, ArrowRight, Zap } from 'lucide-react';
 
@@ -154,7 +155,20 @@ const SCRIPTS = [
   },
 ];
 
-export default function DocsIntroPage() {
+export default async function DocsIntroPage() {
+  // Pages published from the admin panel show up next to the hand-built ones
+  const scripts = [
+    ...SCRIPTS,
+    ...(await getPublishedDocs()).map(d => ({
+      emoji: d.emoji,
+      title: d.title,
+      desc: d.cardDesc || d.tagline,
+      tags: d.badges.slice(0, 3),
+      href: `/docs/${d.slug}`,
+      color: 'from-blue-600/20 to-blue-900/10',
+      border: 'border-blue-700/30',
+    })),
+  ];
   return (
     <div className="flex flex-1 w-full">
       <DocsSidebar />
@@ -218,7 +232,7 @@ export default function DocsIntroPage() {
           {/* Script cards */}
           <h2 className="text-xs text-neutral-500 uppercase tracking-widest font-bold mb-4">Browse Scripts</h2>
           <div className="grid sm:grid-cols-3 gap-4 mb-12">
-            {SCRIPTS.map(s => (
+            {scripts.map(s => (
               <Link
                 key={s.href}
                 href={s.href}

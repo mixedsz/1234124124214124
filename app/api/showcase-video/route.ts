@@ -1,14 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readShowcaseVideo, writeShowcaseVideo } from '@/lib/showcase-video';
+import { extractVideoId, readShowcaseVideo, writeShowcaseVideo } from '@/lib/showcase-video';
+import { hasBotKey, requireOwner } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
-
-function extractVideoId(input: string): string | null {
-  const m = input.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  if (m) return m[1];
-  if (/^[a-zA-Z0-9_-]{11}$/.test(input.trim())) return input.trim();
-  return null;
-}
 
 // GET /api/showcase-video — returns current manually-set video (or null)
 export async function GET() {
@@ -18,11 +12,9 @@ export async function GET() {
 
 // POST /api/showcase-video — Discord bot calls this to update the video
 // Body: { videoUrl: string, title?: string }
-// Auth: Authorization: Bearer <BLOB_WEBHOOK_PUBLIC_KEY>
+// Auth: the logged-in owner, or Authorization: Bearer <BLOB_WEBHOOK_PUBLIC_KEY>
 export async function POST(request: NextRequest) {
-  const secret = process.env.BLOB_WEBHOOK_PUBLIC_KEY;
-  const auth = request.headers.get('authorization');
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!hasBotKey(request) && (await requireOwner(request))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

@@ -1,4 +1,4 @@
-import { put, list } from '@vercel/blob';
+import { readJson, writeJson } from '@/lib/store';
 
 export interface ShowcaseVideo {
   videoId: string;
@@ -9,21 +9,16 @@ export interface ShowcaseVideo {
 const PATHNAME = 'showcase-video.json';
 
 export async function readShowcaseVideo(): Promise<ShowcaseVideo | null> {
-  try {
-    const { blobs } = await list({ prefix: PATHNAME });
-    if (!blobs.length) return null;
-    const res = await fetch(blobs[0].url, { cache: 'no-store' });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
+  return readJson<ShowcaseVideo>(PATHNAME).catch(() => null);
 }
 
 export async function writeShowcaseVideo(video: ShowcaseVideo): Promise<void> {
-  await put(PATHNAME, JSON.stringify(video), {
-    access: 'public',
-    addRandomSuffix: false,
-    contentType: 'application/json',
-  });
+  await writeJson(PATHNAME, video);
+}
+
+export function extractVideoId(input: string): string | null {
+  const m = input.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (m) return m[1];
+  if (/^[a-zA-Z0-9_-]{11}$/.test(input.trim())) return input.trim();
+  return null;
 }

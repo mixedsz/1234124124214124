@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { DOCS_SEARCH_INDEX } from '@/data/docs-search-index';
+import { DOCS_SEARCH_INDEX, DocsSearchEntry } from '@/data/docs-search-index';
+import { useDocsNav } from '@/components/docs-nav-context';
 import {
   BookOpen,
   Terminal,
@@ -205,6 +206,32 @@ const NAV: NavGroup[] = [
   },
 ];
 
+// The list above plus any pages published from the admin panel
+function useNav(): NavGroup[] {
+  const pages = useDocsNav();
+  if (pages.length === 0) return NAV;
+  return NAV.map(group =>
+    group.title !== 'Scripts' ? group : {
+      ...group,
+      items: [
+        ...group.items,
+        ...pages.map(p => ({ title: p.title, href: `/docs/${p.slug}`, sections: p.sections })),
+      ],
+    },
+  );
+}
+
+function useSearchIndex(): DocsSearchEntry[] {
+  const pages = useDocsNav();
+  return [
+    ...DOCS_SEARCH_INDEX,
+    ...pages.flatMap(p => [
+      { href: `/docs/${p.slug}`, title: p.title, content: p.summary },
+      ...p.sections.map(s => ({ href: `/docs/${p.slug}#${s.id}`, title: p.title, section: s.label, content: s.content })),
+    ]),
+  ];
+}
+
 interface SidebarContentProps {
   activePath: string;
   expandedPages: Set<string>;
@@ -214,9 +241,10 @@ interface SidebarContentProps {
 }
 
 function SidebarContent({ activePath, expandedPages, onTogglePage, filter, onNavigate }: SidebarContentProps) {
+  const nav = useNav();
   return (
     <nav className="space-y-5 flex-1">
-      {NAV.map(group => {
+      {nav.map(group => {
         const filteredItems = filter
           ? group.items.filter(i => i.title.toLowerCase().includes(filter.toLowerCase()))
           : group.items;
@@ -296,6 +324,7 @@ function SidebarContent({ activePath, expandedPages, onTogglePage, filter, onNav
 function DocsSearchModal({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const index = useSearchIndex();
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -307,7 +336,7 @@ function DocsSearchModal({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   const results = query.trim()
-    ? DOCS_SEARCH_INDEX.filter(entry => {
+    ? index.filter(entry => {
         const q = query.toLowerCase();
         return (
           entry.title.toLowerCase().includes(q) ||
@@ -503,8 +532,9 @@ export function DocsMobileNav() {
     };
   }, [open]);
 
+  const nav = useNav();
   let currentTitle = 'Documentation';
-  for (const group of NAV) {
+  for (const group of nav) {
     for (const item of group.items) {
       if (item.href === pathname) {
         currentTitle = item.title;

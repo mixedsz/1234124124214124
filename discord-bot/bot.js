@@ -324,7 +324,10 @@ async function postAndSaveReview({ interaction, user, rating, productName, revie
     try {
       const res = await fetch(`${WEBSITE_URL}/api/reviews`, {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type':  'application/json',
+          'Authorization': `Bearer ${process.env.BLOB_WEBHOOK_PUBLIC_KEY}`,
+        },
         body: JSON.stringify(payload),
       });
 
@@ -419,7 +422,7 @@ async function handleDeleteReview(interaction) {
   try {
     const res = await fetch(
       `${WEBSITE_URL}/api/reviews?id=${encodeURIComponent(messageId)}`,
-      { method: 'DELETE' },
+      { method: 'DELETE', headers: { 'Authorization': `Bearer ${process.env.BLOB_WEBHOOK_PUBLIC_KEY}` } },
     );
 
     if (!res.ok) {

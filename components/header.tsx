@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
-import { Menu, X, ShoppingCart, ChevronDown, LogOut, User, Loader2, Package } from 'lucide-react';
+import { Menu, X, ShoppingCart, ChevronDown, LogOut, User, Loader2, Package, LayoutDashboard } from 'lucide-react';
 import { useBasket } from '@/contexts/basket-context';
 import { useCurrency } from '@/contexts/currency-context';
 import { createBasket, getAuthUrl } from '@/lib/tebex';
@@ -24,6 +24,15 @@ const DiscordIcon = ({ className }: { className?: string }) => (
     <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
   </svg>
 );
+
+const CoinIcon = ({ className }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">
+    <path d="M0 405.3V448c0 35.3 86 64 192 64s192-28.7 192-64v-42.7C342.7 434.4 267.2 448 192 448S41.3 434.4 0 405.3zM384 85.3V128c0 35.3-86 64-192 64S0 163.3 0 128V85.3C0 50 86 21.3 192 21.3s192 28.7 192 64zM0 298.7V341.3c0 35.3 86 64 192 64s192-28.7 192-64v-42.7c-41.3 29.1-116.8 42.7-192 42.7S41.3 327.8 0 298.7zM0 192v42.7c0 35.3 86 64 192 64s192-28.7 192-64V192c-41.3 29.1-116.8 42.7-192 42.7S41.3 221.1 0 192zM512 362.7c0 23.3-38.3 43.6-96 55.4V375c39.6-9.1 64-24.8 64-44.4v-31.8c-26.6 15.6-67.2 26-114.7 29.5-6.5 .5-13 1.1-19.7 1.4v40.9c0 5 1.5 9.7 4.1 14.1-16 4.7-33.8 8.4-53.1 11v43.2c65.5-8.2 121.1-27 155.4-52.6v31.7c0 23.3-38.3 43.6-96 55.4V506c74.8-13.4 128-39.6 128-68v-75.3zM416 266.7c0 35.3-86 64-192 64-16.7 0-32.9-1.3-48.6-3.8V369c15.2 2.5 31.4 4.3 48.6 4.3 106 0 192-28.7 192-64v-42.7zM416 160c0 35.3-86 64-192 64-16.7 0-32.9-1.3-48.6-3.8V262.3c15.2 2.5 31.4 4.3 48.6 4.3 106 0 192-28.7 192-64V160z" />
+  </svg>
+);
+
+// Only decides whether the menu link is shown. Real access is checked on the server.
+const OWNER_FIVEM = 'f4arr';
 
 const CURRENCIES = [
   { code: 'USD', flag: '🇺🇸', label: 'US Dollar' },
@@ -151,6 +160,7 @@ export function Header() {
   };
 
   const showProfile = !loading && isAuthenticated && username;
+  const showAdmin = !!showProfile && username.toLowerCase() === OWNER_FIVEM;
 
   return (
     <header className="sticky top-0 z-50 bg-neutral-900 border-b border-neutral-800">
@@ -158,7 +168,7 @@ export function Header() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 flex-shrink-0">
-            <img src="/fd-square.png" alt="Flake Development" width={120} height={120} className="-my-8" />
+            <img src="/flake-f.png" alt="Flake Development" width={49} height={36} className="h-9 w-auto" />
           </Link>
 
           {/* Desktop Navigation */}
@@ -179,7 +189,7 @@ export function Header() {
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800 transition text-sm"
                 title="Select currency"
               >
-                <span className="text-base leading-none">{activeCurrency.flag}</span>
+                <CoinIcon className="w-4 h-4" />
                 <span className="font-medium text-xs">{activeCurrency.code}</span>
                 <ChevronDown className={`w-3 h-3 transition-transform ${currencyOpen ? 'rotate-180' : ''}`} />
               </button>
@@ -258,6 +268,16 @@ export function Header() {
                 {profileOpen && (
                   <div className="absolute right-0 mt-2 w-64 rounded-xl bg-neutral-800 border border-neutral-700 shadow-xl overflow-hidden">
                     <div className="py-2">
+                      {showAdmin && (
+                        <Link
+                          href="/admin"
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm text-blue-400 hover:bg-neutral-700 hover:text-blue-300 transition"
+                        >
+                          <LayoutDashboard className="w-4 h-4" />
+                          Admin Panel
+                        </Link>
+                      )}
                       <button
                         onClick={handleOpenPortal}
                         className="flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-300 hover:bg-neutral-700 hover:text-white transition w-full text-left"
@@ -356,6 +376,16 @@ export function Header() {
                       <span className="font-medium">{username}</span>
                     </div>
                   </div>
+                  {showAdmin && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-2 text-sm font-medium text-blue-400 hover:text-blue-300 transition"
+                    >
+                      <LayoutDashboard className="w-4 h-4" />
+                      Admin Panel
+                    </Link>
+                  )}
                   <button
                     onClick={() => { setMobileMenuOpen(false); handleOpenPortal(); }}
                     className="flex items-center gap-2 text-sm font-medium text-neutral-300 hover:text-white transition text-left"

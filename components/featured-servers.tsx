@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { Users } from 'lucide-react';
-import { getServerIds } from '@/lib/server-list';
 
 interface CfxData {
   hostname?: string;
@@ -19,8 +18,6 @@ interface Server {
   maxPlayers: number;
   icon: string | null;
 }
-
-const DEFAULT_IDS = ['l7o9o4', 'ql64g9', 'javxzp', 'yjbqg5', '7b9kqrb'];
 
 function stripColors(s: string) {
   return s.replace(/\^[0-9]/g, '').replace(/[^\x20-\x7E]/g, '').trim();
@@ -47,19 +44,19 @@ async function fetchServer(id: string): Promise<Server | null> {
   } catch { return null; }
 }
 
-export function FeaturedServers() {
+export function FeaturedServers({ ids }: { ids: string[] }) {
   const [servers, setServers] = useState<Server[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all(DEFAULT_IDS.map(fetchServer))
+    Promise.all(ids.map(fetchServer))
       .then(results => {
         const live = results.filter((s): s is Server => s !== null);
         setServers(live);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [ids]);
 
   if (!loading && servers.length === 0) return null;
 

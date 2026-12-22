@@ -55,10 +55,10 @@ export const metadata: Metadata = {
   category: 'gaming',
   icons: {
     icon: [
-      { url: '/fd-logo-clean.svg', type: 'image/svg+xml' },
-      { url: '/fd-favicon.png', type: 'image/png' },
+      { url: '/flake-icon-48.png', type: 'image/png', sizes: '48x48' },
+      { url: '/flake-icon-192.png', type: 'image/png', sizes: '192x192' },
     ],
-    apple: '/fd-favicon.png',
+    apple: '/flake-apple-icon.png',
   },
   // Open Graph — used by Discord, Facebook, LinkedIn, Slack, iMessage
   // Using square logo for small thumbnail in Discord

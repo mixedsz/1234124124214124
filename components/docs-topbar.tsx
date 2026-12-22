@@ -12,19 +12,7 @@ export function DocsTopbar() {
       <div className="flex items-center h-full px-4 sm:px-6 gap-3">
         {/* Brand */}
         <Link href="/" className="flex items-center gap-2 min-w-0">
-          <div className="overflow-hidden flex-shrink-0" style={{ height: '26px', width: '128px' }}>
-            <img
-              src="/fd-wordmark.png"
-              alt="Flake Development"
-              style={{
-                width: '268px',
-                height: '179px',
-                maxWidth: 'none',
-                marginLeft: '-66px',
-                marginTop: '-69px',
-              }}
-            />
-          </div>
+          <img src="/flake-f.png" alt="Flake Development" width={43} height={32} className="h-8 w-auto flex-shrink-0" />
         </Link>
 
         <span className="text-neutral-700 select-none">/</span>

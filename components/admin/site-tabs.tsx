@@ -1,0 +1,172 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Star, Trash2 } from 'lucide-react';
+import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad, when } from './ui';
+
+interface Review { id: string; username: string; rating: number; content: string; product_name?: string; created_at: string }
+type Message = { kind: 'ok' | 'error' | 'info'; text: string } | null;
+
+export function Reviews() {
+  const { data, error, setData } = useLoad<{ reviews: Review[] }>('/api/admin/reviews');
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState('');
+  if (error) return <Notice kind="error">{error}</Notice>;
+  if (!data) return <Loading />;
+  const { reviews } = data;
+
+  const remove = async (r: Review) => {
+    if (!window.confirm(`Delete ${r.username}'s review from the website and Discord? This can't be undone.`)) return;
+    setBusy(r.id); setProblem('');
+    try {
+      await api(`/api/admin/reviews?id=${encodeURIComponent(r.id)}`, undefined, 'DELETE');
+      setData({ reviews: reviews.filter(x => x.id !== r.id) });
+    } catch (e) { setProblem((e as Error).message); }
+    setBusy('');
+  };
+
+  const average = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
+  return (
+    <Card>
+      <p className="text-sm text-neutral-400 mb-4">{reviews.length} reviews, {average.toFixed(1)} stars on average</p>
+      {problem && <div className="mb-4"><Notice kind="error">{problem}</Notice></div>}
+      <ul className="divide-y divide-neutral-800">
+        {reviews.map(r => (
+          <li key={r.id} className="py-4 flex gap-4 items-start">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-3 flex-wrap text-sm">
+                <span className="text-white font-semibold">{r.username}</span>
+                <span className="flex" role="img" aria-label={`${r.rating} out of 5 stars`}>{[1, 2, 3, 4, 5].map(n => <Star key={n} className={`w-3.5 h-3.5 ${n <= r.rating ? 'text-yellow-400 fill-yellow-400' : 'text-neutral-700'}`} />)}</span>
+                <span className="text-neutral-500 text-xs">{when(r.created_at)}{r.product_name && `, ${r.product_name}`}</span>
+              </div>
+              <p className="text-sm text-neutral-300 mt-1.5 break-words">{r.content}</p>
+            </div>
+            <button aria-label={`Delete review from ${r.username}`} disabled={busy === r.id} onClick={() => remove(r)} className="p-2 text-neutral-500 hover:text-red-400 transition disabled:opacity-40"><Trash2 className="w-4 h-4" /></button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+interface BotData {
+  name: string; connected: boolean; channels: { id: string; name: string }[];
+  config: { channelId: string; resultsChannelId: string; lock: boolean } | null;
+}
+
+export function DiscordBot() {
+  const { data, error, reload } = useLoad<BotData>('/api/admin/bot');
+  const [channel, setChannel] = useState('');
+  const [results, setResults] = useState('');
+  const [lock, setLock] = useState(true);
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState<Message>(null);
+  useEffect(() => {
+    if (!data?.config) return;
+    setChannel(data.config.channelId);
+    setResults(data.config.resultsChannelId === data.config.channelId ? '' : data.config.resultsChannelId);
+    setLock(data.config.lock);
+  }, [data]);
+  if (error) return <Notice kind="error">{error}</Notice>;
+  if (!data) return <Loading />;
+
+  const act = async (name: string, body: Record<string, unknown>, done: (r: { warning?: string; deleted?: number }) => Message) => {
+    setBusy(name); setMessage(null);
+    try { setMessage(done(await api('/api/admin/bot', body))); await reload(); } catch (e) { setMessage({ kind: 'error', text: (e as Error).message }); }
+    setBusy('');
+  };
+  const live = data.connected && !!data.config;
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <Notice kind={live ? 'ok' : 'info'}>{live ? `${data.name} is running on your website. Nothing else needs to stay on.` : `${data.name} is ready to connect. Pick a channel below to turn it on.`}</Notice>
+      <Card title="Review channel">
+        <div className="space-y-5">
+          <Field label="Post the “Leave a Review” embed in">
+            <select className={inputClass} value={channel} onChange={e => setChannel(e.target.value)}>
+              <option value="">Choose a channel</option>
+              {data.channels.map(c => <option key={c.id} value={c.id}>#{c.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Post submitted reviews in">
+            <select className={inputClass} value={results} onChange={e => setResults(e.target.value)}>
+              <option value="">The same channel</option>
+              {data.channels.map(c => <option key={c.id} value={c.id}>#{c.name}</option>)}
+            </select>
+          </Field>
+          <label className="flex gap-3 text-sm cursor-pointer">
+            <input type="checkbox" className="mt-0.5 w-4 h-4 accent-blue-600" checked={lock} onChange={e => setLock(e.target.checked)} />
+            <span><span className="text-white font-medium">Stop members typing in this channel</span>
+              <span className="block text-neutral-500 mt-1">They can still read it and press the button. Anything typed by a role that can still post is removed within about 15 minutes, and the bot messages them how to leave a review. Messages from before setup are never deleted.</span></span>
+          </label>
+          {message && <Notice kind={message.kind}>{message.text}</Notice>}
+          <div className="flex gap-3 flex-wrap">
+            <Button kind="primary" busy={busy === 'setup'} disabled={!channel || !!busy} onClick={() => act('setup', { action: 'setup', channelId: channel, resultsChannelId: results || channel, lock }, r => (r.warning ? { kind: 'info', text: r.warning } : { kind: 'ok', text: 'Done. The embed is posted and reviews will go straight to your website.' }))}>
+              {data.config ? 'Save and repost embed' : 'Turn on and post embed'}
+            </Button>
+            {data.config && <Button busy={busy === 'sweep'} disabled={!!busy} onClick={() => act('sweep', { action: 'sweep' }, r => ({ kind: 'ok', text: r.deleted ? `Removed ${r.deleted} message${r.deleted === 1 ? '' : 's'}.` : 'The channel is already clean.' }))}>Clean the channel now</Button>}
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+export function Website() {
+  return <div className="grid lg:grid-cols-2 gap-6 items-start"><ShowcaseVideo /><FeaturedServers /></div>;
+}
+
+function ShowcaseVideo() {
+  const { data, reload } = useLoad<{ videoId: string } | null>('/api/showcase-video');
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setMessage(null);
+    try { await api('/api/showcase-video', { videoUrl: url }); setUrl(''); setMessage({ kind: 'ok', text: 'Video updated.' }); await reload(); }
+    catch (err) { setMessage({ kind: 'error', text: (err as Error).message }); }
+    setBusy(false);
+  };
+  return (
+    <Card title="Homepage video">
+      {data?.videoId
+        ? <a href={`https://youtu.be/${data.videoId}`} target="_blank" rel="noopener noreferrer"><img src={`https://i.ytimg.com/vi/${data.videoId}/hqdefault.jpg`} alt="Current homepage video" className="w-full aspect-video object-cover rounded-xl mb-4 bg-neutral-800" /></a>
+        : <p className="text-sm text-neutral-500 mb-4">No video picked, so the homepage shows its default.</p>}
+      <form onSubmit={save} className="space-y-4">
+        <Field label="YouTube link"><input className={inputClass} value={url} onChange={e => setUrl(e.target.value)} placeholder="https://youtu.be/..." /></Field>
+        {message && <Notice kind={message.kind}>{message.text}</Notice>}
+        <Button kind="primary" type="submit" busy={busy} disabled={!url.trim()}>Change video</Button>
+      </form>
+    </Card>
+  );
+}
+
+function FeaturedServers() {
+  const { data, error, setData } = useLoad<{ ids: string[] }>('/api/admin/servers');
+  const [id, setId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const change = async (serverId: string, action: 'add' | 'remove') => {
+    setBusy(true); setProblem('');
+    try { setData(await api<{ ids: string[] }>('/api/admin/servers', { id: serverId, action })); setId(''); } catch (e) { setProblem((e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <Card title="Featured servers">
+      {error && <Notice kind="error">{error}</Notice>}
+      <ul className="divide-y divide-neutral-800 mb-4">
+        {data?.ids.map(s => (
+          <li key={s} className="flex items-center justify-between py-2.5 text-sm">
+            <a href={`https://cfx.re/join/${s}`} target="_blank" rel="noopener noreferrer" className="text-white hover:text-blue-400 font-mono">{s}</a>
+            <button disabled={busy} onClick={() => change(s, 'remove')} className="text-neutral-500 hover:text-red-400 transition">Remove</button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={e => { e.preventDefault(); change(id.trim().replace(/^.*\/join\//, ''), 'add'); }} className="space-y-4">
+        <Field label="Add a server" hint="The code at the end of its cfx.re/join link"><input className={inputClass} value={id} onChange={e => setId(e.target.value)} placeholder="cfx.re/join/abc123" /></Field>
+        {problem && <Notice kind="error">{problem}</Notice>}
+        <Button kind="primary" type="submit" busy={busy} disabled={!id.trim()}>Add server</Button>
+      </form>
+    </Card>
+  );
+}

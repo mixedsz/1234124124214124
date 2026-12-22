@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readReviews, writeReviews, Review } from '@/lib/reviews';
+import { hasBotKey, requireOwner } from '@/lib/admin-auth';
+import { readReviews, readReviewsForUpdate, writeReviews, Review } from '@/lib/reviews';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,11 @@ export async function GET(request: NextRequest) {
 
 // POST /api/reviews — creates a review
 export async function POST(request: NextRequest) {
+  // Only the Discord bot or the logged-in owner may change reviews
+  if (!hasBotKey(request) && (await requireOwner(request))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   let body: Partial<Review & { action?: string; review_id?: string }>;
   try {
     body = await request.json();
@@ -37,7 +43,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'delete' && body.review_id) {
-    const reviews = await readReviews();
+    const reviews = await readReviewsForUpdate();
     const updated = reviews.filter(r => r.id !== body.review_id);
     if (updated.length === reviews.length) {
       return NextResponse.json({ error: 'Review not found' }, { status: 404 });
@@ -79,7 +85,7 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    const reviews = await readReviews();
+    const reviews = await readReviewsForUpdate();
     if (body.id && reviews.some(r => r.id === body.id)) {
       return NextResponse.json({ error: 'Review already exists' }, { status: 409 });
     }
@@ -107,6 +113,11 @@ export async function POST(request: NextRequest) {
 
 // DELETE /api/reviews?id=... OR DELETE /api/reviews?username=...
 export async function DELETE(request: NextRequest) {
+  // Only the Discord bot or the logged-in owner may change reviews
+  if (!hasBotKey(request) && (await requireOwner(request))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
   const username = searchParams.get('username');
@@ -115,7 +126,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Review id or username required' }, { status: 400 });
   }
 
-  const reviews = await readReviews();
+  const reviews = await readReviewsForUpdate();
 
   if (username) {
     const updated = reviews.filter(r => r.username !== username);

@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { getCategories } from '@/lib/tebex';
+import { getPublishedDocs } from '@/lib/docs/store';
 
 const BASE = 'https://flakedev.com';
 
@@ -16,6 +17,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/terms`,              lastModified: now, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${BASE}/privacy`,            lastModified: now, changeFrequency: 'monthly', priority: 0.3 },
   ];
+
+  for (const doc of await getPublishedDocs()) {
+    staticPages.push({ url: `${BASE}/docs/${doc.slug}`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 });
+  }
 
   try {
     const categories = await getCategories();

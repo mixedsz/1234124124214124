@@ -122,19 +122,9 @@ export function Footer({ storeName = 'Flake Development', showCta = true }: Foot
           <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
             {/* Brand */}
             <div className="col-span-2 md:col-span-1">
-              <div className="mb-3 overflow-hidden" style={{height: '46px', width: '220px'}}>
-                <img
-                  src="/fd-wordmark.png"
-                  alt="Flake Development"
-                  style={{
-                    width: '461px',
-                    height: '307px',
-                    maxWidth: 'none',
-                    marginLeft: '-113px',
-                    marginTop: '-119px',
-                  }}
-                />
-              </div>
+              <Link href="/" className="inline-block mb-3">
+                <img src="/flake-wordmark.png" alt="Flake Development" width={845} height={100} className="w-[220px] h-auto" />
+              </Link>
               <p className="text-sm text-neutral-400 mb-4">
                 The most popular scripts for your FiveM server.
               </p>

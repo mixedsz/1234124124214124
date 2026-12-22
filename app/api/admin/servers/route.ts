@@ -1,21 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerIds, addServerId, removeServerId } from '@/lib/server-list';
+import { hasBotKey, requireOwner } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
-function authorized(req: NextRequest): boolean {
-  const key = process.env.BLOB_WEBHOOK_PUBLIC_KEY;
-  return !!key && req.headers.get('authorization') === `Bearer ${key}`;
+async function authorized(req: NextRequest): Promise<boolean> {
+  return hasBotKey(req) || !(await requireOwner(req));
 }
 
 export async function GET(req: NextRequest) {
-  if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const ids = await getServerIds();
   return NextResponse.json({ ids });
 }
 
 export async function POST(req: NextRequest) {
-  if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!(await authorized(req))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   let body: { id?: string; action?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }

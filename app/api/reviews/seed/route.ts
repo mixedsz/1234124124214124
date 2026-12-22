@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { writeReviews, readReviews, Review } from '@/lib/reviews';
+import { hasBotKey, requireOwner } from '@/lib/admin-auth';
+import { writeReviews, Review } from '@/lib/reviews';
+import { readJson } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,10 +56,15 @@ const SEED_REVIEWS: SeedEntry[] = [
 ];
 
 export async function POST(request: NextRequest) {
+  // Only the Discord bot or the logged-in owner may change reviews
+  if (!hasBotKey(request) && (await requireOwner(request))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const force = searchParams.get('force') === 'true';
 
-  const existing = await readReviews();
+  const existing = (await readJson<Review[]>('reviews.json')) ?? [];
   if (existing.length > 0 && !force) {
     return NextResponse.json({
       message: `Already seeded with ${existing.length} reviews. Use ?force=true to overwrite.`,

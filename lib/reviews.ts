@@ -1,4 +1,5 @@
-import { put, list } from '@vercel/blob';
+import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
+import { readJson, writeJson } from '@/lib/store';
 
 export const STATIC_REVIEWS = [
   { id: 's001', discord_id: 'seed030', username: 'MvpSquad', rating: 5, content: 'Appreciate the quick responds and helping me out, if you had a rate system ill rate it 100%... Keep up the good work', verified_purchase: true, created_at: '2025-10-12T22:45:00.000Z' },
@@ -36,22 +37,40 @@ export interface Review {
 
 const BLOB_PATHNAME = 'reviews.json';
 
+// For displaying reviews: falls back to an empty list if storage is unavailable.
 export async function readReviews(): Promise<Review[]> {
   try {
-    const { blobs } = await list({ prefix: BLOB_PATHNAME });
-    if (!blobs.length) return [];
-    const res = await fetch(blobs[0].url, { cache: 'no-store' });
-    if (!res.ok) return [];
-    return await res.json();
+    return (await readJson<Review[]>(BLOB_PATHNAME)) ?? [];
   } catch {
     return [];
   }
 }
 
+// For pages: cached, and refreshed as soon as a review is added or deleted.
+const loadReviews = unstable_cache(
+  async () => (await readJson<Review[]>(BLOB_PATHNAME)) ?? [],
+  ['reviews'],
+  { tags: ['reviews'], revalidate: 60 },
+);
+export const getPageReviews = (): Promise<Review[]> => loadReviews().catch(() => []);
+
+// For changing reviews: throws if storage can't be read, so nothing gets wiped.
+// Before the first save, it starts from the reviews the homepage already shows.
+export async function readReviewsForUpdate(): Promise<Review[]> {
+  const saved = await readJson<Review[]>(BLOB_PATHNAME);
+  return saved && saved.length > 0 ? saved : STATIC_REVIEWS.map(r => ({ ...r }));
+}
+
 export async function writeReviews(reviews: Review[]): Promise<void> {
-  await put(BLOB_PATHNAME, JSON.stringify(reviews), {
-    access: 'public',
-    addRandomSuffix: false,
-    contentType: 'application/json',
-  });
+  await writeJson(BLOB_PATHNAME, reviews);
+  revalidateTag('reviews', { expire: 0 });
+  revalidatePath('/');
+}
+
+export async function deleteReview(id: string): Promise<boolean> {
+  const reviews = await readReviewsForUpdate();
+  const updated = reviews.filter(r => r.id !== id);
+  if (updated.length === reviews.length) return false;
+  await writeReviews(updated);
+  return true;
 }

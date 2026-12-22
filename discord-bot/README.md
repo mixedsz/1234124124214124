@@ -1,5 +1,8 @@
 # Flake Development Discord Bot
 
+> **Not needed anymore.** The review bot now runs inside the website (`lib/discord.ts` and `app/api/discord`).
+> Turn it on at `/admin` under **Discord bot**, then shut this one down. It is only kept as a backup.
+
 Discord bot for submitting reviews and managing the website showcase video.
 
 ## Setup

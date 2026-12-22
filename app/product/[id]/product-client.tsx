@@ -532,7 +532,7 @@ export default function ProductClientPage({ initialPackage }: { initialPackage?:
         <Header />
         <div className="mx-auto max-w-7xl px-4 py-12 w-full">
           <Link href="/scripts" className="inline-flex items-center gap-2 text-blue-400 hover:text-blue-300 mb-8 transition">
-            <ArrowLeft className="w-4 h-4" /> Back to Store
+            <ChevronLeft className="w-4 h-4" /> Back to Store
           </Link>
           <div className="bg-red-900/20 border border-red-900 rounded-xl p-8 text-red-200">
             <div className="flex gap-3">

@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readReviews, writeReviews, Review } from '@/lib/reviews';
+import { hasBotKey, requireOwner } from '@/lib/admin-auth';
+import { readReviewsForUpdate, writeReviews, Review } from '@/lib/reviews';
 
 export const dynamic = 'force-dynamic';
 
 // POST /api/reviews/batch — atomically import multiple reviews in one write
 export async function POST(request: NextRequest) {
+  // Only the Discord bot or the logged-in owner may change reviews
+  if (!hasBotKey(request) && (await requireOwner(request))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   let body: { reviews: Partial<Review>[] };
   try {
     body = await request.json();
@@ -16,7 +22,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'reviews array required' }, { status: 400 });
   }
 
-  const existing = await readReviews();
+  const existing = await readReviewsForUpdate();
   const existingIds = new Set(existing.map(r => r.id));
 
   let imported = 0;
