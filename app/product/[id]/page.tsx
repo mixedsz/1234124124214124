@@ -28,9 +28,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     alternates: { canonical: `/product/${id}` },
     openGraph: {
       type: 'website', siteName: 'Flake Development', title, description, url: `/product/${id}`,
-      images: pkg.image ? [{ url: pkg.image, alt: pkg.name }] : [{ url: '/flake-icon-192.png', alt: 'Flake Development' }],
+      // 256px plus the 'summary' card keeps Discord's picture small, on the right of the preview.
+      images: pkg.image ? [{ url: pkg.image, width: 256, height: 256, alt: pkg.name }] : [{ url: '/flake-icon-192.png', alt: 'Flake Development' }],
     },
-    twitter: { card: pkg.image ? 'summary_large_image' : 'summary', site: '@flakedevelopment' },
+    twitter: { card: 'summary', site: '@flakedevelopment' },
   };
 }
 
