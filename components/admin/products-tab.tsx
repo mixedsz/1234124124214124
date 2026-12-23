@@ -1,10 +1,12 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, ImagePlus, Pencil, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api, Button, Card, Field, inputClass, Loading, money, Notice, useLoad } from './ui';
 import type { OverviewData } from './store-tabs';
 import { readDescription } from '@/lib/seo';
+import { BOX_TITLES, readBoxes, writeBoxes, type Box } from '@/lib/description';
+import { InfoBox } from '@/components/info-box';
 
 type Product = OverviewData['products'][number];
 const TEBEX = 'https://creator.tebex.io/packages';
@@ -56,7 +58,8 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 function ProductEditor({ product, onClose }: { product: Product; onClose: () => void }) {
-  const [text, setText] = useState(product.edit?.description ?? product.tebexDescription ?? '');
+  const saved = product.edit?.description ?? product.tebexDescription ?? '';
+  const [parts, setParts] = useState(() => readBoxes(saved));
   const [images, setImages] = useState(product.edit?.images ?? []);
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -77,13 +80,16 @@ function ProductEditor({ product, onClose }: { product: Product; onClose: () => 
     return '';
   });
   const save = () => run('save', async () => {
-    await api('/api/admin/products', { id: product.id, description: text === (product.tebexDescription ?? '') ? null : text, images });
+    // The same as Tebex means nothing to store, so later changes in Tebex keep showing up.
+    const text = writeBoxes(parts);
+    const same = text === writeBoxes(readBoxes(product.tebexDescription ?? ''));
+    await api('/api/admin/products', { id: product.id, description: same ? null : text, images });
     return 'Saved and checked. Open the page to see it.';
   });
   const reset = () => run('reset', async () => {
     if (!window.confirm('Go back to the description and pictures from Tebex?')) return '';
     await api('/api/admin/products', { id: product.id, description: null, images: [] });
-    setText(product.tebexDescription ?? ''); setImages([]);
+    setParts(readBoxes(product.tebexDescription ?? '')); setImages([]);
     return 'This product uses the Tebex version again.';
   });
 
@@ -112,8 +118,9 @@ function ProductEditor({ product, onClose }: { product: Product; onClose: () => 
             </div>
           </div>
           <Field label="Description" hint="Markdown or HTML, the same as in Tebex.">
-            <textarea className={`${inputClass} h-80 font-mono text-[13px] leading-relaxed`} value={text} onChange={e => setText(e.target.value)} />
+            <textarea className={`${inputClass} h-80 font-mono text-[13px] leading-relaxed`} value={parts.text} onChange={e => { const text = e.target.value; setParts(p => ({ ...p, text })); }} />
           </Field>
+          <BoxEditor boxes={parts.boxes} onChange={boxes => setParts(p => ({ ...p, boxes }))} />
           {message && <Notice kind={message.kind}>{message.text}</Notice>}
           <div className="flex gap-3 flex-wrap">
             <Button kind="primary" busy={busy === 'save'} disabled={!!busy} onClick={save}>Save</Button>
@@ -122,6 +129,51 @@ function ProductEditor({ product, onClose }: { product: Product; onClose: () => 
           <p className="text-xs text-neutral-500">Changes here show on flakedev.com. The Tebex checkout keeps its own version.</p>
         </div>
       </Card>
+    </div>
+  );
+}
+
+const COMMON = ['ox_lib', 'oxmysql', 'ox_inventory', 'ox_target', 'qb-target'];
+const FRAMEWORKS = ['ESX', 'QBCore', 'Qbox'];
+
+/** The bordered lists on the product page. Whatever is typed here is shown as it is, without the sentence filter. */
+function BoxEditor({ boxes, onChange }: { boxes: Box[]; onChange: (boxes: Box[]) => void }) {
+  const set = (i: number, change: Partial<Box>) => onChange(boxes.map((b, k) => (k === i ? { ...b, ...change } : b)));
+  const taken = (title: string) => boxes.some(b => b.title.trim().toLowerCase() === title.toLowerCase());
+  const newTitle = ['More info', 'More info 2', 'More info 3', 'More info 4'].find(t => !taken(t));
+  const add = (title: string) => onChange([...boxes, { title, items: [] }]);
+  return (
+    <div>
+      <p className="text-sm font-medium text-neutral-300">Boxes</p>
+      <p className="text-xs text-neutral-500 mt-0.5 mb-3">Lists in a bordered box above the description, like Dependencies. Write one item per line. To link an item, put the address after it.</p>
+      <div className="space-y-4">
+        {boxes.map((box, i) => {
+          const fixed = (BOX_TITLES as readonly string[]).includes(box.title);
+          const picks = (box.title === 'Framework' ? FRAMEWORKS : box.title === 'Dependencies' || box.title === 'Requirements' ? COMMON : []).filter(x => !box.items.includes(x));
+          const shown = { title: box.title, items: box.items.filter(x => x.trim()) };
+          return (
+            <div key={i} className="rounded-xl border border-neutral-800 p-4 grid md:grid-cols-2 gap-4">
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  {fixed ? <span className="flex-1 text-sm font-semibold text-white">{box.title}</span>
+                    : <input aria-label="Box title" maxLength={40} className={`${inputClass} flex-1`} value={box.title} onChange={e => set(i, { title: e.target.value })} />}
+                  <button type="button" aria-label={`Remove ${box.title} box`} onClick={() => onChange(boxes.filter((_, k) => k !== i))} className="p-2 text-neutral-400 hover:text-red-400 transition"><Trash2 className="w-4 h-4" /></button>
+                </div>
+                <textarea aria-label={`${box.title} items`} rows={Math.max(3, box.items.length + 1)} className={`${inputClass} font-mono text-[13px] leading-relaxed`} value={box.items.join('\n')} onChange={e => set(i, { items: e.target.value ? e.target.value.split('\n') : [] })} />
+                {picks.length > 0 && <div className="flex flex-wrap gap-2 mt-2">{picks.map(x => <button type="button" key={x} onClick={() => set(i, { items: [...box.items.filter(y => y.trim()), x] })} className="flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 transition"><Plus className="w-3 h-3" />{x}</button>)}</div>}
+              </div>
+              <div>
+                <p className="text-xs text-neutral-500 mb-2">On the page</p>
+                {shown.items.length > 0 && shown.title.trim() ? <InfoBox box={shown} /> : <p className="text-xs text-neutral-500">Nothing shows until the box has a title and an item.</p>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap gap-2 mt-3">
+        {BOX_TITLES.filter(t => !taken(t)).map(t => <Button key={t} onClick={() => add(t)}><Plus className="w-4 h-4" /> {t}</Button>)}
+        {newTitle && <Button onClick={() => add(newTitle)}><Plus className="w-4 h-4" /> Your own title</Button>}
+      </div>
     </div>
   );
 }

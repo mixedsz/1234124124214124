@@ -1,39 +1,27 @@
 import type { TebexPackage } from '@/lib/tebex';
+import { itemLabel, readBoxes } from '@/lib/description';
 
 export const SITE_URL = 'https://flakedev.com';
 
-const SECTIONS: Record<string, 'framework' | 'compatible' | 'other'> = {
-  framework: 'framework', frameworks: 'framework',
-  'compatible with': 'compatible', compatible: 'compatible', compatibles: 'compatible',
-  requirement: 'other', requirements: 'other', dependency: 'other', dependencies: 'other', preview: 'other',
-};
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-/** Splits a Tebex description (HTML or markdown) into its sentences and its framework / compatibility lists. */
+/** The sentences of a description, and what its Framework and Compatible With boxes list. */
 export function readDescription(raw: string) {
-  const lines = (raw ?? '')
+  const { boxes, text } = readBoxes(raw);
+  const list = (title: string) => (boxes.find(b => b.title === title)?.items ?? []).map(itemLabel);
+  const prose = text
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
     .replace(/<br\s*\/?>|<\/(p|div|li|ul|ol|h[1-6]|tr)>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
     .replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_, name) => ENTITIES[name])
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .split('\n');
-
-  const prose: string[] = [];
-  const lists = { framework: [] as string[], compatible: [] as string[], other: [] as string[] };
-  let list: keyof typeof lists | null = null;
-  for (const line of lines) {
-    const text = line.replace(/https?:\/\/\S+/g, '').replace(/[*_`#]+/g, m => (m === '_' ? m : '')).replace(/^\s*[-•]\s*/, '').replace(/\s+/g, ' ').trim();
-    if (!text || /^\[?(preview|video|showcase)\]?\b.{0,20}$/i.test(text)) continue;
-    const heading = SECTIONS[text.toLowerCase().replace(/[[\]:]/g, '').trim()];
-    if (heading) { list = heading; continue; }
-    if (/^.{1,40}:$/.test(text)) { list = null; continue; }
-    if (list && text.length < 80) { lists[list].push(text); continue; }
-    list = null;
-    prose.push(/[.!?:,;]$/.test(text) ? text : `${text}.`);
-  }
-  return { prose: prose.join(' '), frameworks: lists.framework, compatible: lists.compatible };
+    .split('\n')
+    .map(line => line.replace(/https?:\/\/\S+/g, '').replace(/[*`#]+/g, '').replace(/^\s*[-•]\s*/, '').replace(/\s+/g, ' ').trim())
+    .filter(line => line && !/^\[?(preview|video|showcase)\]?\b.{0,20}$/i.test(line) && !/^.{1,40}:$/.test(line))
+    .map(line => (/[.!?:,;]$/.test(line) ? line : `${line}.`))
+    .join(' ');
+  return { prose, frameworks: list('Framework'), compatible: list('Compatible With') };
 }
 
 const shorten = (text: string, max = 158) =>

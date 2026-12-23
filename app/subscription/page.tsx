@@ -175,7 +175,7 @@ export default function SubscriptionPage() {
             {subscriptions.map((sub, idx) => {
               const isRecommended = idx === subscriptions.length - 1 && subscriptions.length > 1;
               const hasDiscount = sub.discount && sub.discount > 0;
-              const cleanDescription = stripHtml(sub.description);
+              const cleanDescription = stripHtml((sub.description ?? '').replace(/\[box:\s*([^\]\n]+)\]/g, '$1:').replace(/\[\/box\]/g, ''));
               const isAdding = adding === sub.id;
 
               return (
