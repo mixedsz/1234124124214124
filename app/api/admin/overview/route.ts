@@ -3,6 +3,7 @@ import { requireOwner } from '@/lib/admin-auth';
 import { getPackages } from '@/lib/tebex';
 import { listCoupons, tebexAdmin } from '@/lib/tebex-admin';
 import { productEdits } from '@/lib/products';
+import { productViews, ViewsProblem } from '@/lib/product-views';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -16,7 +17,7 @@ const attempt = async (work: Promise<unknown>) => {
   }
 };
 
-// Each tab asks only for its own part (?part=payments, coupons or products), so a slow answer
+// Each tab asks only for its own part (?part=payments, coupons, products or views), so a slow answer
 // from Tebex for one thing can never freeze the others.
 export async function GET(req: NextRequest) {
   const denied = await requireOwner(req);
@@ -33,6 +34,17 @@ export async function GET(req: NextRequest) {
         image: edits[p.id]?.images?.[0] ?? p.image, tebexImage: p.image, tebexDescription: p.description, edit: edits[p.id] ?? null,
       })),
     });
+  }
+
+  if (part === 'views') {
+    try {
+      const views = await productViews();
+      const names = views?.length ? new Map((await getPackages()).map(p => [p.id, p])) : null;
+      return NextResponse.json({ on: !!views, views: (views ?? []).map(v => ({ ...v, name: names?.get(v.id)?.name ?? `Product ${v.id}`, image: names?.get(v.id)?.image })) });
+    } catch (err) {
+      if (!(err instanceof ViewsProblem)) console.error('[Product views]', err);
+      return NextResponse.json({ on: true, views: [], problem: err instanceof ViewsProblem ? err.message : 'The visit counts could not be loaded. Refresh to try again.' });
+    }
   }
 
   const set = (name: string) => !!process.env[name];

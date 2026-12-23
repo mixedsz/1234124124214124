@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Bot, ExternalLink, Globe, PartyPopper, Tag, LayoutDashboard, LogOut, Package, Receipt, Star } from 'lucide-react';
+import { BookOpen, Bot, ExternalLink, Globe, PartyPopper, Send, Tag, LayoutDashboard, LogOut, Package, Receipt, Star } from 'lucide-react';
 import { api } from './ui';
 import { Overview, Orders } from './store-tabs';
 import { Products } from './products-tab';
@@ -10,6 +10,7 @@ import { Discounts } from './discounts-tab';
 import { Holidays } from './holidays-tab';
 import { Reviews, Website } from './site-tabs';
 import { DiscordBot } from './discord-tab';
+import { EmbedSender } from './embeds-tab';
 import { Docs } from './docs-tab';
 
 const TABS = [
@@ -21,6 +22,7 @@ const TABS = [
   { id: 'docs', label: 'Documentation', icon: BookOpen, view: Docs },
   { id: 'reviews', label: 'Reviews', icon: Star, view: Reviews },
   { id: 'discord', label: 'Discord bot', icon: Bot, view: DiscordBot },
+  { id: 'embeds', label: 'Embed sender', icon: Send, view: EmbedSender },
   { id: 'website', label: 'Website', icon: Globe, view: Website },
 ];
 

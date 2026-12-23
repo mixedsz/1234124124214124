@@ -8,6 +8,7 @@ import { readDescription } from '@/lib/seo';
 import { BOX_TITLES, readBoxes, writeBoxes, type Box } from '@/lib/description';
 import { InfoBox } from '@/components/info-box';
 import { Autofill } from './autofill';
+import { uploadPicture } from './picture';
 import { renderDescription } from '@/lib/render-description';
 
 type Product = OverviewData['products'][number];
@@ -46,19 +47,6 @@ export function Products() {
   );
 }
 
-/** Shrinks a picture in the browser, so the site stays fast and storage stays small. */
-async function shrink(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file).catch(() => { throw new Error(`${file.name} is not a picture this browser can open.`); });
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/webp', 0.86));
-  if (blob?.type !== 'image/webp') throw new Error('This browser can\'t prepare pictures. Try Chrome or Edge.');
-  return blob;
-}
-
 function ProductEditor({ product, onClose }: { product: Product; onClose: () => void }) {
   const saved = product.edit?.description ?? product.tebexDescription ?? '';
   const [parts, setParts] = useState(() => readBoxes(saved));
@@ -89,10 +77,8 @@ function ProductEditor({ product, onClose }: { product: Product; onClose: () => 
   };
   const add = (files: File[]) => run('upload', async () => {
     for (const f of files) {
-      const res = await fetch('/api/admin/products/image', { method: 'POST', body: await shrink(f) });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error ?? 'The picture could not be uploaded.');
-      setImages(list => [...list, d.url]);
+      const url = await uploadPicture(f);
+      setImages(list => [...list, url]);
     }
     return '';
   });

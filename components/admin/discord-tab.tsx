@@ -1,8 +1,10 @@
 'use client';
 
-import { Fragment, ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Hash, Megaphone } from 'lucide-react';
 import { BotEmbed, cleanEmbed, DEFAULT_EMBED } from '@/lib/bot-embed';
+import { newEmbed, newMessage } from '@/lib/message';
+import { MessagePreview } from './discord-message';
 import { OptionGroup, Select } from './select';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
 
@@ -124,42 +126,17 @@ export function DiscordBot() {
   );
 }
 
-/** Enough of Discord's formatting to see what the message will look like. Always plain React text, never HTML. */
-function discordText(text: string): ReactNode {
-  return text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)|<#\d+>)/g).map((part, i) => {
-    if (/^\*\*.+\*\*$/.test(part)) return <strong key={i} className="text-white">{part.slice(2, -2)}</strong>;
-    if (/^\*.+\*$/.test(part)) return <em key={i}>{part.slice(1, -1)}</em>;
-    if (/^`.+`$/.test(part)) return <code key={i} className="bg-[#1e1f22] px-1 rounded text-[13px]">{part.slice(1, -1)}</code>;
-    if (/^<#\d+>$/.test(part)) return <span key={i} className="bg-[#5865f2]/30 text-[#c9cdfb] px-0.5 rounded">#channel</span>;
-    const link = part.match(/^\[(.+)\]\((.+)\)$/);
-    return link ? <span key={i} className="text-[#00a8fc]">{link[1]}</span> : <Fragment key={i}>{part}</Fragment>;
-  });
-}
-
 function EmbedPreview({ embed, name }: { embed: BotEmbed; name: string }) {
+  const draft = {
+    ...newMessage(),
+    embeds: [{ ...newEmbed(), color: embed.color, title: embed.title, description: embed.description, footer: embed.footer, image: embed.image, thumbnail: embed.logo ? '/flake-icon-192.png' : '' }],
+  };
   return (
     <div className="xl:sticky xl:top-20">
       <p className="text-sm font-medium text-neutral-300 mb-1.5">Preview</p>
-      <div className="rounded-xl bg-[#313338] p-4 text-[#dbdee1]">
-        <div className="flex gap-3">
-          <img src="/flake-icon-192.png" alt="" className="w-10 h-10 rounded-full bg-[#1e1f22] p-1.5 flex-shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-white font-medium">{name} <span className="bg-[#5865f2] text-white text-[10px] font-semibold px-1 py-0.5 rounded ml-1">APP</span></p>
-            <div className="mt-1.5 rounded bg-[#2b2d31] border-l-4 px-4 py-3 max-w-lg" style={{ borderColor: embed.color }}>
-              <div className="flex gap-4">
-                <div className="min-w-0 flex-1">
-                  {embed.title && <p className="text-white font-semibold break-words">{embed.title}</p>}
-                  <p className="text-sm mt-2 whitespace-pre-wrap break-words leading-snug">{discordText(embed.description)}</p>
-                </div>
-                {embed.logo && <img src="/flake-icon-192.png" alt="" className="w-20 h-20 object-contain flex-shrink-0" />}
-              </div>
-              {/^https:\/\/\S+$/.test(embed.image) && <img src={embed.image} alt="" className="mt-4 rounded w-full max-h-72 object-cover" />}
-              {embed.footer && <p className="text-xs mt-2.5 break-words">{embed.footer}</p>}
-            </div>
-            <span className="inline-block mt-2 bg-[#5865f2] text-white text-sm font-medium px-4 py-2 rounded">⭐ {embed.button || DEFAULT_EMBED.button}</span>
-          </div>
-        </div>
-      </div>
+      <MessagePreview draft={draft} name={name}>
+        <span className="inline-block mt-2 bg-[#5865f2] text-white text-sm font-medium px-4 py-2 rounded">⭐ {embed.button || DEFAULT_EMBED.button}</span>
+      </MessagePreview>
     </div>
   );
 }

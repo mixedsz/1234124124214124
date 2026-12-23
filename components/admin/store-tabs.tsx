@@ -104,6 +104,50 @@ function SalesChart({ payments }: { payments: Payment[] }) {
   );
 }
 
+interface Views { on: boolean; problem?: string; views: { id: number; name: string; image?: string; views: number; visitors: number }[] }
+
+function MostViewed() {
+  const { data, error } = useLoad<Views>('/api/admin/overview?part=views');
+  const [all, setAll] = useState(false);
+  const max = data?.views[0]?.views ?? 1;
+  const shown = all ? data?.views : data?.views.slice(0, 8);
+  return (
+    <Card title="Most viewed products, last 7 days">
+      {error || data?.problem ? <Notice kind="info">{error || data?.problem}</Notice>
+        : !data || !shown ? <Loading />
+        : !data.on ? (
+          <div className="text-sm text-neutral-400 leading-relaxed">
+            <p className="mb-3">Your site can count visits through Vercel. Connect it once:</p>
+            <ol className="list-decimal pl-5 space-y-1.5">
+              <li>In your Vercel project, open <strong className="text-white">Analytics</strong> and turn it on.</li>
+              <li>Make a token at <a href="https://vercel.com/account/settings/tokens" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">vercel.com/account/settings/tokens</a>, with the Full Account scope.</li>
+              <li>Add it under Settings, Environment Variables as <code className="text-blue-300 text-xs">ANALYTICS_TOKEN</code>, then redeploy.</li>
+            </ol>
+          </div>
+        ) : shown.length === 0 ? <p className="text-sm text-neutral-500">No product visits counted yet. Counting starts when Analytics is turned on, so check back tomorrow.</p> : (
+          <>
+            <ol className="space-y-3">
+              {shown.map((p, i) => (
+                <li key={p.id} className="flex items-center gap-3 text-sm">
+                  <span className="w-5 text-right text-neutral-500 tabular-nums">{i + 1}</span>
+                  {p.image ? <img src={p.image} alt="" className="w-12 h-8 rounded object-cover bg-neutral-800 flex-shrink-0" /> : <span className="w-12 h-8 rounded bg-neutral-800 flex-shrink-0" />}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between gap-3">
+                      <a href={`/product/${p.id}`} target="_blank" rel="noopener noreferrer" className="text-white truncate hover:underline">{p.name}</a>
+                      <span className="text-neutral-400 tabular-nums whitespace-nowrap"><span className="text-white font-medium">{p.views.toLocaleString()}</span> view{p.views === 1 ? '' : 's'}, {p.visitors.toLocaleString()} visitor{p.visitors === 1 ? '' : 's'}</span>
+                    </div>
+                    <div className="h-1.5 mt-1.5 rounded-full bg-neutral-800"><div className="h-full rounded-full bg-blue-500" style={{ width: `${Math.max(2, (p.views / max) * 100)}%` }} /></div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {data.views.length > 8 && <button type="button" onClick={() => setAll(a => !a)} className="mt-4 text-sm text-blue-400 hover:text-blue-300">{all ? 'Show less' : `Show all ${data.views.length}`}</button>}
+          </>
+        )}
+    </Card>
+  );
+}
+
 export function Overview() {
   const { data, error } = useLoad<Pick<OverviewData, 'payments' | 'setup'>>('/api/admin/overview?part=payments');
   if (error) return <Notice kind="error">{error}</Notice>;
@@ -160,6 +204,7 @@ export function Overview() {
               )}
             </Card>
           </div>
+          <MostViewed />
           <Card title="Latest orders" action={<a href="#orders" className="text-sm text-blue-400 hover:text-blue-300">See all</a>}><OrdersTable payments={all.slice(0, 5)} /></Card>
         </>
       )}

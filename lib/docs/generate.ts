@@ -28,7 +28,7 @@ const SCHEMA = {
 };
 
 /** Sends one request to Claude and returns the whole answer as text. */
-export async function askClaude({ system, prompt, maxTokens, schema }: { system: string; prompt: string; maxTokens: number; schema?: object }): Promise<string> {
+export async function askClaude({ system, prompt, maxTokens, schema }: { system: string; prompt: string | object[]; maxTokens: number; schema?: object }): Promise<string> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -71,8 +71,8 @@ export async function askClaude({ system, prompt, maxTokens, schema }: { system:
       if (event.type === 'error') throw new Error(event.error?.message ?? 'The AI stopped unexpectedly. Try again.');
     }
   }
-  if (stop === 'refusal') throw new Error('The AI declined to write about this script. Use the basic version instead.');
-  if (stop === 'max_tokens') throw new Error('This script is too big to write about at once. Upload a smaller part of it, or use the basic version.');
+  if (stop === 'refusal') throw new Error('The AI declined this one. Use one of the other options.');
+  if (stop === 'max_tokens') throw new Error('That is too big to handle at once. Try a smaller part of it.');
   return text;
 }
 
