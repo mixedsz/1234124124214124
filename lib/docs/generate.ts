@@ -3,7 +3,7 @@ import { GenerateInput, scriptPrompt, STYLE_GUIDE } from '@/lib/docs/prompt';
 import { cleanContent, DocContent } from '@/lib/docs/types';
 
 const MODEL = process.env.DOCS_AI_MODEL || 'claude-sonnet-5-6';
-const MAX_SOURCE = 350_000; // characters of script source sent per page
+export const MAX_SOURCE = 350_000; // characters of script source sent per page
 
 const SCHEMA = {
   type: 'object',
@@ -27,10 +27,8 @@ const SCHEMA = {
   },
 };
 
-
-export async function generateDoc(input: GenerateInput): Promise<{ content: DocContent; partial: boolean }> {
-  const { prompt, partial } = scriptPrompt(input, MAX_SOURCE);
-
+/** Sends one request to Claude and returns the whole answer as text. */
+export async function askClaude({ system, prompt, maxTokens, schema }: { system: string; prompt: string; maxTokens: number; schema?: object }): Promise<string> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -40,11 +38,11 @@ export async function generateDoc(input: GenerateInput): Promise<{ content: DocC
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 32_000,
+      max_tokens: maxTokens,
       stream: true,
-      system: STYLE_GUIDE,
+      system,
       messages: [{ role: 'user', content: prompt }],
-      output_config: { format: { type: 'json_schema', schema: SCHEMA } },
+      ...(schema && { output_config: { format: { type: 'json_schema', schema } } }),
     }),
     cache: 'no-store',
   });
@@ -74,7 +72,13 @@ export async function generateDoc(input: GenerateInput): Promise<{ content: DocC
     }
   }
   if (stop === 'refusal') throw new Error('The AI declined to write about this script. Use the basic version instead.');
-  if (stop === 'max_tokens') throw new Error('This script is too big for one page. Upload a smaller part of it, or use the basic version.');
+  if (stop === 'max_tokens') throw new Error('This script is too big to write about at once. Upload a smaller part of it, or use the basic version.');
+  return text;
+}
+
+export async function generateDoc(input: GenerateInput): Promise<{ content: DocContent; partial: boolean }> {
+  const { prompt, partial } = scriptPrompt(input, MAX_SOURCE);
+  const text = await askClaude({ system: STYLE_GUIDE, prompt, maxTokens: 32_000, schema: SCHEMA });
 
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { throw new Error('The AI returned an unreadable answer. Try again.'); }

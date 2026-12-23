@@ -10,29 +10,9 @@ import { useSearchParams } from 'next/navigation';
 import { ShoppingCart, AlertCircle, Check, Gift, ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-react';
 import { useBasket } from '@/contexts/basket-context';
 import { useCurrency } from '@/contexts/currency-context';
-import { marked } from 'marked';
-import { readBoxes } from '@/lib/description';
+import { listedFrameworks, readBoxes } from '@/lib/description';
+import { renderDescription } from '@/lib/render-description';
 import { InfoBox } from '@/components/info-box';
-
-// Configure marked for safe rendering
-marked.use({
-  breaks: true,
-  gfm: true,
-});
-
-// Helper to parse description - handles both HTML and markdown
-function parseDescription(description: string): string {
-  if (!description) return '';
-
-  // HTML from Tebex — convert any leftover **bold** markdown, let .prose CSS handle the rest
-  if (description.includes('<p>') || description.includes('<br') || description.includes('<ul>')) {
-    return description.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-  }
-
-  // Markdown / plain text — ensure blank line before list items so marked parses them correctly
-  const processed = description.replace(/(?<!\n)\n([-*] )/g, '\n\n$1');
-  return marked.parse(processed, { async: false }) as string;
-}
 
 function getYouTubeId(url: string): string | null {
   const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
@@ -362,8 +342,8 @@ export default function ProductClientPage({ initialPackage }: { initialPackage?:
 
   // Dependencies, Framework and similar lists are shown as boxes above the text
   const { boxes, text } = readBoxes(pkg.description);
-  const frameworkItems = boxes.find(b => b.title === 'Framework')?.items ?? [];
-  const parsedDescription = parseDescription(text);
+  const frameworkItems = boxes.find(b => b.title === 'Framework')?.items ?? listedFrameworks(text);
+  const parsedDescription = renderDescription(text);
 
   return (
     <div className="min-h-screen bg-neutral-900 flex flex-col">

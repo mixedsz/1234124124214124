@@ -97,7 +97,7 @@ export function readBoxes(raw: string): { boxes: Box[]; text: string } {
   });
 
   const html = BLOCK.test(source);
-  const lines = (html ? source.replace(/(<br\s*\/?>|<\/(?:p|div|ul|ol|li|h[1-6])>|<(?:ul|ol)\b[^>]*>)/gi, '$1\n') : source).split('\n');
+  const lines = (html ? source.replace(/(<br\s*\/?>|<\/(?:p|div|ul|ol|li|h[1-6])>|<(?:ul|ol)\b[^>]*>)[ \t]*\n?/gi, '$1\n') : source).split('\n');
   let changed = false;
 
   for (let i = 0; i < lines.length; i++) {
@@ -133,4 +133,18 @@ export function writeBoxes({ boxes, text }: { boxes: Box[]; text: string }): str
     .filter(b => b.title && b.items.length > 0)
     .map(b => `[box: ${b.title}]\n${b.items.join('\n')}\n[/box]`);
   return [text.trim(), ...written].filter(Boolean).join('\n\n');
+}
+
+/** Frameworks listed under a "Compatibility:" heading in the text, for the badges on the product page. */
+export function listedFrameworks(text: string): string[] {
+  const lines = text.replace(/<br\s*\/?>|<\/(?:p|li|div|h[1-6])>/gi, '\n').split('\n').map(plain).filter(Boolean);
+  const start = lines.findIndex(l => /^compatib(ility|le( with)?)$/i.test(headingText(l)));
+  if (start < 0) return [];
+  const found: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    const name = line.replace(/^[-*•]\s*/, '').trim();
+    if (!/^(esx|qb-?core|qbox|qbx)\b.{0,20}$/i.test(name)) break;
+    found.push(name);
+  }
+  return found;
 }

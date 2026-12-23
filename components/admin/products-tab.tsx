@@ -1,12 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { api, Button, Card, Field, inputClass, Loading, money, Notice, useLoad } from './ui';
+import { ArrowLeft, ExternalLink, ImagePlus, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { api, Button, Card, inputClass, Loading, money, Notice, useLoad } from './ui';
 import type { OverviewData } from './store-tabs';
 import { readDescription } from '@/lib/seo';
 import { BOX_TITLES, readBoxes, writeBoxes, type Box } from '@/lib/description';
 import { InfoBox } from '@/components/info-box';
+import { Autofill } from './autofill';
+import { renderDescription } from '@/lib/render-description';
 
 type Product = OverviewData['products'][number];
 const TEBEX = 'https://creator.tebex.io/packages';
@@ -64,6 +66,21 @@ function ProductEditor({ product, onClose }: { product: Product; onClose: () => 
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const [autofill, setAutofill] = useState(false);
+  const [before, setBefore] = useState<typeof parts | null>(null);
+
+  const fill = (html: string, needs: string[]) => {
+    const next = readBoxes(html);
+    // Boxes made by hand stay. The script's own needs are added to Dependencies.
+    const boxes = parts.boxes.map(b => ({ ...b, items: [...b.items] }));
+    for (const box of [...next.boxes, { title: 'Dependencies', items: needs }]) {
+      const mine = boxes.find(b => b.title === box.title);
+      const known = (mine?.items ?? []).map(i => i.toLowerCase());
+      const extra = box.items.filter(i => !known.some(k => k.startsWith(i.toLowerCase())));
+      if (mine) mine.items.push(...extra); else if (extra.length) boxes.push({ title: box.title, items: extra });
+    }
+    setBefore(parts); setParts({ text: next.text, boxes }); setAutofill(false); setMessage(null);
+  };
 
   const run = async (name: string, work: () => Promise<string>) => {
     setBusy(name); setMessage(null);
@@ -84,6 +101,7 @@ function ProductEditor({ product, onClose }: { product: Product; onClose: () => 
     const text = writeBoxes(parts);
     const same = text === writeBoxes(readBoxes(product.tebexDescription ?? ''));
     await api('/api/admin/products', { id: product.id, description: same ? null : text, images });
+    setBefore(null);
     return 'Saved and checked. Open the page to see it.';
   });
   const reset = () => run('reset', async () => {
@@ -117,9 +135,20 @@ function ProductEditor({ product, onClose }: { product: Product; onClose: () => 
               <input ref={picker} type="file" accept="image/*" multiple aria-label="Product pictures" className="hidden" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) add(f); }} />
             </div>
           </div>
-          <Field label="Description" hint="Markdown or HTML, the same as in Tebex.">
-            <textarea className={`${inputClass} h-80 font-mono text-[13px] leading-relaxed`} value={parts.text} onChange={e => { const text = e.target.value; setParts(p => ({ ...p, text })); }} />
-          </Field>
+          <div>
+            <div className="flex items-end justify-between gap-3 flex-wrap mb-1.5">
+              <label htmlFor="product-description" className="text-sm font-medium text-neutral-300">Description</label>
+              {!autofill && <Button disabled={!!busy} onClick={() => setAutofill(true)}><Sparkles className="w-4 h-4" /> Autofill description</Button>}
+            </div>
+            {autofill && <Autofill product={product.name} current={parts.text} onFill={fill} onClose={() => setAutofill(false)} />}
+            {before && !autofill && <div className="mb-3"><Notice kind="ok">Description filled in, not saved yet. Read it through, then press Save. <button type="button" className="underline hover:no-underline" onClick={() => { setParts(before); setBefore(null); }}>Undo</button></Notice></div>}
+            <textarea id="product-description" className={`${inputClass} h-80 font-mono text-[13px] leading-relaxed`} value={parts.text} onChange={e => { const text = e.target.value; setParts(p => ({ ...p, text })); }} />
+            <p className="text-xs text-neutral-500 mt-1.5">Markdown or HTML, the same as in Tebex.</p>
+            {parts.text.trim() && <details className="mt-3 rounded-xl border border-neutral-800" open={!!before}>
+              <summary className="cursor-pointer px-4 py-3 text-sm text-neutral-300">How it looks on the page</summary>
+              <div className="px-4 pb-4 text-neutral-400 leading-relaxed text-sm prose prose-invert prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: renderDescription(parts.text) }} />
+            </details>}
+          </div>
           <BoxEditor boxes={parts.boxes} onChange={boxes => setParts(p => ({ ...p, boxes }))} />
           {message && <Notice kind={message.kind}>{message.text}</Notice>}
           <div className="flex gap-3 flex-wrap">

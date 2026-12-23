@@ -69,7 +69,7 @@ export interface GenerateInput {
   notes: string;
 }
 
-export function scriptPrompt(input: GenerateInput, maxSource: number): { prompt: string; partial: boolean } {
+export function scriptPrompt(input: GenerateInput, maxSource: number, task = 'Write the documentation page for this script.'): { prompt: string; partial: boolean } {
   let left = maxSource;
   let partial = false;
   const parts: string[] = [];
@@ -85,7 +85,7 @@ export function scriptPrompt(input: GenerateInput, maxSource: number): { prompt:
     `All paths in the resource:\n${input.tree.slice(0, 400).join('\n')}`,
     `<script_files>\n${parts.join('\n')}\n</script_files>`,
     input.notes ? `Notes from the store owner, who asked for this page. Follow them:\n${input.notes.slice(0, 4000)}` : '',
-    'Write the documentation page for this script.',
+    task,
   ].filter(Boolean).join('\n\n');
   return { prompt, partial };
 }

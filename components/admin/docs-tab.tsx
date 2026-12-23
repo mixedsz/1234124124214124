@@ -6,7 +6,8 @@ import { DocsArticle } from '@/components/docs-article';
 import { basicDoc, niceTitle } from '@/lib/docs/basic';
 import { ImportPage, parsePages, toMarkdown } from '@/lib/docs/import';
 import { claudePrompt } from '@/lib/docs/prompt';
-import { scanZip, ScriptScan } from '@/lib/docs/scan';
+import type { ScriptScan } from '@/lib/docs/scan';
+import { ZipDrop } from './zip-drop';
 import { DocContent, DocRecord, toId } from '@/lib/docs/types';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad, when } from './ui';
 
@@ -76,10 +77,8 @@ function Generate({ ai, onDone, onBack }: { ai: boolean; onDone: (e: Editing) =>
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [seconds, setSeconds] = useState(0);
-  const [drag, setDrag] = useState(false);
   const [copied, setCopied] = useState(false);
   const [answer, setAnswer] = useState('');
-  const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (busy !== 'ai') return;
@@ -87,16 +86,6 @@ function Generate({ ai, onDone, onBack }: { ai: boolean; onDone: (e: Editing) =>
     const t = setInterval(() => setSeconds(s => s + 1), 1000);
     return () => clearInterval(t);
   }, [busy]);
-
-  const open = async (file?: File) => {
-    if (!file) return;
-    setError(''); setScan(null); setCopied(false); setAnswer('');
-    if (!/\.zip$/i.test(file.name)) { setError('Upload your script as a .zip file.'); return; }
-    setBusy('scan');
-    try { setScan(scanZip(new Uint8Array(await file.arrayBuffer()), file.name)); }
-    catch (e) { setError((e as { code?: number }).code !== undefined ? 'That zip file could not be opened. Zip the script again and retry.' : (e as Error).message); }
-    setBusy('');
-  };
 
   const finish = (content: DocContent, note?: string) =>
     onDone({ slug: toId(scan!.resource), isNew: true, content, published: false, note });
@@ -136,14 +125,7 @@ function Generate({ ai, onDone, onBack }: { ai: boolean; onDone: (e: Editing) =>
     <div className="space-y-6 max-w-3xl">
       <button onClick={onBack} disabled={busy === 'ai'} className="flex items-center gap-1.5 text-sm text-neutral-400 hover:text-white disabled:opacity-40"><ArrowLeft className="w-4 h-4" /> All pages</button>
       <Card title="1. Upload your script">
-        <button type="button" disabled={!!busy} onClick={() => picker.current?.click()}
-          onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); open(e.dataTransfer.files[0]); }}
-          className={`w-full rounded-xl border-2 border-dashed px-6 py-10 text-center transition ${drag ? 'border-blue-500 bg-blue-500/5' : 'border-neutral-700 hover:border-neutral-500'}`}>
-          <Upload className="w-6 h-6 text-blue-400 mx-auto mb-3" />
-          <span className="block text-sm text-white font-medium">{scan ? 'Choose a different zip' : 'Drop your script zip here, or click to choose it'}</span>
-          <span className="block text-xs text-neutral-500 mt-1.5">Use your original version, not the escrow-protected one. The zip stays on your computer.</span>
-        </button>
-        <input ref={picker} type="file" accept=".zip" aria-label="Script zip" className="hidden" onChange={e => { open(e.target.files?.[0]); e.target.value = ''; }} />
+        <ZipDrop disabled={!!busy} again={!!scan} onScan={next => { setScan(next); setError(''); setCopied(false); setAnswer(''); }} onError={message => { setScan(null); setError(message); }} />
       </Card>
       {error && <Notice kind="error">{error}</Notice>}
       {scan && found && (
