@@ -79,6 +79,7 @@ export const START: Doc[] = [
         ['The gang manager role', '/gang'],
         ['The role chosen on the Tebex store page', '/lookup and /verify'],
       ]} />],
+      ['Nobody can go over your head', <><p>The bot follows the same ranks as Discord, in commands and in the panel:</p><ul><li>You can only give roles that are below your own highest role.</li><li>Roles with staff permissions can only be given by administrators.</li><li>You cannot kick, ban, time out or rename someone whose highest role is the same as yours or higher.</li></ul></>],
       ['Who sees tickets and applications', <p>That is separate, on purpose. Ticket staff are chosen on the <Go to="tickets">Tickets</Go> page. Applications are handled by everyone who can see the staff channel you send them to.</p>],
     ] },
 ];
