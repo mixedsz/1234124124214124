@@ -27,3 +27,5 @@ export const Features = () => (
     </div>
   ))}</div>
 );
+
+export const FEATURES = GROUPS.flatMap(([, , list]) => list.map(([, name]) => name));

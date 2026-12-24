@@ -17,7 +17,7 @@ export const Top = ({ wide }: { wide?: boolean }) => (
 export const Foot = ({ wide }: { wide?: boolean }) => (<>
   <footer className={`v-wrap v-foot${wide ? ' v-wide' : ''}`}>
     <p>Made by <Link href="/">Flake Development</Link>. Venym is not made by or connected to Discord, Cfx.re or Rockstar Games.</p>
-    <nav aria-label="Footer"><Link href="/venym/pricing">Pricing</Link><Link href="/venym/docs">Documentation</Link><Link href="/support">Support</Link><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link></nav>
+    <nav aria-label="Footer"><Link href="/venym/pricing">Pricing</Link><Link href="/venym/guide">Choosing a bot</Link><Link href="/venym/docs">Documentation</Link><Link href="/support">Support</Link><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link></nav>
   </footer>
   {/* Needed on every page of a store that uses the Tebex checkout */}
   <TebexLegalFooter />

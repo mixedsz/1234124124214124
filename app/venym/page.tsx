@@ -5,14 +5,15 @@ import { LoginProblem } from './login-problem';
 import { Top, Foot, PANEL, ICON } from './frame';
 import { Demo } from './demo/demo';
 import { Trailer } from './trailer';
-import { Features } from './features';
+import { FEATURES, Features } from './features';
+import { SITE_URL } from '@/lib/seo';
 import { getPlans, money, Pricing } from './pricing';
 import { FAQ, Questions } from './questions';
 import './demo/demo.css';
 import './home.css';
 
-const TITLE = 'Venym | Discord Bot for FiveM Servers, Free 3 Day Trial';
-const ABOUT = 'A Discord bot made for FiveM servers: tickets, applications, live player count, giveaways, moderation and a link filter in one panel. Try it free for 3 days.';
+const TITLE = 'FiveM Discord Bot: Tickets, Applications, Status | Venym';
+const ABOUT = 'All-in-one Discord bot for FiveM servers. Tickets, whitelist applications, live player count, giveaways and moderation in one web panel. Free 3 day trial.';
 const SHORT = 'Tickets, applications, live city status, giveaways and moderation for your FiveM Discord. Try everything free for 3 days.';
 
 export const metadata: Metadata = {
@@ -39,7 +40,14 @@ export default async function VenymPage() {
   const low = plans.length ? plans.reduce((a, b) => (b.price < a.price ? b : a)) : null;
   return (
     <>
-      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }} />
+      <JsonLd data={[
+        {
+          '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Venym', description: ABOUT, url: `${SITE_URL}/venym`, image: `${SITE_URL}/venym/v-192.png`,
+          applicationCategory: 'CommunicationApplication', operatingSystem: 'Discord', publisher: { '@id': `${SITE_URL}/#organization` },
+          featureList: FEATURES, ...(plans.length > 0 && { offers: plans.map(p => ({ '@type': 'Offer', name: `Venym ${p.name}`, price: p.price.toFixed(2), priceCurrency: p.currency, url: `${SITE_URL}/venym/pricing`, availability: 'https://schema.org/InStock' })) }),
+        },
+        { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) },
+      ]} />
       <Top />
       <main>
         <section className="v-hero">
@@ -77,7 +85,7 @@ export default async function VenymPage() {
 
         <section className="v-wrap v-section">
           <h2>24 features. One bot.</h2>
-          <p className="v-lead">No more ticket bot, giveaway bot, welcome bot and status bot next to each other, each with its own website.</p>
+          <p className="v-lead">No more ticket bot, giveaway bot, welcome bot and status bot next to each other, each with its own website. <Link href="/venym/guide" className="v-in">How to choose a Discord bot for FiveM</Link></p>
           <Features />
         </section>
 

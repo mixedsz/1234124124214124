@@ -215,6 +215,7 @@ export function Footer({ storeName = 'Flake Development', showCta = true }: Foot
               <ul className="space-y-2">
                 <li><Link href="/docs" className="text-sm text-neutral-400 hover:text-white transition">Documentation</Link></li>
                 <li><Link href="/subscription" className="text-sm text-neutral-400 hover:text-white transition">Subscription Plans</Link></li>
+                {process.env.NEXT_PUBLIC_VENYM_URL && <li><Link href="/venym" className="text-sm text-neutral-400 hover:text-white transition">FiveM Discord Bot</Link></li>}
                 <li><Link href="/guides/gta-6-fivem" className="text-sm text-neutral-400 hover:text-white transition">GTA 6 and FiveM</Link></li>
               </ul>
             </div>

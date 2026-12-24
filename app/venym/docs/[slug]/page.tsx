@@ -10,10 +10,13 @@ type Props = { params: Promise<{ slug: string }> };
 export const dynamicParams = false;
 export const generateStaticParams = () => DOCS.map(d => ({ slug: d.slug }));
 
+// Pages about Venym itself. The others are about something people search for
+const OWN = new Set([DOCS[0].group, DOCS[DOCS.length - 1].group]);
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params, d = DOCS.find(x => x.slug === slug);
   if (!d) return {};
-  const url = `/venym/docs/${slug}`, title = `${d.title} | Venym Docs`;
+  const url = `/venym/docs/${slug}`, title = OWN.has(d.group) ? `${d.title} | Venym Docs` : `${d.title} for FiveM Discord Servers | Venym Docs`;
   return { title: { absolute: title }, description: d.about, alternates: { canonical: url }, openGraph: { type: 'article', siteName: 'Venym Docs', title: d.title, description: d.about, url, images: [ICON] }, twitter: { card: 'summary', title: d.title, description: d.about, images: [ICON.url] } };
 }
 

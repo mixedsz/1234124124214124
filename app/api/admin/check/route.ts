@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     githubReady()
       ? run('Copies of docs on GitHub', checkGitHub)
       : Promise.resolve<Check>({ name: 'Copies of docs on GitHub', group: 'Flake', status: 'off', detail: 'Optional. Add GITHUB_TOKEN in Vercel to keep a copy of every published page in your repo.' }),
-    live ? runVenym('Pages open', () => pages(origin, ['/venym', '/venym/pricing', '/venym/docs', '/venym/key'])) : skipped('Venym'),
+    live ? runVenym('Pages open', () => pages(origin, ['/venym', '/venym/pricing', '/venym/guide', '/venym/docs', '/venym/key'])) : skipped('Venym'),
     runVenym('Bot and panel on your VPS', async () => {
       const { bot: b, servers } = await bot$;
       if (b.state !== 'online') throw new Error(b.message ?? `The VPS answers, but the bot is ${b.state}. Open Venym keys to start it.`);

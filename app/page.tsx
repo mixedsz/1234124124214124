@@ -223,6 +223,23 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* The Discord bot has its own page */}
+        {process.env.NEXT_PUBLIC_VENYM_URL && (
+          <section className="py-16 bg-neutral-900 border-t border-neutral-800">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+              <Link href="/venym" className="group grid md:grid-cols-2 items-center rounded-2xl overflow-hidden bg-[#0a0a0b] border border-neutral-800 hover:border-[#43ee12] transition">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/venym/banner.webp" alt="Venym, Discord bot for FiveM servers" width={2720} height={960} loading="lazy" className="w-full h-full object-cover" />
+                <div className="p-7 lg:p-9">
+                  <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2">Our Discord bot for FiveM servers</h2>
+                  <p className="text-neutral-300 mb-5">Tickets, applications, live player count and moderation in one panel.</p>
+                  <span className="inline-block px-5 py-2.5 rounded-lg bg-[#43ee12] text-black font-bold text-sm">Try Venym free for 3 days</span>
+                </div>
+              </Link>
+            </div>
+          </section>
+        )}
+
         {/* Achievements Section */}
         <section className="py-20 bg-neutral-900 border-t border-neutral-800">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
