@@ -1,14 +1,13 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { Bar } from './bar';
 import { Discord, PEOPLE, Ping, clock, newId, useLater, useMessages, type Group, type Message, type Who } from './discord';
 
 const PINK = '#b23a7f', RED = '#ed4245', BANNER = '/venym/demo/banner.webp', LOGO = '/venym/demo/logo.webp', STAFF = '#3ba55d';
 const STAFF_ON: { name: string; people: Who[] }[] = [{ name: 'Management', people: ['marcus'] }, { name: 'Support Team', people: ['nina'] }, { name: 'Bots', people: ['venym'] }, { name: 'Online', people: ['you', 'tony', 'dre', 'kayla', 'mike'] }];
 const msg = (who: Who, at: string, m: Partial<Message>): Message => ({ id: newId(), who, at, ...m });
 const At = ({ who }: { who: Who }) => <Ping>@{PEOPLE[who].name}</Ping>;
-/** Under the channel: what to do, and things that happen outside Discord. */
-const Bar = ({ children, again }: { children: ReactNode; again?: () => void }) => <div className="v-bar"><p>{children}</p>{again && <button type="button" onClick={again}>Start over</button>}</div>;
 
 // ---- tickets
 const KINDS = [['Support', '🎫', 'blue', 'support'], ['Donations', '💎', 'green', 'donations'], ['Report a player', '🚨', 'red', 'report-a-player']] as const;
@@ -39,10 +38,10 @@ export function Tickets() {
   const again = () => { stop(); setTicket(null); setTyping(null); setDone(false); setLogged(false); setRoom('open-a-ticket'); lobby.reset([]); logs.reset(logs.list.slice(0, 1)); };
   const here = room === 'open-a-ticket' ? [panel, ...lobby.list] : room === 'ticket-logs' ? logs.list : inTicket;
   return <>
+    <Bar act={ticket || done ? ['Start over', again] : undefined}>{done ? 'The ticket channel is gone. Staff keep a transcript here, and the member gets the same file in a DM.' : !ticket ? 'Press one of the three buttons to open a ticket.' : 'Only you and the staff see this channel. Write something, then press Close.'}</Bar>
     <Discord groups={groups} room={room} onRoom={setRoom} members={STAFF_ON} messages={here} typing={room === name ? typing : null} onDismiss={id => { lobby.remove(id); chat.remove(id); }}
       topic={room === 'open-a-ticket' ? 'Please do not DM staff. Open a ticket here.' : room === 'ticket-logs' ? 'Transcripts of closed tickets' : `Ticket #143, ${ticket?.[0]}, from you`}
       onSend={room === name ? t => { chat.add({ who: 'you', text: t }); } : undefined} />
-    <Bar again={ticket || done ? again : undefined}>{done ? 'The ticket channel is gone. Staff keep a transcript here, and the member gets the same file in a DM.' : !ticket ? 'Press one of the three buttons to open a ticket.' : 'Only you and the staff see this channel. Write something, then press Close.'}</Bar>
   </>;
 }
 
@@ -60,9 +59,9 @@ export function Applications() {
   const popup = ask !== null && <div className="d-modal" onClick={e => { if (e.target === e.currentTarget) setAsk(null); }} onKeyDown={e => { if (e.key === 'Escape') setAsk(null); }}><form role="dialog" aria-label={`${ask ? 'Accept' : 'Deny'} Application`} onSubmit={decide}><h4>{ask ? 'Accept' : 'Deny'} Application</h4><label>Reason<textarea autoFocus required rows={4} maxLength={300} value={reason} onChange={e => setReason(e.target.value)} /></label><div><button type="button" className="d-btn d-grey" onClick={() => setAsk(null)}>Cancel</button><button type="submit" className="d-btn d-blue">Submit</button></div></form></div>;
   const again = () => { setState('waiting'); setRoom('applications'); setSeen(true); mine.reset([]); results.reset(results.list.slice(0, 1)); };
   return <>
+    <Bar act={state !== 'waiting' ? ['Start over', again] : undefined}>{state === 'waiting' ? 'You are staff here. Accept or deny Tony.' : state === 'accepted' ? <>Tony now has the Police role and got your reason in a DM. The result is also in <button type="button" className="v-in" onClick={() => { setRoom('application-results'); setSeen(true); }}>#application-results</button>.</> : <>Tony got your reason in a DM. The result is also in <button type="button" className="v-in" onClick={() => { setRoom('application-results'); setSeen(true); }}>#application-results</button>.</>}</Bar>
     <Discord groups={[{ name: 'Support', channels: [{ name: 'application-results', unread: !seen }] }, { name: 'Staff', channels: [{ name: 'applications', locked: true }] }]} room={room} onRoom={r => { setRoom(r); if (r === 'application-results') setSeen(true); }} members={STAFF_ON} popup={popup || undefined}
       topic={room === 'applications' ? 'New applications. Staff only.' : 'Who got in'} messages={room === 'applications' ? [post, ...mine.list] : results.list} onDismiss={mine.remove} onSend={room === 'applications' ? t => { mine.add({ who: 'you', text: t }); } : undefined} />
-    <Bar again={state !== 'waiting' ? again : undefined}>{state === 'waiting' ? 'You are staff here. Accept or deny Tony.' : state === 'accepted' ? <>Tony now has the Police role and got your reason in a DM. The result is also in <button type="button" className="v-in" onClick={() => { setRoom('application-results'); setSeen(true); }}>#application-results</button>.</> : <>Tony got your reason in a DM. The result is also in <button type="button" className="v-in" onClick={() => { setRoom('application-results'); setSeen(true); }}>#application-results</button>.</>}</Bar>
   </>;
 }
 
@@ -80,9 +79,9 @@ export function City() {
   useEffect(() => stop, [stop]);
   const status = msg('venym', '9:15 AM', { id: 'status', embed: { title: '📊 Server Statistics', color: online ? PINK : RED, fields: [['Server Status', online ? '🟢 Online' : '🔴 Offline'], ['FiveM Status', online ? '🟢 Operational' : '🔴 Down'], ['Player Count', `[${count}/64]`], ['Refreshed', `${refreshed} second${refreshed === 1 ? '' : 's'} ago`]], image: BANNER, footer: 'Marlowe City RP' }, buttons: [{ label: 'Connect', link: true }] });
   return <>
+    <Bar act={['Restart the city', restart, busy]}>{busy && !online ? 'The city went down. The bot noticed by itself.' : busy ? 'It is back up, and everyone with the role got a ping.' : 'One message that keeps itself up to date. See what happens when your server restarts.'}</Bar>
     <Discord groups={[{ name: 'City', channels: [{ name: 'server-status' }, { name: 'restarts', unread: !seen }] }]} room={room} onRoom={r => { setRoom(r); if (r === 'restarts') setSeen(true); }} members={STAFF_ON}
       topic={room === 'server-status' ? 'Who is in the city right now' : 'You get a ping here when the city is back'} messages={room === 'server-status' ? [status] : alerts.list} />
-    <div className="v-bar"><p>{busy && !online ? 'The city went down. The bot noticed by itself.' : busy ? 'It is back up, and everyone with the role got a ping.' : 'One message that keeps itself up to date. See what happens when your server restarts.'}</p><button type="button" disabled={busy} onClick={restart}>Restart the city</button></div>
   </>;
 }
 
@@ -96,8 +95,8 @@ export function Giveaways() {
   }
   const post = msg('venym', '5:30 PM', { id: 'gw', embed: { title: 'Gang Starter Pack', color: PINK, image: BANNER, text: <>A block of your own, three cars and a stash house.<br /><br />{ended ? 'Ended: a few seconds ago' : 'Ends: in 22 hours'}<br />Hosted by: <At who="marcus" /><br />Entries: <b>{86 + (inside ? 1 : 0)}</b><br />{ended ? <>Winners: <At who={ended} /></> : <>Winners: <b>1</b></>}</> }, buttons: [{ label: ended ? 'Ended' : 'Enter', emoji: '🎉', look: ended ? 'grey' : 'blue', off: Boolean(ended), press }] });
   return <>
+    <Bar act={ended ? ['Start over', () => { setEnded(null); setInside(false); said.reset([]); }] : ['End it now', end]}>{ended ? 'The bot draws the winner. Not happy with it? Draw another one in the panel.' : 'Enter the giveaway, then end it to see who wins.'}</Bar>
     <Discord groups={[{ name: 'Community', channels: [{ name: 'giveaways' }] }]} room="giveaways" onRoom={() => {}} members={STAFF_ON} topic="Good luck!" messages={[post, ...said.list]} onDismiss={said.remove} />
-    <div className="v-bar"><p>{ended ? 'The bot draws the winner. Not happy with it? Draw another one in the panel.' : 'Enter the giveaway, then end it to see who wins.'}</p><button type="button" onClick={() => { if (!ended) return end(); setEnded(null); setInside(false); said.reset([]); }}>{ended ? 'Start over' : 'End it now'}</button></div>
   </>;
 }
 
@@ -124,9 +123,9 @@ export function Links() {
   }
   const again = () => { stop(); setN(0); setRoom('general'); setSeen(true); chat.reset(start); logs.reset([]); };
   return <>
+    <Bar act={n ? ['Start over', again] : undefined}>{n === 0 ? 'Send a link to general, or press one of the two examples. YouTube is allowed here, other cities are not.' : n === 1 ? 'Gone before anyone could click it. Press See your punishment, or try a second link.' : 'The second link is a timeout. You choose the steps yourself, and staff see all of it in #mod-logs.'}</Bar>
     <Discord groups={[{ name: 'Community', channels: [{ name: 'general' }] }, { name: 'Staff', channels: [{ name: 'mod-logs', unread: !seen, locked: true }] }]} room={room} onRoom={r => { setRoom(r); if (r === 'mod-logs') setSeen(true); }} members={STAFF_ON}
       topic={room === 'general' ? 'Talk about the city' : 'What the bot removed, and why'} messages={room === 'general' ? chat.list : logs.list.length ? logs.list : [msg('marcus', '8:12 PM', { id: 'quiet', text: 'quiet night so far' })]} onDismiss={chat.remove}
       onSend={room === 'general' ? send : undefined} tries={room === 'general' ? ['join my city discord.gg/othercity', 'my clip: youtube.com/watch?v=abc'] : undefined} blocked={room === 'general' && n >= 2 ? 'You are timed out for 10 minutes' : undefined} />
-    <Bar again={n ? again : undefined}>{n === 0 ? 'Send a link to general, or press one of the two examples. YouTube is allowed here, other cities are not.' : n === 1 ? 'Gone before anyone could click it. Press See your punishment, or try a second link.' : 'The second link is a timeout. You choose the steps yourself, and staff see all of it in #mod-logs.'}</Bar>
   </>;
 }

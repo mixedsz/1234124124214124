@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Applications, City, Giveaways, Links, Tickets } from './scenes';
+import { Bar } from './bar';
 import { SPOTS } from './spots';
 
 /** The real panel, in pictures: the menu works, the rest is for looking. */
@@ -11,12 +12,12 @@ function Panel() {
   // The next picture is fetched when the mouse gets near its link, so it opens at once
   const fetched = useRef(new Set<string>()), get = (p: string) => { if (!fetched.current.has(p)) { fetched.current.add(p); new Image().src = `/venym/panel/${p}.webp`; } };
   return <>
+    <Bar>These are pictures of the real panel. Pick a page from its menu.</Bar>
     <label className="v-pick">Page<select value={page} onChange={e => setPage(e.target.value)}>{SPOTS.map(s => <option key={s[0]} value={s[0]}>{s[1]}</option>)}</select></label>
     <div className="v-panel">
       <img src={`/venym/panel/${page}.webp`} alt={`The ${name} page of the Venym panel, for an example server`} width={1920} height={1290} />
       <nav aria-label="Pages of the panel">{SPOTS.map(([id, label, left, top, width, height]) => <button key={id} type="button" aria-label={label} aria-current={id === page || undefined} onPointerEnter={() => get(id)} onFocus={() => get(id)} onClick={() => setPage(id)} style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }} />)}</nav>
     </div>
-    <div className="v-bar"><p>These are pictures of the real panel. Pick a page from its menu.</p></div>
   </>;
 }
 
