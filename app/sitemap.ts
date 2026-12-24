@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { getCategories } from '@/lib/tebex';
+import { getCategories } from '@/lib/products';
 import { getPublishedDocs } from '@/lib/docs/store';
 import { BUILT_IN_DOCS } from '@/lib/docs/types';
 import { DOCS as VENYM_DOCS } from './venym/docs/content';

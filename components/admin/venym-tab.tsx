@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, RotateCw } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, RotateCw } from 'lucide-react';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
 import { Select } from './select';
 import type { VenymLicense, VenymState } from '@/lib/venym';
@@ -26,6 +26,13 @@ function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) 
   );
 }
 
+// Tebex reads keys from the first column, one on each line
+function saveKeys(keys: string[], days: number) {
+  const url = URL.createObjectURL(new Blob([keys.join('\r\n')], { type: 'text/csv' }));
+  Object.assign(document.createElement('a'), { href: url, download: `venym-keys-${days === 0 ? 'lifetime' : `${days}-days`}.csv` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function Setup() {
   return (
     <Card title="Connect your bot">
@@ -43,6 +50,7 @@ export function Venym() {
   const { data, error, reload } = useLoad<Data>('/api/admin/venym');
   const [form, setForm] = useState({ days: '30', count: '1', note: '' });
   const [made, setMade] = useState<string[]>([]);
+  const [madeDays, setMadeDays] = useState(0);
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [find, setFind] = useState('');
@@ -67,7 +75,7 @@ export function Venym() {
   const make = async () => {
     const res = await run('create', { action: 'create', days: Number(form.days), count: Number(form.count), note: form.note });
     if (!res) return;
-    setMade(res.keys ?? []); setForm(f => ({ ...f, note: '' })); reload();
+    setMade(res.keys ?? []); setMadeDays(Number(form.days)); setForm(f => ({ ...f, note: '' })); reload();
   };
   const change = async (what: 'end' | 'reset' | 'move', key: string) => {
     if (!await run(what, { action: what, key, to: to.trim() })) return;
@@ -107,7 +115,11 @@ export function Venym() {
           <div className="mt-5 rounded-xl border border-green-500/30 bg-green-500/10 p-4" role="status">
             <p className="text-sm text-green-200 mb-3">{made.length > 1 ? 'Your keys. Each one works on one Discord server.' : 'Send this to your customer. It works on one Discord server.'}</p>
             <div className="font-mono text-sm text-white space-y-1 mb-3 break-all">{made.map(k => <div key={k}>{k}</div>)}</div>
-            <CopyButton text={made.join('\n')} label={made.length > 1 ? 'Copy all' : 'Copy key'} />
+            <div className="flex flex-wrap gap-2">
+              <CopyButton text={made.join('\n')} label={made.length > 1 ? 'Copy all' : 'Copy key'} />
+              <Button className="!px-3 !py-1.5" onClick={() => saveKeys(made, madeDays)}><Download className="w-3.5 h-3.5" /> Save for Tebex (CSV)</Button>
+            </div>
+            <p className="text-sm text-green-200/80 mt-3">For Tebex: upload the CSV to the Venym package with the same length. Tebex then emails one key to each buyer.</p>
           </div>
         )}
       </Card>

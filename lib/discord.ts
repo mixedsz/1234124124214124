@@ -4,10 +4,12 @@ import { cachedJson, readJson, writeJson } from '@/lib/store';
 import { Review, readReviewsForUpdate, writeReviews } from '@/lib/reviews';
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { BotEmbed, cleanEmbed } from '@/lib/bot-embed';
+import { CHECK_IMAGE } from '@/lib/review-check';
 
 const API = 'https://discord.com/api/v10';
 const CONFIG_PATH = 'config/discord-bot.json';
-const LOGO_URL = 'https://flakedev.com/flake-icon-192.png';
+const SITE = 'https://flakedev.com';
+const LOGO_URL = `${SITE}/flake-icon-192.png`;
 const USUAL_GUILDS = [process.env.DISCORD_GUILD_ID, '1056710846938361976'];
 
 export interface BotConfig {
@@ -19,6 +21,7 @@ export interface BotConfig {
   lock: boolean;
   guideIds?: string[];        // temporary "here's how to review" messages
   embed?: BotEmbed;
+  checkEmoji?: string;        // name:id of the bot's own check emoji
   restore?: Overwrite[];      // channel permissions from before locking, put back when unlocking
 }
 
@@ -63,9 +66,9 @@ export async function findGuild(wanted?: string | null): Promise<{ guild: Guild 
   return { guild, guilds: guilds.map(({ id, name }) => ({ id, name })) };
 }
 
-/** Adds the bot with: view, send, embed, read history, manage messages, manage roles */
+/** Adds the bot with: view, send, embed, read history, add reactions, manage messages, manage roles */
 export const inviteLink = (appId: string) =>
-  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268528640`;
+  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268528704`;
 
 // ── Request signature ─────────────────────────────────────────────────────────
 
@@ -143,8 +146,6 @@ export const reviewModal = {
   },
 };
 
-const STAR_COLORS: Record<number, number> = { 5: 0xffd700, 4: 0x22c55e, 3: 0xeab308, 2: 0xf97316, 1: 0xef4444 };
-
 export interface DiscordUser { id: string; username: string; avatar?: string | null; bot?: boolean }
 
 const avatarUrl = (u: DiscordUser) =>
@@ -154,6 +155,51 @@ const avatarUrl = (u: DiscordUser) =>
 
 // ── Reviews ───────────────────────────────────────────────────────────────────
 
+/** What a new review looks like in Discord. */
+function reviewMessage(user: DiscordUser, rating: number, product: string, content: string, number: number) {
+  const now = new Date();
+  return {
+    allowed_mentions: { parse: [] },
+    embeds: [{
+      color: 0x3bb8ff,
+      title: 'New review created!',
+      url: SITE, // a link makes the title blue
+      description: `${'⭐'.repeat(rating)}\n\n${product ? `**Product:**\n${product}\n\n` : ''}**Review:**\n${content}`,
+      thumbnail: { url: avatarUrl(user) },
+      fields: [
+        { name: 'Review Nº:', value: String(number), inline: true },
+        { name: 'Reviewed by:', value: `<@${user.id}>`, inline: true },
+        // Discord shows this in each person's own time zone
+        { name: 'Reviewed at:', value: `<t:${Math.floor(now.getTime() / 1000)}:f>`, inline: true },
+      ],
+      footer: { text: 'Flake Development — All Rights Reserved', icon_url: LOGO_URL },
+      timestamp: now.toISOString(),
+    }],
+  };
+}
+
+/** The bot's own green check. Uploaded the first time it is needed. */
+async function checkEmoji(): Promise<string> {
+  const app = await discord<{ id: string }>('GET', '/applications/@me');
+  const { items } = await discord<{ items: { id: string; name: string }[] }>('GET', `/applications/${app.id}/emojis`);
+  const e = items.find(x => x.name === 'review_check')
+    ?? await discord<{ id: string; name: string }>('POST', `/applications/${app.id}/emojis`, { name: 'review_check', image: CHECK_IMAGE });
+  return `${e.name}:${e.id}`;
+}
+
+/** Reacts to a review, with the normal check mark if the bot's own emoji doesn't work. Returns the emoji to remember. */
+async function react(channelId: string, messageId: string, known?: string): Promise<string | undefined> {
+  const put = (emoji: string) => discord('PUT', `/channels/${channelId}/messages/${messageId}/reactions/${encodeURIComponent(emoji)}/@me`);
+  const own = known ?? (await quiet(checkEmoji())) ?? undefined;
+  try {
+    if (own) { await put(own); return own; }
+  } catch (err) {
+    console.error('[Discord] Could not react with the check emoji:', err);
+  }
+  await put('✅').catch(err => console.error('[Discord] Could not react. The bot needs Add Reactions in that channel:', err));
+  return undefined;
+}
+
 export async function submitReview(user: DiscordUser, rating: number, product: string, content: string): Promise<string> {
   const config = await botConfig().catch(() => null);
   const reviews = await readReviewsForUpdate();
@@ -162,25 +208,20 @@ export async function submitReview(user: DiscordUser, rating: number, product: s
     return '⏳ You just left a review. Please wait a minute before leaving another one.';
   }
 
+  // Counts on from the highest number, so deleting a review never gives two reviews the same one
+  const number = Math.max(reviews.length, ...reviews.map(r => r.number ?? 0)) + 1;
+
   // Post to Discord first, so the review can use the message ID as its own ID
   let messageId: string | null = null;
   if (config?.resultsChannelId) {
-    const msg = await discord<{ id: string }>('POST', `/channels/${config.resultsChannelId}/messages`, {
-      allowed_mentions: { parse: [] },
-      embeds: [{
-        color: STAR_COLORS[rating],
-        author: { name: user.username, icon_url: avatarUrl(user) },
-        title: '⭐'.repeat(rating),
-        description: content,
-        fields: product ? [{ name: 'Product', value: product, inline: true }] : [],
-        timestamp: new Date().toISOString(),
-      }],
-    }).catch(err => { console.error('[Discord] Could not post review:', err); return null; });
+    const msg = await discord<{ id: string }>('POST', `/channels/${config.resultsChannelId}/messages`, reviewMessage(user, rating, product, content, number))
+      .catch(err => { console.error('[Discord] Could not post review:', err); return null; });
     messageId = msg?.id ?? null;
   }
 
   const review: Review = {
     id: messageId ?? Date.now().toString(36),
+    number,
     discord_id: user.id,
     username: user.username,
     avatar_url: avatarUrl(user),
@@ -195,6 +236,14 @@ export async function submitReview(user: DiscordUser, rating: number, product: s
   } catch (err) {
     if (config && messageId) await quiet(discord('DELETE', `/channels/${config.resultsChannelId}/messages/${messageId}`));
     throw err;
+  }
+
+  if (config && messageId) {
+    const emoji = await react(config.resultsChannelId, messageId, config.checkEmoji);
+    if (emoji !== config.checkEmoji) {
+      config.checkEmoji = emoji;
+      await quiet(writeBotConfig(config));
+    }
   }
 
   // Keep the "Leave a Review" embed at the bottom of the channel
@@ -246,7 +295,7 @@ export async function connectBot(origin: string, guildId: string): Promise<void>
   await discord('PUT', `/applications/${app.id}/guilds/${guildId}/commands`, COMMANDS);
 }
 
-const VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n;
+const REACT = 1n << 6n, VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n;
 const PUBLIC_THREADS = 1n << 35n, PRIVATE_THREADS = 1n << 36n, SEND_IN_THREADS = 1n << 38n;
 const TYPING = SEND | PUBLIC_THREADS | PRIVATE_THREADS | SEND_IN_THREADS;
 
@@ -268,7 +317,7 @@ async function lockChannel(channelId: string, guildId: string): Promise<Overwrit
 
   // The bot keeps its own permission to post before everyone else loses theirs
   const mine = all.find(o => o.id === me.id) ?? blank(me.id, 1);
-  await putOverwrite(channelId, mine, BigInt(mine.allow) | VIEW | SEND | EMBED, BigInt(mine.deny) & ~(VIEW | SEND | EMBED));
+  await putOverwrite(channelId, mine, BigInt(mine.allow) | VIEW | SEND | EMBED, BigInt(mine.deny) & ~(VIEW | SEND | EMBED | REACT));
 
   const everyone = all.find(o => o.id === guildId) ?? blank(guildId, 0);
   const changed = [everyone];
@@ -332,6 +381,7 @@ export async function setupReviews(channelId: string, resultsChannelId: string, 
     lock: locked,
     guideIds: same ? old.guideIds : [],
     embed,
+    checkEmoji: old?.checkEmoji,
     restore,
   });
   return warning;

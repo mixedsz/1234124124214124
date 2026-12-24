@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
-import { notFound } from 'next/navigation';
-import { getCategories, getPackage } from '@/lib/products';
+import { notFound, redirect } from 'next/navigation';
+import { getCategories, getPackage, isVenym } from '@/lib/products';
 import { productJsonLd, productSeo } from '@/lib/seo';
 import { JsonLd } from '@/components/json-ld';
 import ProductClientPage from './product-client';
@@ -13,6 +13,7 @@ const PREVIEW_DESC = 'Premium FiveM scripts trusted by Grizzley World, District 
 const loadPackage = cache(async (id: string) => {
   if (!/^\d+$/.test(id)) notFound();
   const pkg = await getPackage(Number(id)).catch(() => null);
+  if (isVenym(pkg?.category?.name)) redirect('/venym#license');
   if (pkg) return pkg;
   // Tebex says no: a real 404 only if Tebex is answering and doesn't list this product.
   const listed = (await getCategories().catch(() => [])).flatMap(c => c.packages ?? []);

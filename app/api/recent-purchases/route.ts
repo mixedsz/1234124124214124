@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isVenym } from '@/lib/products';
 
 export const revalidate = 60;
 
@@ -21,7 +22,7 @@ export async function GET() {
     const buyers = payments
       .filter(p => {
         const name = p.player?.name;
-        if (!name || seen.has(name)) return false;
+        if (!name || seen.has(name) || isVenym(p.packages?.[0]?.name)) return false;
         seen.add(name);
         return true;
       })

@@ -5,6 +5,8 @@ import { LoginProblem } from './login-problem';
 import { Top, Foot, PANEL, ICON } from './frame';
 import { Demo } from './demo/demo';
 import { Trailer } from './trailer';
+import { Shop, type Plan } from './shop';
+import { getVenymPackages } from '@/lib/products';
 import './demo/demo.css';
 import './home.css';
 
@@ -49,7 +51,19 @@ const FAQ: [question: string, answer: string][] = [
 ];
 const Add = ({ children = 'Start your free 3 day trial' }: { children?: string }) => PANEL ? <a className="v-button v-main" href={`${PANEL}/add`}>{children}</a> : <span className="v-button v-soon">Opening soon</span>;
 
-export default function VenymPage() {
+// Prices come from the Venym category in Tebex. Without one, people are sent to the Discord server.
+async function getPlans(): Promise<Plan[]> {
+  const packages = await getVenymPackages().catch(() => []);
+  return packages.map(p => {
+    // Worked out the same way as on the product cards
+    const before = p.discount > 0 ? p.base_price : null;
+    const price = before === null ? p.total_price : Math.max(0, p.base_price - p.discount);
+    return { id: p.id, name: p.name.replace(/^venym\s*[-–—:|]?\s*/i, '').trim() || p.name, image: p.image ?? null, price, before, currency: p.currency };
+  }).sort((a, b) => (a.before ?? a.price) - (b.before ?? b.price));
+}
+
+export default async function VenymPage() {
+  const plans = await getPlans();
   return (
     <>
       <JsonLd data={{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }} />
@@ -101,19 +115,25 @@ export default function VenymPage() {
 
         <section className="v-wrap v-section" id="license">
           <h2>Start free. Stay if you like it.</h2>
-          <div className="v-plans">
+          <div className={plans.length ? 'v-plans v-wide' : 'v-plans'}>
             <div className="v-plan v-free">
               <h3>Free trial</h3><p className="v-big">3 days</p>
               <ul><li>All 24 features</li><li>No payment and no key</li><li>What you set up is kept</li><li>One per server and per person</li></ul>
               <Add>Start my free trial</Add>
             </div>
-            <div className="v-plan">
+            {plans.length === 0 && <div className="v-plan">
               <h3>License</h3><p className="v-big">Keep it running</p>
               <ul><li>All 24 features, with every update</li><li>Goes on from your trial, nothing to set up again</li><li>New days are added after the ones you have left</li><li>Help from the people who made it</li></ul>
               <a className="v-button v-second" href="/discord">Get a license in our Discord</a>
               {PANEL && <p className="v-small">Already have a key? <a href={`${PANEL}/panel#license`}>Enter it in the panel</a></p>}
-            </div>
+            </div>}
           </div>
+          {plans.length > 0 && <>
+            <h3 className="v-choose">Pick how long you want it</h3>
+            <p className="v-lead">Every license has all 24 features and works on one Discord server. The time starts when you enter the key, and new days are added after the ones you have left.</p>
+            <Shop plans={plans} />
+            <p className="v-small v-after">Your key arrives by email from Tebex. {PANEL && <>Got it already? <a href={`${PANEL}/panel#license`}>Enter it in the panel</a>. </>}Questions first? <a href="/discord">Ask us in Discord</a>.</p>
+          </>}
         </section>
 
         <section className="v-wrap v-section v-faq">

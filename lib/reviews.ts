@@ -24,6 +24,7 @@ export const STATIC_REVIEWS = [
 
 export interface Review {
   id: string;
+  number?: number;
   discord_id: string;
   username: string;
   avatar_url?: string;
