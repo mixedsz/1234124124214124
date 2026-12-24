@@ -1,13 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
+import { JsonLd } from '@/components/json-ld';
 import { LoginProblem } from './login-problem';
 import { Top, Foot, PANEL, ICON } from './frame';
 import { Demo } from './demo/demo';
+import { Trailer } from './trailer';
 import './demo/demo.css';
+import './home.css';
 
-const TITLE = 'Venym | Discord Bot for FiveM Servers';
-const ABOUT = 'A Discord bot made for FiveM servers: tickets, applications, live player count, giveaways, moderation and a link filter, all set up from one panel.';
-const SHORT = 'Tickets, applications, live city status, giveaways and moderation for your FiveM Discord. Set up everything from one panel.';
+const TITLE = 'Venym | Discord Bot for FiveM Servers, Free 3 Day Trial';
+const ABOUT = 'A Discord bot made for FiveM servers: tickets, applications, live player count, giveaways, moderation and a link filter in one panel. Try it free for 3 days.';
+const SHORT = 'Tickets, applications, live city status, giveaways and moderation for your FiveM Discord. Try everything free for 3 days.';
 
 export const metadata: Metadata = {
   title: { absolute: TITLE }, description: ABOUT, alternates: { canonical: '/venym' },
@@ -16,24 +19,40 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#2ea80f' };
 
-const MAIN = [
-  ['applications', 'Applications', 'Staff, police, EMS and more. Read every answer and accept or deny in one click. The role and the DM go out by themselves.'],
-  ['tickets', 'Tickets', 'Your own buttons, categories and staff. Everyone gets a transcript with the pictures in it.'],
-  ['city-status', 'City status', 'Player count and names from your FiveM server, and a ping when it comes back after a restart.'],
-  ['link-filter', 'Link filter', 'Removes links you did not allow and handles repeat senders the way you decide.'],
-  ['moderation', 'Moderation', 'Warn, time out, ban, and clear everything someone ever wrote.'],
-  ['messages', 'Messages and embeds', 'Write them in the panel, see how they look, then send now or on a schedule.'],
+// What people write, and what the bot does about it
+const NIGHT: [face: string, name: string, says: string, doc: string, answer: string][] = [
+  ['rico', 'Rico', 'how do i get whitelisted??', 'applications', 'Sends him to the application. You accept, he gets the role and a DM.'],
+  ['dre', 'Dre', 'he RDMd me twice. STAFF??', 'tickets', 'Opens a private ticket, pings the right staff and keeps a transcript.'],
+  ['kayla', 'Kayla', 'is the city down again', 'city-status', 'Shows the live player count and pings everyone when it is back.'],
+  ['anon', 'freecars_01', 'JOIN discord.gg/freecars', 'link-filter', 'Removes the link before anyone clicks it, and warns or times him out.'],
+  ['mike', 'Big Mike', 'i paid 3 days ago where is my car', 'tebex', 'Shows staff his Tebex purchase from the transaction ID.'],
+  ['tony', 'Tony Vega', 'whats the server ip', 'auto-replies', 'Answers by itself, day and night.'],
 ];
-const MORE = [['giveaways', 'Giveaways'], ['welcome', 'Welcome messages'], ['verification', 'Verification'], ['automatic-roles', 'Automatic roles'], ['verification', 'Reaction roles'], ['gangs', 'Gangs'], ['tebex', 'Tebex purchases'], ['sticky-messages', 'Sticky messages'], ['auto-replies', 'Auto replies'], ['polls-and-suggestions', 'Polls'], ['polls-and-suggestions', 'Suggestions'], ['staff-ratings', 'Staff ratings'], ['server-logs', 'Server logs'], ['boosts-and-vanity', 'Boost messages'], ['boosts-and-vanity', 'Vanity roles'], ['status-filter', 'Status filter']];
+const ALL: [emoji: string, name: string, doc: string][] = [
+  ['🎫', 'Tickets', 'tickets'], ['📋', 'Applications', 'applications'], ['🏙️', 'City status', 'city-status'], ['🔄', 'Restart alerts', 'city-status'], ['🧹', 'Link filter', 'link-filter'], ['🔨', 'Moderation', 'moderation'],
+  ['🛒', 'Tebex purchases', 'tebex'], ['🐍', 'Gangs', 'gangs'], ['🎉', 'Giveaways', 'giveaways'], ['👋', 'Welcome', 'welcome'], ['✅', 'Verification', 'verification'], ['🎭', 'Reaction roles', 'verification'],
+  ['✏️', 'Embeds', 'messages'], ['⏰', 'Scheduled messages', 'scheduled-messages'], ['📌', 'Sticky messages', 'sticky-messages'], ['💬', 'Auto replies', 'auto-replies'], ['📊', 'Polls', 'polls-and-suggestions'], ['💡', 'Suggestions', 'polls-and-suggestions'],
+  ['🏷️', 'Automatic roles', 'automatic-roles'], ['🚀', 'Boost messages', 'boosts-and-vanity'], ['🔗', 'Vanity role', 'boosts-and-vanity'], ['👀', 'Status filter', 'status-filter'], ['📜', 'Server logs', 'server-logs'], ['⭐', 'Staff ratings', 'staff-ratings'],
+];
 const STEPS = [
-  ['Get a key', 'Ask for one in our Discord. One key covers one server.'],
-  ['Add the bot', 'Log in with Discord and pick the server you run.'],
-  ['Paste the key', 'The bot switches on, and you set up the rest in the panel.'],
+  ['Add the bot', 'Pick your Discord server. Venym sends you a DM with your free trial.'],
+  ['Press Activate Trial', 'Everything switches on right away. No payment, no key.'],
+  ['Set it up in the panel', 'Click it together and see a preview of every message before you post it.'],
 ];
+const FAQ: [question: string, answer: string][] = [
+  ['What happens when the trial ends?', 'Venym pauses in your server. Nothing is deleted: your tickets, applications, messages and settings are saved. Add a license and it carries on where it stopped.'],
+  ['Can I get a second trial?', 'No. There is one free trial per server and per person. Removing the bot and adding it again does not start a new one.'],
+  ['Do I have to install anything on my FiveM server?', 'No. Venym only works in Discord and reads the public player count of your server, so it works with QBCore, Qbox, ESX and any other framework.'],
+  ['Can every admin change my settings?', 'Only if you want that. As the owner of the Discord server you choose which admin roles, or which people, can open the panel.'],
+  ['Does the bot need Administrator?', 'No. It asks only for the permissions its features use, and the documentation says what each one is for.'],
+  ['Can I use one license for two servers?', 'Each server needs its own license. If you move to a new Discord server, ask us and we move your license with the time it has left.'],
+];
+const Add = ({ children = 'Start your free 3 day trial' }: { children?: string }) => PANEL ? <a className="v-button v-main" href={`${PANEL}/add`}>{children}</a> : <span className="v-button v-soon">Opening soon</span>;
 
 export default function VenymPage() {
   return (
     <>
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }} />
       <Top />
       <main>
         <section className="v-hero">
@@ -41,38 +60,70 @@ export default function VenymPage() {
             <div className="v-words">
               <LoginProblem />
               <h1>The #1 Discord bot for FiveM</h1>
-              <p>Tickets, applications, giveaways, moderation and live server status, all from one panel. You click, the bot does it. No commands to learn.</p>
-              <div className="v-go">
-                {PANEL ? <><a className="v-button v-main" href={`${PANEL}/login`}>Log in with Discord</a><a className="v-button v-second" href={`${PANEL}/add`}>Add to Discord</a></> : <span className="v-button v-soon">Opening soon</span>}
-              </div>
-              <p className="v-small">You need a license key and Administrator on your server.{PANEL && <> <a href="/discord">Get a key in our Discord</a></>}</p>
+              <p>Tickets, applications, live city status, moderation and 20 more features in one panel. Your staff can finally sleep.</p>
+              <div className="v-go"><Add /><Trailer /></div>
+              <p className="v-small">No payment and no key needed. Add the bot, press Activate, done.</p>
             </div>
-            <img className="v-mark" src="/venym/v.webp" alt="" width={720} height={737} />
+            <div className="v-scene" aria-hidden="true">
+              <img className="v-mark" src="/venym/v.webp" alt="" width={720} height={737} />
+              <div className="v-float v-f1"><img src="/venym/demo/tony.svg" alt="" width={40} height={40} /><p><b>Tony Vega</b> applied for police</p><span>Accepted</span></div>
+              <div className="v-float v-f2"><i /><p><b>Marlowe City RP</b> is back online</p><span>47/64</span></div>
+              <div className="v-float v-f3"><img src="/venym/demo/nina.svg" alt="" width={40} height={40} /><p>Ticket #143 closed by <b>Nina</b></p><span>Saved</span></div>
+            </div>
           </div>
         </section>
 
+        <section className="v-wrap v-night">
+          <h2>Your Discord at 2 AM</h2>
+          <p className="v-lead">You know these messages. This is what happens with them when Venym is awake.</p>
+          <ul>{NIGHT.map(([face, name, says, doc, answer]) => <li key={name}>
+            <div className="v-says"><img src={`/venym/demo/${face}.svg`} alt="" width={44} height={44} loading="lazy" /><p><b>{name}</b>{says}</p></div>
+            <Link href={`/venym/docs/${doc}`} className="v-does"><img src={ICON.url} alt="Venym" width={34} height={34} loading="lazy" /><p>{answer}</p></Link>
+          </li>)}</ul>
+        </section>
+
         <section className="v-wrap v-try">
-          <h2>See what it does</h2>
+          <h2>Try it right here</h2>
           <p className="v-lead">This is an example server. Press the buttons: the bot answers here the way it does in yours.</p>
           <Demo />
         </section>
 
         <section className="v-wrap v-section">
-          <h2>What you get</h2>
-          <div className="v-list">{MAIN.map(([doc, name, text]) => <div key={name}><h3><Link href={`/venym/docs/${doc}`}>{name}</Link></h3><p>{text}</p></div>)}</div>
-          <h3 className="v-also">Also in the panel</h3>
-          <ul className="v-more">{MORE.map(([doc, name]) => <li key={name}><Link href={`/venym/docs/${doc}`}>{name}</Link></li>)}</ul>
+          <h2>24 features. One bot.</h2>
+          <p className="v-lead">No more ticket bot, giveaway bot, welcome bot and status bot next to each other, each with its own website.</p>
+          <ul className="v-all">{ALL.map(([emoji, name, doc]) => <li key={name}><Link href={`/venym/docs/${doc}`}><span aria-hidden="true">{emoji}</span>{name}</Link></li>)}</ul>
         </section>
 
         <section className="v-wrap v-section">
-          <h2>Start in three steps</h2>
+          <h2>Running in three steps</h2>
           <ol className="v-steps">{STEPS.map(([name, text], i) => <li key={name}><span aria-hidden="true">{i + 1}</span><div><h3>{name}</h3><p>{text}</p></div></li>)}</ol>
-          <p className="v-lead v-after"><Link href="/venym/docs/quick-start">Read the full setup guide</Link></p>
+        </section>
+
+        <section className="v-wrap v-section" id="license">
+          <h2>Start free. Stay if you like it.</h2>
+          <div className="v-plans">
+            <div className="v-plan v-free">
+              <h3>Free trial</h3><p className="v-big">3 days</p>
+              <ul><li>All 24 features</li><li>No payment and no key</li><li>What you set up is kept</li><li>One per server and per person</li></ul>
+              <Add>Start my free trial</Add>
+            </div>
+            <div className="v-plan">
+              <h3>License</h3><p className="v-big">Keep it running</p>
+              <ul><li>All 24 features, with every update</li><li>Goes on from your trial, nothing to set up again</li><li>New days are added after the ones you have left</li><li>Help from the people who made it</li></ul>
+              <a className="v-button v-second" href="/discord">Get a license in our Discord</a>
+              {PANEL && <p className="v-small">Already have a key? <a href={`${PANEL}/panel#license`}>Enter it in the panel</a></p>}
+            </div>
+          </div>
+        </section>
+
+        <section className="v-wrap v-section v-faq">
+          <h2>Questions</h2>
+          <div>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
         </section>
 
         <section className="v-wrap v-end">
           <img src="/venym/banner.webp" alt="Venym, the #1 FiveM Discord bot" width={2720} height={960} loading="lazy" />
-          <div className="v-go"><a className="v-button v-main" href="/discord">{PANEL ? 'Get a key' : 'Join our Discord'}</a>{PANEL && <a className="v-button v-second" href={`${PANEL}/login`}>Log in with Discord</a>}</div>
+          <div className="v-go"><Add /><Link className="v-button v-second" href="/venym/docs/quick-start">Read the setup guide</Link></div>
         </section>
       </main>
       <Foot />

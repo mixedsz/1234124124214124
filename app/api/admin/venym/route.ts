@@ -29,9 +29,10 @@ export async function POST(req: NextRequest) {
       if (!Number.isInteger(count) || count < 1 || count > 50) return bad('Make 1 to 50 keys at a time.');
       return NextResponse.json({ keys: await venym<string[]>('create', { days, count, note: String(b.note ?? '').trim().slice(0, 200) }) });
     }
-    if (b.action === 'end') {
+    if (b.action === 'end' || b.action === 'reset' || b.action === 'move') {
       if (!/^[A-Z0-9-]{10,40}$/.test(String(b.key ?? ''))) return bad('Key not found.');
-      await venym('end', { key: b.key });
+      if (b.action === 'move' && !/^\d{17,20}$/.test(String(b.to ?? ''))) return bad('Choose a server, or paste its ID. It has 17 to 20 numbers.');
+      await venym(b.action, { key: b.key, ...(b.action === 'move' && { to: String(b.to) }) });
       return NextResponse.json({ ok: true });
     }
     if (b.action === 'start' || b.action === 'restart') {

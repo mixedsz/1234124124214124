@@ -8,7 +8,7 @@ export const ICON = { url: '/venym/v-192.png', width: 192, height: 192, alt: 'Ve
 export const Top = ({ wide }: { wide?: boolean }) => (
   <header className={`v-wrap v-top${wide ? ' v-wide' : ''}`}>
     <Link href="/venym" className="v-brand"><img src={ICON.url} alt="" width={36} height={36} /> Venym</Link>
-    <nav aria-label="Venym"><Link href="/venym/docs">Documentation</Link>{PANEL && <a href={`${PANEL}/login`} className="v-login">Log in</a>}</nav>
+    <nav aria-label="Venym"><Link href="/venym/docs">Documentation</Link>{PANEL && <a href={`${PANEL}/login`} className="v-login">Log in</a>}{PANEL && <a href={`${PANEL}/add`} className="v-free-top">Try it free</a>}</nav>
   </header>
 );
 export const Foot = ({ wide }: { wide?: boolean }) => (

@@ -46,7 +46,9 @@ export function Venym() {
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [find, setFind] = useState('');
-  const [ending, setEnding] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ key: string; what: 'end' | 'reset' | 'move' } | null>(null);
+  const [to, setTo] = useState('');
+  const [done, setDone] = useState('');
   const state = data?.ready ? data.bot.state : null;
 
   // A bot that is starting is usually there within half a minute
@@ -67,7 +69,13 @@ export function Venym() {
     if (!res) return;
     setMade(res.keys ?? []); setForm(f => ({ ...f, note: '' })); reload();
   };
-  const end = async (key: string) => { if (await run('end', { action: 'end', key })) { setMade(m => m.filter(k => k !== key)); reload(); } setEnding(null); };
+  const change = async (what: 'end' | 'reset' | 'move', key: string) => {
+    if (!await run(what, { action: what, key, to: to.trim() })) return;
+    if (what === 'end') setMade(m => m.filter(k => k !== key));
+    setDone(what === 'reset' ? 'The key is new again. You can give it to someone else.' : what === 'move' ? 'The key was moved. Venym is on in the new server.' : 'The key was ended.');
+    setOpen(null); setTo(''); reload();
+  };
+  const ask = (key: string, what: 'end' | 'reset' | 'move') => { setOpen({ key, what }); setTo(''); setDone(''); setProblem(''); };
 
   if (error) return <div className="space-y-4"><Notice kind="error">{error}</Notice><Button onClick={reload}>Try again</Button></div>;
   if (!data) return <Loading />;
@@ -75,7 +83,7 @@ export function Venym() {
 
   const online = state === 'online';
   const q = find.trim().toLowerCase();
-  const rows = (data.licenses ?? []).filter(r => !q || `${r.key} ${r.server} ${r.note}`.toLowerCase().includes(q));
+  const rows = (data.licenses ?? []).filter(r => !q || `${r.key} ${r.server} ${r.guildId ?? ''} ${r.note}`.toLowerCase().includes(q));
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
@@ -85,6 +93,7 @@ export function Venym() {
       </div>
       {data.bot.message && <Notice kind={state === 'blocked' ? 'error' : 'info'}>{data.bot.message}</Notice>}
       {problem && <Notice kind="error">{problem}</Notice>}
+      {done && <Notice kind="ok">{done}</Notice>}
 
       <Card title="Make keys">
         <div className="grid sm:grid-cols-[1fr_7rem] lg:grid-cols-[14rem_7rem_1fr_auto] gap-4 lg:items-end">
@@ -103,6 +112,7 @@ export function Venym() {
         )}
       </Card>
 
+      {online && !data.servers && <Notice kind="info">Moving and resetting keys needs the newest version of the bot. Install the latest venym.zip on your VPS.</Notice>}
       {data.licenses && (
         <Card title="All keys" action={<input type="search" aria-label="Find a key, server or note" placeholder="Find a key, server or note" className={`${inputClass} sm:!w-72`} value={find} onChange={e => setFind(e.target.value)} />}>
           {rows.length === 0 ? <p className="text-sm text-neutral-500">{q ? 'Nothing found.' : 'No keys yet. Make your first one above.'}</p> : (
@@ -110,23 +120,33 @@ export function Venym() {
               {rows.slice(0, 300).map(r => (
                 <li key={r.key} className="py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
                   <div className="min-w-0 flex-1 basis-60">
-                    <div className="font-mono text-sm text-white break-all">{r.key}</div>
-                    {r.note && <div className="text-sm text-neutral-500 break-words">{r.note}</div>}
+                    <div className="font-mono text-sm text-white break-all">{r.key}{r.trial && <span className="font-sans ml-2 px-2 py-0.5 rounded-md text-xs font-semibold bg-purple-500/15 text-purple-300">Free trial</span>}</div>
+                    {r.note && !r.trial && <div className="text-sm text-neutral-500 break-words">{r.note}</div>}
                   </div>
                   <div className="text-sm text-neutral-400 w-full sm:w-64">
                     <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-semibold mr-2 ${STATES[r.state][1]}`}>{STATES[r.state][0]}</span>
                     {r.endsAt ? `${r.state === 'active' ? 'until' : 'to'} ${day(r.endsAt)}` : length(r.days)}
-                    {r.server && <div className="text-neutral-300 mt-1 break-words">{r.server}</div>}
+                    {r.server && <div className="text-neutral-300 mt-1 break-words">{r.server}{r.here === false && <span className="text-amber-300"> (bot was removed)</span>}</div>}
                   </div>
-                  <div className="flex gap-2 sm:w-40 sm:justify-end">
+                  <div className="flex flex-wrap gap-2 sm:w-60 sm:justify-end">
                     {r.state === 'unused' && <CopyButton text={r.key} />}
-                    {(r.state === 'unused' || r.state === 'active') && ending !== r.key && <Button kind="danger" className="!px-3 !py-1.5" disabled={!online} onClick={() => setEnding(r.key)}>End</Button>}
+                    {open?.key !== r.key && data.servers && (r.state === 'unused' || r.state === 'active') && <Button className="!px-3 !py-1.5" disabled={!online} onClick={() => ask(r.key, 'move')}>{r.state === 'unused' ? 'Use on server' : 'Move'}</Button>}
+                    {open?.key !== r.key && data.servers && r.state !== 'unused' && <Button className="!px-3 !py-1.5" disabled={!online} onClick={() => ask(r.key, 'reset')}>Reset</Button>}
+                    {open?.key !== r.key && (r.state === 'unused' || r.state === 'active') && <Button kind="danger" className="!px-3 !py-1.5" disabled={!online} onClick={() => ask(r.key, 'end')}>End</Button>}
                   </div>
-                  {ending === r.key && (
-                    <div className="basis-full rounded-xl bg-neutral-800/60 p-4 flex flex-wrap items-center gap-3 text-sm">
-                      <span className="flex-1 basis-60">{r.state === 'active' ? `The bot stops working in ${r.server} right away, unless they have another key. Their settings are kept.` : 'Nobody will be able to use this key.'}</span>
-                      <Button className="!py-1.5" onClick={() => setEnding(null)}>Keep it</Button>
-                      <Button kind="danger" className="!py-1.5" busy={busy === 'end'} onClick={() => end(r.key)}>End key</Button>
+                  {open?.key === r.key && (
+                    <div className="basis-full rounded-xl bg-neutral-800/60 p-4 flex flex-wrap items-end gap-3 text-sm">
+                      <div className="flex-1 basis-72">
+                        {open.what === 'end' && (r.state === 'active' ? `The bot stops working in ${r.server} right away, unless they have another key. Their settings are kept.` : 'Nobody will be able to use this key.')}
+                        {open.what === 'reset' && <>{r.state === 'active' && `The key is taken off ${r.server}, and the bot stops there unless they have another key. `}The key becomes new again and gives all of its {r.days === 0 ? 'time' : `${r.days} days`} to whoever uses it next.{r.trial && ' That server does not get a second free trial.'}</>}
+                        {open.what === 'move' && <>
+                          <p className="mb-3">{r.state === 'active' ? `The key leaves ${r.server} and keeps the time it has left.` : 'The key starts on that server right away.'}</p>
+                          <Select label="Server" value={data.servers?.some(x => x.id === to) ? to : ''} onChange={setTo} groups={[{ options: [{ value: '', label: 'Choose a server' }, ...(data.servers ?? []).filter(x => x.id !== r.guildId).map(x => ({ value: x.id, label: `${x.name} (${x.members.toLocaleString()} members)` }))] }]} />
+                          <div className="mt-3"><Field label="Or paste a server ID"><input className={inputClass} inputMode="numeric" maxLength={20} placeholder="123456789012345678" value={to} onChange={e => setTo(e.target.value.replace(/\D/g, ''))} /></Field></div>
+                        </>}
+                      </div>
+                      <Button className="!py-1.5" onClick={() => setOpen(null)}>Cancel</Button>
+                      <Button kind={open.what === 'end' ? 'danger' : 'primary'} className="!py-1.5" busy={busy === open.what} disabled={open.what === 'move' && !to} onClick={() => change(open.what, r.key)}>{open.what === 'end' ? 'End key' : open.what === 'reset' ? 'Reset key' : 'Move key'}</Button>
                     </div>
                   )}
                 </li>

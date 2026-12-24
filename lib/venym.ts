@@ -5,17 +5,19 @@ export const venymUrl = (process.env.NEXT_PUBLIC_VENYM_URL ?? '').trim().replace
 const key = () => (process.env.VENYM_KEY ?? '').trim();
 
 export interface VenymLicense {
-  key: string; days: number; note: string; server: string; at: number; endsAt: number | null;
+  key: string; trial?: boolean; here?: boolean; guildId?: string | null; days: number; note: string; server: string; at: number; endsAt: number | null;
   state: 'unused' | 'active' | 'expired' | 'ended';
 }
 export interface VenymState {
   bot: { state: 'online' | 'starting' | 'restarting' | 'stopping' | 'stopped' | 'blocked'; message: string | null };
   licenses: VenymLicense[] | null;
+  /** Every server the bot is in. Missing when the bot on the VPS is an older version. */
+  servers?: { id: string; name: string; members: number }[] | null;
 }
 
 export const venymReady = () => /^https?:\/\/\S+$/.test(venymUrl) && key().length >= 32;
 
-export async function venym<T>(action: 'state' | 'create' | 'end' | 'start' | 'restart', args: Record<string, unknown> = {}): Promise<T> {
+export async function venym<T>(action: 'state' | 'create' | 'end' | 'reset' | 'move' | 'start' | 'restart', args: Record<string, unknown> = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${venymUrl}/site`, {
