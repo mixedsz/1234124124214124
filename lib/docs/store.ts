@@ -6,7 +6,10 @@ import { DocContent, DocRecord } from '@/lib/docs/types';
 
 const PATHNAME = 'config/docs-pages.json';
 
-/** Everything, drafts included. Admin use only. */
+/** Everything, drafts included, for showing in the admin panel. */
+export const viewAllDocs = async (): Promise<DocRecord[]> => (await cachedJson<DocRecord[]>(PATHNAME)) ?? [];
+
+/** Everything, always fresh. Only for changing something. */
 export async function readAllDocs(): Promise<DocRecord[]> {
   return (await readJson<DocRecord[]>(PATHNAME)) ?? [];
 }

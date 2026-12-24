@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
-import { readAllDocs, writeAllDocs } from '@/lib/docs/store';
+import { readAllDocs, viewAllDocs, writeAllDocs } from '@/lib/docs/store';
 import { toMarkdown } from '@/lib/docs/import';
 import { githubReady, removeDocFromGitHub, saveDocToGitHub } from '@/lib/github';
 import { BUILT_IN_DOCS, cleanContent, toId } from '@/lib/docs/types';
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
-  return NextResponse.json({ docs: await readAllDocs(), builtIn: BUILT_IN_DOCS, ai: !!process.env.ANTHROPIC_API_KEY });
+  return NextResponse.json({ docs: await viewAllDocs(), builtIn: BUILT_IN_DOCS, ai: !!process.env.ANTHROPIC_API_KEY });
 }
 
 // The website's own copy is already saved by now, so a GitHub problem is reported, not fatal

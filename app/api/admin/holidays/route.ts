@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
-import { readHolidayRecords, readHolidaySettings, syncHoliday, writeHolidaySettings } from '@/lib/holiday-sync';
+import { readHolidayRecords, syncHoliday, viewHolidays, writeHolidaySettings } from '@/lib/holiday-sync';
 import { cleanSettings } from '@/lib/holidays';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   try {
-    const [settings, records] = await Promise.all([readHolidaySettings(), readHolidayRecords()]);
+    const { settings, records } = await viewHolidays();
     return NextResponse.json({ settings, records });
   } catch {
     return NextResponse.json({ error: 'Could not load the holiday settings. Try again.' }, { status: 502 });

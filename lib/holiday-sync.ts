@@ -37,9 +37,10 @@ export async function publicHoliday(): Promise<HolidayPublic | null> {
  * them in Discord. Safe to run any number of times. Runs daily and after saving settings.
  */
 export async function syncHoliday(): Promise<HolidayRecord | null> {
-  const settings = await readHolidaySettings();
   const now = currentOccurrence();
-  if (settings.mode === 'off' || !now || !settings.holidays[now.holiday.id].enabled) return null;
+  if (!now) return null;
+  const settings = await readHolidaySettings();
+  if (settings.mode === 'off' || !settings.holidays[now.holiday.id].enabled) return null;
 
   const choice = settings.holidays[now.holiday.id];
   const records = await readHolidayRecords();
@@ -108,3 +109,6 @@ export async function syncHoliday(): Promise<HolidayRecord | null> {
   if (JSON.stringify(record) !== JSON.stringify(before)) await save();
   return record;
 }
+
+/** For the admin panel: what is saved now, without a listing. */
+export const viewHolidays = async () => ({ settings: cleanSettings(await cachedJson(SETTINGS)), records: (await cachedJson<HolidayRecords>(RECORDS)) ?? {} });

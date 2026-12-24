@@ -1,8 +1,8 @@
-import { del, list, put } from '@vercel/blob';
+import { del, head, put } from '@vercel/blob';
 import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
-import { discord, DiscordError, findGuild, readBotConfig } from '@/lib/discord';
+import { discord, DiscordError, findGuild, botConfig } from '@/lib/discord';
 import { checkGitHub, githubReady } from '@/lib/github';
 import { createCoupon, deleteCoupon, listCoupons, tebexAdmin } from '@/lib/tebex-admin';
 import { getPackages } from '@/lib/tebex';
@@ -22,7 +22,7 @@ async function storage(): Promise<string> {
   try {
     const back = await (await fetch(url, { cache: 'no-store' })).text();
     if (back !== text) throw new Error('A test file was saved but did not read back correctly.');
-    if (!(await list({ prefix: pathname })).blobs.length) throw new Error('A test file was saved but is missing from the list.');
+    if (!(await head(url).catch(() => null))) throw new Error('A test file was saved but is missing from the list.');
   } finally {
     await del(url).catch(() => {});
   }
@@ -44,7 +44,7 @@ async function coupons(): Promise<string> {
 async function bot(): Promise<string> {
   const [app, config] = await Promise.all([
     discord<{ name: string; interactions_endpoint_url: string | null }>('GET', '/applications/@me'),
-    readBotConfig(),
+    botConfig(),
   ]);
   const { guild } = await findGuild();
   if (!guild) throw new Error(`${app.name} isn't in any Discord server. Add it in the Discord bot tab.`);

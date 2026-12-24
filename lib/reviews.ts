@@ -50,6 +50,12 @@ export async function readReviewsForUpdate(): Promise<Review[]> {
   return saved && saved.length > 0 ? saved : STATIC_REVIEWS.map(r => ({ ...r }));
 }
 
+/** For the admin panel. Throws when storage can't be read. */
+export async function viewReviews(): Promise<Review[]> {
+  const saved = await cachedJson<Review[]>(BLOB_PATHNAME);
+  return saved && saved.length > 0 ? [...saved] : STATIC_REVIEWS.map(r => ({ ...r }));
+}
+
 export async function writeReviews(reviews: Review[]): Promise<void> {
   await writeJson(BLOB_PATHNAME, reviews);
   revalidatePath('/');

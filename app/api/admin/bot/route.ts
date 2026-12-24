@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
-import { connectBot, discord, DiscordError, findGuild, inviteLink, readBotConfig, setupReviews, sweepChannel, updateEmbed } from '@/lib/discord';
+import { connectBot, discord, DiscordError, findGuild, inviteLink, botConfig, setupReviews, sweepChannel, updateEmbed } from '@/lib/discord';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     const [app, { guild, guilds }, config] = await Promise.all([
       discord<{ id: string; name: string; interactions_endpoint_url: string | null }>('GET', '/applications/@me'),
       findGuild(req.nextUrl.searchParams.get('guild')),
-      readBotConfig(),
+      botConfig(),
     ]);
     const channels = guild ? await discord<{ id: string; name: string; type: number; position: number; parent_id?: string | null }[]>('GET', `/guilds/${guild.id}/channels`) : [];
     // Same order as Discord's own channel list: loose channels first, then each category
