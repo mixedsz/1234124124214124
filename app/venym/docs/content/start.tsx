@@ -50,6 +50,7 @@ export const START: Doc[] = [
   { slug: 'license', title: 'License keys', group, about: 'How Venym license keys work: activating, adding more time, what happens when a key runs out, and moving to another server.', find: 'renew expire trial subscription days extend',
     intro: <><p>A key switches the bot on in one server, for as long as the key lasts. All features are included in every key.</p><Shot name="license" alt="The License page showing until when the server is active, with a field to add another key" /></>,
     sections: [
+      ['Get your key', <p>You see your key right after paying. To see it again, open <a href="/venym/key">Get your key</a> and enter the order number from the email Tebex sent you. It starts with <code>tbx-</code>.</p>],
       ['Activate a key', <p>Paste it on the <b>License</b> page, or use <code>/license activate</code> in your server. Only administrators can do this. A key is tied to the server it is used in.</p>],
       ['Add more time', <p>Add the next key whenever you like. Its days come after the days you still have, so adding it early costs you nothing.</p>],
       ['When it runs out', <><p>The server owner gets a DM from the bot when fewer than three days are left, and one when the license has ended.</p><p>After that the bot stays in your server but is paused: commands, buttons and automatic messages stop. <b>Your settings are kept.</b> Enter a new key and everything continues where it was.</p></>],

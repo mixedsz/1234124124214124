@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { CheckCircle, Download, Home, ShoppingBag, Headphones } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useBasket } from '@/contexts/basket-context';
+import { hasVenym, KEY_PAGE } from '@/app/venym/bought';
 
 const CFX_ASSETS_URL =
   'https://portal.cfx.re/assets/granted-assets?page=1&sort=asset.updated_at&direction=asc&search=flake';
@@ -13,6 +15,12 @@ const CFX_ASSETS_URL =
 export default function CheckoutCompletePage() {
   const router = useRouter();
   const [countdown, setCountdown] = useState(10);
+  const { basket } = useBasket();
+
+  // Tebex may still be finishing the payment. The key page waits for it
+  useEffect(() => {
+    if (hasVenym(basket)) window.location.replace(`${KEY_PAGE}?paid=1`);
+  }, [basket]);
 
   useEffect(() => {
     document.title = 'Order Complete | Flake Development';
@@ -65,6 +73,10 @@ export default function CheckoutCompletePage() {
           </a>
           <p className="text-neutral-500 text-sm mb-10">
             Opens your CFX.re Asset Portal — log in with the FiveM account you used to purchase.
+          </p>
+
+          <p className="text-neutral-400 text-sm mb-10">
+            Bought a Venym license? <Link href={KEY_PAGE} className="text-blue-400 hover:underline">Get your key</Link>
           </p>
 
           {/* What's Next card */}

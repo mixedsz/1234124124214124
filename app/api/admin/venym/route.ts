@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
+import { getVenymPackages } from '@/lib/products';
+import { licenseDays } from '@/lib/venym-length';
 import { venym, venymReady, venymUrl, type VenymState } from '@/lib/venym';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +14,8 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   if (!venymReady()) return NextResponse.json({ ready: false });
   try {
-    return NextResponse.json({ ready: true, url: venymUrl, ...(await venym<VenymState>('state')) });
+    const [state, packages] = await Promise.all([venym<VenymState>('state'), getVenymPackages()]);
+    return NextResponse.json({ ready: true, url: venymUrl, ...state, shop: packages.map(p => ({ name: p.name, days: licenseDays(p.name) })) });
   } catch (err) { return fail(err); }
 }
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBasket } from '@/contexts/basket-context';
 import { getAuthUrl } from '@/lib/tebex';
+import { BOUGHT } from './bought';
 
 export interface Plan { id: number; name: string; image: string | null; price: number; before: number | null; currency: string }
 
@@ -20,12 +21,13 @@ export function Shop({ plans }: { plans: Plan[] }) {
     setBusy(id); setProblem('');
     try {
       if (!basket?.packages?.some(p => p.id === id)) await addItem(id);
+      try { localStorage.setItem(BOUGHT, JSON.stringify({ basket: basket?.ident, ids: plans.map(p => p.id) })); } catch { /* storage blocked: they use their order number */ }
       window.location.href = '/cart';
     } catch (e) {
       setProblem(`That didn't work: ${(e as Error).message}`);
       setBusy(0);
     }
-  }, [basket, addItem]);
+  }, [basket, addItem, plans]);
 
   const buy = async (id: number) => {
     if (isAuthenticated) return add(id);

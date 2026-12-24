@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import { TebexBasket, createBasket, getBasket, addToBasket, removeFromBasket } from '@/lib/tebex';
+import { hasVenym, KEY_PAGE } from '@/app/venym/bought';
 
 const BASKET_STORAGE_KEY = 'tebex_basket_ident';
 
@@ -64,6 +65,8 @@ export function BasketProvider({ children }: { children: ReactNode }) {
             setBasket(existingBasket);
           } else {
             // Basket completed, expired, or not found (404) - create new one
+            // Back from Tebex with a paid Venym license: show the key
+            if (existingBasket?.complete && window.location.pathname === '/checkout-complete' && hasVenym(existingBasket)) return window.location.replace(`${KEY_PAGE}?paid=1`);
             localStorage.removeItem(BASKET_STORAGE_KEY);
             const newBasket = await createNewBasket();
             if (newBasket) {

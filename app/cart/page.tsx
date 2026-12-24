@@ -4,6 +4,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { useBasket } from '@/contexts/basket-context';
 import { TEBEX_PROJECT_ID } from '@/lib/tebex';
+import { hasVenym, KEY_PAGE } from '@/app/venym/bought';
 import { useCurrency } from '@/contexts/currency-context';
 import Link from 'next/link';
 import { useState, useEffect, useCallback } from 'react';
@@ -119,11 +120,12 @@ export default function CartPage() {
       } as Parameters<typeof window.Tebex.checkout.init>[0]);
 
       // Listen for checkout events
-      window.Tebex.checkout.on('payment:complete', () => {
+      window.Tebex.checkout.on('payment:complete', (data) => {
         console.log('[Cart] Payment complete');
         setShowCheckout(false);
-        // Redirect to success page
-        window.location.href = '/checkout-complete?success=true';
+        // Redirect to success page. A Venym license is shown right away
+        const order = JSON.stringify(data ?? '').match(/tbx-[a-z0-9-]+/i)?.[0];
+        window.location.href = hasVenym(basket) ? `${KEY_PAGE}?paid=1${order ? `&order=${order}` : ''}` : '/checkout-complete?success=true';
       });
 
       window.Tebex.checkout.on('payment:error', (data) => {
@@ -143,7 +145,7 @@ export default function CartPage() {
       console.error('[Cart] Error initializing Tebex checkout:', err);
       return false;
     }
-  }, [basket?.ident]);
+  }, [basket]);
 
   const handleCheckout = async () => {
     if (!basket) return;

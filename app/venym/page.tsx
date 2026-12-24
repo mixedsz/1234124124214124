@@ -7,6 +7,7 @@ import { Demo } from './demo/demo';
 import { Trailer } from './trailer';
 import { Shop, type Plan } from './shop';
 import { getVenymPackages } from '@/lib/products';
+import { licenseDays } from '@/lib/venym-length';
 import './demo/demo.css';
 import './home.css';
 
@@ -54,7 +55,8 @@ const Add = ({ children = 'Start your free 3 day trial' }: { children?: string }
 // Prices come from the Venym category in Tebex. Without one, people are sent to the Discord server.
 async function getPlans(): Promise<Plan[]> {
   const packages = await getVenymPackages().catch(() => []);
-  return packages.map(p => {
+  // Without a clear length the bot would not know which key to make
+  return packages.filter(p => licenseDays(p.name) !== null).map(p => {
     // Worked out the same way as on the product cards
     const before = p.discount > 0 ? p.base_price : null;
     const price = before === null ? p.total_price : Math.max(0, p.base_price - p.discount);
@@ -132,7 +134,7 @@ export default async function VenymPage() {
             <h3 className="v-choose">Pick how long you want it</h3>
             <p className="v-lead">Every license has all 24 features and works on one Discord server. The time starts when you enter the key, and new days are added after the ones you have left.</p>
             <Shop plans={plans} />
-            <p className="v-small v-after">Your key arrives by email from Tebex. {PANEL && <>Got it already? <a href={`${PANEL}/panel#license`}>Enter it in the panel</a>. </>}Questions first? <a href="/discord">Ask us in Discord</a>.</p>
+            <p className="v-small v-after">You get your key on this website right after paying. {PANEL && <>Got one already? <a href={`${PANEL}/panel#license`}>Enter it in the panel</a>. </>}<Link href="/venym/key">Lost your key?</Link> Questions first? <a href="/discord">Ask us in Discord</a>.</p>
           </>}
         </section>
 

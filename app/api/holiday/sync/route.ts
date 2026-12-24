@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { HOLIDAY_FILES, syncHoliday } from '@/lib/holiday-sync';
 import { tidyStore } from '@/lib/store';
+import { endRefunded } from '@/lib/venym-orders';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -13,6 +14,8 @@ export async function GET() {
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return NextResponse.json({ ok: true, skipped: true });
   if (Date.now() - lastRun < 600_000) return NextResponse.json({ ok: true, skipped: true });
   lastRun = Date.now();
+  // On its own, so a problem with the bot never stops the holidays
+  await endRefunded().catch(err => console.error('[Venym] Could not check refunds:', err));
   try {
     await syncHoliday();
     await tidyStore([...HOLIDAY_FILES, 'reviews.json', 'showcase-video.json', 'config/discord-bot.json', 'config/docs-pages.json', 'config/featured-servers.json', 'config/products.json', 'config/site.json']);
