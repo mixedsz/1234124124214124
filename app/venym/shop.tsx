@@ -9,7 +9,13 @@ export interface Plan { id: number; days: number; name: string; image: string | 
 
 const WAITING = 'venym_waiting';
 const money = (n: number, currency: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency, ...(Number.isInteger(n) && { maximumFractionDigits: 0 }) }).format(n);
-const each = (p: Plan) => (p.days === 0 ? 'Pay once, never runs out' : p.days > 31 && p.price > 0 ? `${money(p.price / Math.round(p.days / 30.4), p.currency)} a month` : `${p.days} days`);
+/** How long it lasts, and what you save compared to buying single months. Never "per month": nobody is charged monthly. */
+function each(p: Plan, plans: Plan[]) {
+  if (p.days === 0) return 'Pay once, never runs out';
+  const month = plans.find(x => x.days === 30);
+  const saved = month && p.days > 30 ? month.price * Math.round(p.days / 30.4) - p.price : 0;
+  return saved > 0 ? `${p.days} days, you save ${money(saved, p.currency)}` : `${p.days} days`;
+}
 
 /** The licenses from the Venym category in Tebex. Buying uses the same cart and checkout as the scripts. */
 export function Shop({ plans }: { plans: Plan[] }) {
@@ -60,7 +66,7 @@ export function Shop({ plans }: { plans: Plan[] }) {
             <div>
               <h3>{p.name}</h3>
               <p className="v-price">{p.price > 0 ? money(p.price, p.currency) : 'Free'}{p.before !== null && <s>{money(p.before, p.currency)}</s>}</p>
-              <p className="v-each">{each(p)}</p>
+              <p className="v-each">{each(p, plans)}</p>
               <button type="button" className="v-button v-main" disabled={loading || busy > 0} onClick={() => buy(p.id)}>{busy === p.id ? 'One moment' : `Buy ${p.name}`}</button>
             </div>
           </li>
