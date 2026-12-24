@@ -35,7 +35,7 @@ export interface TebexPackage {
   description: string;
   image?: string;
   media?: TebexMedia[];
-  type: string;
+  type: string; // 'single', 'subscription' or 'both'
   category: {
     id: number;
     name: string;

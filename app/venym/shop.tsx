@@ -5,10 +5,11 @@ import { useBasket } from '@/contexts/basket-context';
 import { getAuthUrl } from '@/lib/tebex';
 import { BOUGHT } from './bought';
 
-export interface Plan { id: number; name: string; image: string | null; price: number; before: number | null; currency: string }
+export interface Plan { id: number; days: number; name: string; image: string | null; price: number; before: number | null; currency: string }
 
 const WAITING = 'venym_waiting';
-const money = (n: number, currency: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(n);
+const money = (n: number, currency: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency, ...(Number.isInteger(n) && { maximumFractionDigits: 0 }) }).format(n);
+const each = (p: Plan) => (p.days === 0 ? 'Pay once, never runs out' : p.days > 31 && p.price > 0 ? `${money(p.price / Math.round(p.days / 30.4), p.currency)} a month` : `${p.days} days`);
 
 /** The licenses from the Venym category in Tebex. Buying uses the same cart and checkout as the scripts. */
 export function Shop({ plans }: { plans: Plan[] }) {
@@ -33,7 +34,7 @@ export function Shop({ plans }: { plans: Plan[] }) {
     if (isAuthenticated) return add(id);
     setBusy(id); setProblem('');
     // Tebex needs to know who is buying first. It sends people back here and the license is added then.
-    const url = basket && await getAuthUrl(basket.ident, `${window.location.origin}/venym?buy=1#license`);
+    const url = basket && await getAuthUrl(basket.ident, `${window.location.origin}/venym/pricing?buy=1`);
     if (!url) { setBusy(0); return setProblem('The checkout did not open. Please try again in a moment.'); }
     try { sessionStorage.setItem(WAITING, String(id)); } catch { /* storage blocked: they press buy again */ }
     window.location.href = url;
@@ -44,7 +45,7 @@ export function Shop({ plans }: { plans: Plan[] }) {
     if (loading || resumed.current) return;
     resumed.current = true;
     if (!new URLSearchParams(window.location.search).has('buy')) return;
-    window.history.replaceState(null, '', '/venym#license');
+    window.history.replaceState(null, '', '/venym/pricing');
     let id = 0;
     try { id = Number(sessionStorage.getItem(WAITING)); sessionStorage.removeItem(WAITING); } catch { /* storage blocked */ }
     if (isAuthenticated && plans.some(p => p.id === id)) add(id);
@@ -56,9 +57,12 @@ export function Shop({ plans }: { plans: Plan[] }) {
         {plans.map(p => (
           <li key={p.id}>
             {p.image && <img src={p.image} alt="" width={1920} height={1080} loading="lazy" />}
-            <h3>{p.name}</h3>
-            <p className="v-price">{p.price > 0 ? money(p.price, p.currency) : 'Free'}{p.before !== null && <s>{money(p.before, p.currency)}</s>}</p>
-            <button type="button" className="v-button v-main" disabled={loading || busy > 0} onClick={() => buy(p.id)} aria-label={`Buy ${p.name}`}>{busy === p.id ? 'One moment' : 'Buy'}</button>
+            <div>
+              <h3>{p.name}</h3>
+              <p className="v-price">{p.price > 0 ? money(p.price, p.currency) : 'Free'}{p.before !== null && <s>{money(p.before, p.currency)}</s>}</p>
+              <p className="v-each">{each(p)}</p>
+              <button type="button" className="v-button v-main" disabled={loading || busy > 0} onClick={() => buy(p.id)}>{busy === p.id ? 'One moment' : `Buy ${p.name}`}</button>
+            </div>
           </li>
         ))}
       </ul>

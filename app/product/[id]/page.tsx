@@ -13,7 +13,7 @@ const PREVIEW_DESC = 'Premium FiveM scripts trusted by Grizzley World, District 
 const loadPackage = cache(async (id: string) => {
   if (!/^\d+$/.test(id)) notFound();
   const pkg = await getPackage(Number(id)).catch(() => null);
-  if (isVenym(pkg?.category?.name)) redirect('/venym#license');
+  if (isVenym(pkg?.category?.name)) redirect('/venym/pricing');
   if (pkg) return pkg;
   // Tebex says no: a real 404 only if Tebex is answering and doesn't list this product.
   const listed = (await getCategories().catch(() => [])).flatMap(c => c.packages ?? []);

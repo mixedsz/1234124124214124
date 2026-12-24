@@ -155,6 +155,9 @@ const avatarUrl = (u: DiscordUser) =>
 
 // ── Reviews ───────────────────────────────────────────────────────────────────
 
+/** 2026-12-24 02:36:41, New York time */
+const stamp = (d: Date) => d.toLocaleString('sv-SE', { timeZone: 'America/New_York' });
+
 /** What a new review looks like in Discord. */
 function reviewMessage(user: DiscordUser, rating: number, product: string, content: string, number: number) {
   const now = new Date();
@@ -164,13 +167,14 @@ function reviewMessage(user: DiscordUser, rating: number, product: string, conte
       color: 0x3bb8ff,
       title: 'New review created!',
       url: SITE, // a link makes the title blue
-      description: `${'⭐'.repeat(rating)}\n\n${product ? `**Product:**\n${product}\n\n` : ''}**Review:**\n${content}`,
+      description: '⭐'.repeat(rating),
       thumbnail: { url: avatarUrl(user) },
       fields: [
+        { name: 'Review:', value: content.slice(0, 1024) },
+        ...(product ? [{ name: 'Product:', value: product }] : []),
         { name: 'Review Nº:', value: String(number), inline: true },
         { name: 'Reviewed by:', value: `<@${user.id}>`, inline: true },
-        // Discord shows this in each person's own time zone
-        { name: 'Reviewed at:', value: `<t:${Math.floor(now.getTime() / 1000)}:f>`, inline: true },
+        { name: 'Reviewed at:', value: stamp(now), inline: true },
       ],
       footer: { text: 'Flake Development — All Rights Reserved', icon_url: LOGO_URL },
       timestamp: now.toISOString(),

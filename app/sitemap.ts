@@ -7,7 +7,7 @@ import { SITE_URL } from '@/lib/seo';
 
 export const revalidate = 3600;
 
-const PAGES = ['', '/scripts', '/subscription', '/docs', '/guides/gta-6-fivem', '/support', ...(process.env.NEXT_PUBLIC_VENYM_URL ? ['/venym', '/venym/docs', ...VENYM_DOCS.map(d => `/venym/docs/${d.slug}`)] : []), '/about', '/refunds', '/terms', '/privacy'];
+const PAGES = ['', '/scripts', '/subscription', '/docs', '/guides/gta-6-fivem', '/support', ...(process.env.NEXT_PUBLIC_VENYM_URL ? ['/venym', '/venym/pricing', '/venym/docs', ...VENYM_DOCS.map(d => `/venym/docs/${d.slug}`)] : []), '/about', '/refunds', '/terms', '/privacy'];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const docs = new Set([...BUILT_IN_DOCS, ...(await getPublishedDocs()).map(d => d.slug)]);

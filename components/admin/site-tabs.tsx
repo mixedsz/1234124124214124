@@ -53,7 +53,7 @@ export function Website() {
   return <div className="space-y-6"><SystemCheck /><DiscordInvite /><div className="grid lg:grid-cols-2 gap-6 items-start"><ShowcaseVideo /><FeaturedServers /></div></div>;
 }
 
-interface CheckResult { name: string; status: 'ok' | 'fail' | 'off'; detail: string }
+interface CheckResult { group: 'Flake' | 'Venym'; name: string; status: 'ok' | 'fail' | 'off'; detail: string }
 const CHECK_LOOK = {
   ok: ['Works', 'bg-green-500/10 text-green-300'],
   fail: ['Problem', 'bg-red-500/10 text-red-300'],
@@ -71,14 +71,22 @@ function SystemCheck() {
   };
   return (
     <Card title="Is everything working?" action={<Button kind="primary" busy={busy} onClick={run}>{busy ? 'Checking' : 'Check everything'}</Button>}>
-      <p className="text-sm text-neutral-400">Really saves a test file, and creates and deletes a 1% test discount code in Tebex. It&apos;s never shown on your website.</p>
+      <p className="text-sm text-neutral-400">Checks Flake and Venym: the pages, Tebex, both Discord bots and your VPS. It saves a test file, and creates and deletes a 1% test discount code in Tebex. It&apos;s never shown on your website.</p>
       {problem && <div className="mt-4"><Notice kind="error">{problem}</Notice></div>}
-      {checks && <ul className="divide-y divide-neutral-800 mt-4">{checks.map(c => (
-        <li key={c.name} className="flex items-start gap-4 py-3 text-sm">
-          <span className={`w-24 flex-shrink-0 text-center text-xs font-medium px-2 py-1 rounded-md ${CHECK_LOOK[c.status][1]}`}>{CHECK_LOOK[c.status][0]}</span>
-          <div className="min-w-0"><p className="text-white font-medium">{c.name}</p><p className="text-neutral-400 mt-0.5 break-words">{c.detail}</p></div>
-        </li>
-      ))}</ul>}
+      {checks && (['Flake', 'Venym'] as const).map(group => {
+        const list = checks.filter(c => c.group === group), bad = list.filter(c => c.status === 'fail').length;
+        return (
+          <section key={group} className="mt-6">
+            <h3 className="text-white font-semibold">{group === 'Flake' ? 'Flake Development' : 'Venym'} <span className={`ml-2 text-sm font-medium ${bad ? 'text-red-300' : 'text-green-300'}`}>{bad ? `${bad} problem${bad > 1 ? 's' : ''}` : 'All good'}</span></h3>
+            <ul className="divide-y divide-neutral-800 mt-1">{list.map(c => (
+              <li key={c.name} className="flex items-start gap-4 py-3 text-sm">
+                <span className={`w-24 flex-shrink-0 text-center text-xs font-medium px-2 py-1 rounded-md ${CHECK_LOOK[c.status][1]}`}>{CHECK_LOOK[c.status][0]}</span>
+                <div className="min-w-0"><p className="text-white font-medium">{c.name}</p><p className="text-neutral-400 mt-0.5 break-words">{c.detail}</p></div>
+              </li>
+            ))}</ul>
+          </section>
+        );
+      })}
     </Card>
   );
 }
