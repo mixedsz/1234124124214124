@@ -134,11 +134,6 @@ export const reviewModal = {
       },
       {
         type: 18,
-        label: 'Which script or service?',
-        component: { type: 4, custom_id: 'product', style: 1, max_length: 100, required: false, placeholder: 'e.g. Flake Shops' },
-      },
-      {
-        type: 18,
         label: 'Your review',
         component: { type: 4, custom_id: 'review', style: 2, min_length: 3, max_length: 1000, required: true, placeholder: 'Tell us what you think...' },
       },
@@ -159,7 +154,7 @@ const avatarUrl = (u: DiscordUser) =>
 const stamp = (d: Date) => d.toLocaleString('sv-SE', { timeZone: 'America/New_York' });
 
 /** What a new review looks like in Discord. */
-function reviewMessage(user: DiscordUser, rating: number, product: string, content: string, number: number) {
+function reviewMessage(user: DiscordUser, rating: number, content: string, number: number) {
   const now = new Date();
   return {
     allowed_mentions: { parse: [] },
@@ -171,7 +166,6 @@ function reviewMessage(user: DiscordUser, rating: number, product: string, conte
       thumbnail: { url: avatarUrl(user) },
       fields: [
         { name: 'Review:', value: content.slice(0, 1024) },
-        ...(product ? [{ name: 'Product:', value: product }] : []),
         { name: 'Review Nº:', value: String(number), inline: true },
         { name: 'Reviewed by:', value: `<@${user.id}>`, inline: true },
         { name: 'Reviewed at:', value: stamp(now), inline: true },
@@ -204,7 +198,7 @@ async function react(channelId: string, messageId: string, known?: string): Prom
   return undefined;
 }
 
-export async function submitReview(user: DiscordUser, rating: number, product: string, content: string): Promise<string> {
+export async function submitReview(user: DiscordUser, rating: number, content: string): Promise<string> {
   const config = await botConfig().catch(() => null);
   const reviews = await readReviewsForUpdate();
   const last = reviews.filter(r => r.discord_id === user.id).map(r => new Date(r.created_at).getTime());
@@ -218,7 +212,7 @@ export async function submitReview(user: DiscordUser, rating: number, product: s
   // Post to Discord first, so the review can use the message ID as its own ID
   let messageId: string | null = null;
   if (config?.resultsChannelId) {
-    const msg = await discord<{ id: string }>('POST', `/channels/${config.resultsChannelId}/messages`, reviewMessage(user, rating, product, content, number))
+    const msg = await discord<{ id: string }>('POST', `/channels/${config.resultsChannelId}/messages`, reviewMessage(user, rating, content, number))
       .catch(err => { console.error('[Discord] Could not post review:', err); return null; });
     messageId = msg?.id ?? null;
   }
@@ -231,7 +225,6 @@ export async function submitReview(user: DiscordUser, rating: number, product: s
     avatar_url: avatarUrl(user),
     rating,
     content,
-    product_name: product || undefined,
     verified_purchase: false,
     created_at: new Date().toISOString(),
   };

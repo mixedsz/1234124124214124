@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
     const content = (f.review ?? '').trim().slice(0, 1000);
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) return say('❌ Please pick a rating from 1 to 5 stars.');
     if (!content) return say('❌ Please write a few words in your review.');
-    return later(i, () => submitReview(user, rating, (f.product ?? '').trim().slice(0, 100), content));
+    return later(i, () => submitReview(user, rating, content));
   }
 
   if (i.type === 2) {

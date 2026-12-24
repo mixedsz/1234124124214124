@@ -56,3 +56,5 @@
 @media (max-width: 820px) { .v-long { display: none; } .v-short { display: inline; } .venym .v-top { padding-top: 10px; padding-bottom: 10px; } .venym .v-hero { padding-top: 12px; } } @media (max-width: 400px) { .v-brand { gap: 8px; font-size: 21px; } .v-brand img { width: 30px; height: 30px; } .venym .v-top nav { gap: 13px; } }
 .v-faq > div { max-width: 860px; } .v-faq details { border-bottom: 1px solid var(--line); } .v-faq summary { padding: 18px 40px 18px 0; font-size: 21px; font-weight: 600; cursor: pointer; list-style: none; position: relative; } .v-faq summary::-webkit-details-marker { display: none; } .v-faq summary::after { content: "+"; position: absolute; right: 6px; top: 12px; font-size: 28px; font-weight: 500; color: var(--paint); } .v-faq details[open] summary::after { content: "–"; } .v-faq details p { max-width: 68ch; padding-bottom: 22px; color: #cfcac8; }
 .v-foot nav { flex-wrap: wrap; gap: 8px 22px; }
+/* Short pages: the footers stay at the bottom of the screen instead of leaving a gap under them */
+.venym { display: flex; flex-direction: column; } .venym > * { flex: none; min-width: 0; } .venym > :is(main, .g) { flex: 1 0 auto; }
