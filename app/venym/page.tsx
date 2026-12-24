@@ -15,8 +15,8 @@ export const metadata: Metadata = {
   title: { absolute: TITLE }, description: ABOUT, applicationName: 'Venym', alternates: { canonical: '/venym' },
   ...(!PANEL && { robots: { index: false, follow: false } }),
   icons: { icon: '/venym/icon.png', apple: '/venym/icon.png' },
-  openGraph: { type: 'website', siteName: 'Venym', title: 'Venym', description: 'Run your whole FiveM Discord from one panel.', url: '/venym', images: [{ url: '/venym/icon.png', width: 192, height: 192, alt: 'Venym' }] },
-  twitter: { card: 'summary', title: 'Venym', description: 'Run your whole FiveM Discord from one panel.' },
+  openGraph: { type: 'website', siteName: 'Venym', title: 'Venym', description: 'The #1 Discord bot for FiveM. Run your whole server from one panel.', url: '/venym', images: [{ url: '/venym/icon.png', width: 192, height: 192, alt: 'Venym' }] },
+  twitter: { card: 'summary', title: 'Venym', description: 'The #1 Discord bot for FiveM. Run your whole server from one panel.' },
 };
 export const viewport: Viewport = { themeColor: '#0a0a0b' };
 
@@ -36,7 +36,6 @@ const STEPS = [
 ];
 
 export default function VenymPage() {
-  const getKey = <a className="v-button v-second" href="/discord">Get a key</a>;
   return (
     <div className={`venym ${barlow.variable}`}>
       <header className="v-wrap v-top">
@@ -45,14 +44,17 @@ export default function VenymPage() {
       </header>
       <main>
         <section className="v-hero">
-          <div className="v-wrap v-words">
-            <LoginProblem />
-            <h1>Run your whole FiveM Discord from one panel</h1>
-            <p>Tickets, applications, giveaways, moderation and live server status. You click, the bot does it. No commands to learn and nothing to install.</p>
-            <div className="v-go">
-              {PANEL ? <><a className="v-button v-main" href={`${PANEL}/login`}>Log in with Discord</a><a className="v-button v-second" href={`${PANEL}/add`}>Add to Discord</a></> : <span className="v-button v-soon">Opening soon</span>}
+          <div className="v-wrap v-first">
+            <div className="v-words">
+              <LoginProblem />
+              <h1>The #1 Discord bot for FiveM</h1>
+              <p>Tickets, applications, giveaways, moderation and live server status, all from one panel. You click, the bot does it. No commands to learn.</p>
+              <div className="v-go">
+                {PANEL ? <><a className="v-button v-main" href={`${PANEL}/login`}>Log in with Discord</a><a className="v-button v-second" href={`${PANEL}/add`}>Add to Discord</a></> : <span className="v-button v-soon">Opening soon</span>}
+              </div>
+              <p className="v-small">You need a license key and Administrator on your server.{PANEL && <> <a href="/discord">Get a key in our Discord</a></>}</p>
             </div>
-            <p className="v-small">You need a license key and Administrator on your server.{PANEL && <> <a href="/discord">Get a key in our Discord</a></>}</p>
+            <img className="v-mark" src="/venym/v.webp" alt="" width={720} height={737} />
           </div>
           <figure className="v-wrap v-shot"><img src="/venym/panel.webp" alt="The Venym panel: a city skyline where every lit window is a player, with the list of players and all the pages of the bot beside it" width={1488} height={912} /><figcaption>The panel, shown with an example server. Every lit window is a player in the city.</figcaption></figure>
         </section>
@@ -69,8 +71,9 @@ export default function VenymPage() {
           <ol className="v-steps">{STEPS.map(([name, text], i) => <li key={name}><span aria-hidden="true">{i + 1}</span><div><h3>{name}</h3><p>{text}</p></div></li>)}</ol>
         </section>
 
-        <section className="v-end">
-          <div className="v-wrap"><h2>Put your city on Venym</h2><div className="v-go">{getKey}{PANEL && <a className="v-button v-main" href={`${PANEL}/login`}>Log in with Discord</a>}</div></div>
+        <section className="v-wrap v-end">
+          <img src="/venym/banner.webp" alt="Venym, the #1 FiveM Discord bot" width={2720} height={960} loading="lazy" />
+          <div className="v-go"><a className="v-button v-main" href="/discord">{PANEL ? 'Get a key' : 'Join our Discord'}</a>{PANEL && <a className="v-button v-second" href={`${PANEL}/login`}>Log in with Discord</a>}</div>
         </section>
       </main>
       <footer className="v-wrap v-foot">
