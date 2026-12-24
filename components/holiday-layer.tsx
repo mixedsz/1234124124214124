@@ -131,7 +131,7 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
   const [holiday, setHoliday] = useState<HolidayPublic | null>(null);
   const [showOffer, setShowOffer] = useState(false);
   const [preview, setPreview] = useState(false);
-  const hidden = pathname.startsWith('/admin');
+  const hidden = pathname.startsWith('/admin') || pathname === '/venym'; // Venym has its own look
 
   useEffect(() => {
     if (hidden) return;

@@ -205,6 +205,7 @@ export function Header() {
             <Link href="/subscription" className="text-sm font-medium text-neutral-300 hover:text-white transition">Subscription</Link>
             <Link href="/scripts" className="text-sm font-medium text-neutral-300 hover:text-white transition">Scripts</Link>
             <Link href="/docs" className="text-sm font-medium text-neutral-300 hover:text-white transition">Docs</Link>
+            {process.env.NEXT_PUBLIC_VENYM_URL && <Link href="/venym" className="text-sm font-medium text-neutral-300 hover:text-white transition">Discord Bot</Link>}
             <Link href="/support" className="text-sm font-medium text-neutral-300 hover:text-white transition">Support</Link>
           </nav>
 
@@ -371,6 +372,7 @@ export function Header() {
               <Link href="/subscription" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Subscription</Link>
               <Link href="/scripts" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Scripts</Link>
               <Link href="/docs" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Docs</Link>
+              {process.env.NEXT_PUBLIC_VENYM_URL && <Link href="/venym" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Discord Bot</Link>}
               <Link href="/support" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Support</Link>
 
               {/* Mobile currency */}

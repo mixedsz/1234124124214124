@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Bot, ExternalLink, Globe, PartyPopper, Send, Tag, LayoutDashboard, LogOut, Package, Receipt, Star } from 'lucide-react';
+import { BookOpen, Bot, ExternalLink, Globe, KeyRound, PartyPopper, Send, Tag, LayoutDashboard, LogOut, Package, Receipt, Star } from 'lucide-react';
 import { api } from './ui';
 import { Overview, Orders } from './store-tabs';
 import { Products } from './products-tab';
@@ -12,6 +12,7 @@ import { Reviews, Website } from './site-tabs';
 import { DiscordBot } from './discord-tab';
 import { EmbedSender } from './embeds-tab';
 import { Docs } from './docs-tab';
+import { Venym } from './venym-tab';
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, view: Overview },
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'reviews', label: 'Reviews', icon: Star, view: Reviews },
   { id: 'discord', label: 'Discord bot', icon: Bot, view: DiscordBot },
   { id: 'embeds', label: 'Embed sender', icon: Send, view: EmbedSender },
+  { id: 'venym', label: 'Venym keys', icon: KeyRound, view: Venym },
   { id: 'website', label: 'Website', icon: Globe, view: Website },
 ];
 
