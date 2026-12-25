@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { GROUPS, NAME_MAX, type GroupKey, type ShopEdits } from '@/lib/shop-list';
+import { DEFAULT_NOTE, GROUPS, NAME_MAX, NOTE_MAX, type GroupKey, type ShopEdits } from '@/lib/shop-list';
 import { OptionGroup, Select } from './select';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
 
 interface Item { id: number; fullName: string; price: string; auto: { name: string; group: GroupKey; show: boolean } }
-interface ShopData { channelId: string; posted: boolean; updatedAt: string | null; edits: ShopEdits; print: string; pictures: number; items: Item[] }
+interface ShopData { channelId: string; posted: boolean; updatedAt: string | null; edits: ShopEdits; note: string; tickets: string; print: string; pictures: number; items: Item[] }
 
 const groupOptions = [{ options: GROUPS.map(g => ({ value: g.key, label: g.title })) }];
 
@@ -15,15 +15,17 @@ export function ScriptsChannel({ channels, reviewsChannel }: { channels: OptionG
   const { data, error, reload } = useLoad<ShopData>('/api/admin/shop');
   const [channel, setChannel] = useState('');
   const [edits, setEdits] = useState<ShopEdits>({});
+  const [note, setNote] = useState(DEFAULT_NOTE);
+  const [tickets, setTickets] = useState('');
   const [busy, setBusy] = useState('');
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-  useEffect(() => { if (data) { setChannel(data.channelId); setEdits(data.edits); } }, [data]);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error' | 'info'; text: string } | null>(null);
+  useEffect(() => { if (data) { setChannel(data.channelId); setEdits(data.edits); setNote(data.note); setTickets(data.tickets); } }, [data]);
   if (error) return <Card title="Scripts channel"><Notice kind="error">{error}</Notice></Card>;
   if (!data) return <Card title="Scripts channel"><Loading /></Card>;
 
   const run = async (name: string, body: Record<string, unknown>, done: (r: { posted?: boolean }) => string) => {
     setBusy(name); setMessage(null);
-    try { const r = await api<{ posted?: boolean }>('/api/admin/shop', body); await reload(); setMessage({ kind: 'ok', text: done(r) }); } catch (e) { setMessage({ kind: 'error', text: (e as Error).message }); }
+    try { const r = await api<{ posted?: boolean; warning?: string }>('/api/admin/shop', body); await reload(); setMessage(r.warning ? { kind: 'info', text: r.warning } : { kind: 'ok', text: done(r) }); } catch (e) { setMessage({ kind: 'error', text: (e as Error).message }); }
     setBusy('');
   };
   /** Only what differs from the automatic choice is kept, so nothing gets stuck on an old name. */
@@ -74,9 +76,17 @@ export function ScriptsChannel({ channels, reviewsChannel }: { channels: OptionG
             </div>
           </details>
 
+          <div className="space-y-4 rounded-xl border border-neutral-800 p-4">
+            <Field label="Message under the scripts" hint="A normal message, not an embed. Leave it empty to send none. {tickets} becomes a link to your ticket channel.">
+              <textarea className={`${inputClass} h-64 leading-relaxed`} maxLength={NOTE_MAX} value={note} onChange={e => setNote(e.target.value)} />
+            </Field>
+            <Field label="Your ticket channel"><Select label="Ticket channel" value={tickets} onChange={setTickets} groups={[{ options: [{ value: '', label: "Don't link a channel" }] }, ...channels]} /></Field>
+            {note !== DEFAULT_NOTE && <button type="button" className="text-sm text-blue-400 hover:underline" onClick={() => setNote(DEFAULT_NOTE)}>Use the original text</button>}
+          </div>
+
           {message && <Notice kind={message.kind}>{message.text}</Notice>}
           <div className="flex gap-3 flex-wrap">
-            <Button kind="primary" busy={busy === 'publish'} disabled={!channel || !!busy} onClick={() => run('publish', { action: 'publish', channelId: channel, edits }, r => (r.posted ? 'Posted. Have a look in Discord.' : 'The message in Discord is updated.'))}>
+            <Button kind="primary" busy={busy === 'publish'} disabled={!channel || !!busy} onClick={() => run('publish', { action: 'publish', channelId: channel, edits, note, tickets }, r => (r.posted ? 'Posted. Have a look in Discord.' : 'The message in Discord is updated.'))}>
               {data.posted && channel === data.channelId ? 'Save and update message' : data.posted ? 'Move message to this channel' : 'Post in Discord'}
             </Button>
             {data.posted && <Button kind="danger" busy={busy === 'remove'} disabled={!!busy} onClick={() => run('remove', { action: 'remove' }, () => 'The message is taken down.')}>Take it down</Button>}

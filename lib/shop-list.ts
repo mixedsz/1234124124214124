@@ -15,6 +15,20 @@ export const isGroup = (v: unknown): v is GroupKey => GROUPS.some(g => g.key ===
 
 export const NAME_MAX = 32;
 
+/** The normal message under the scripts. {tickets} becomes a link to the ticket channel. */
+export const NOTE_MAX = 1500;
+export const DEFAULT_NOTE = `**How to view and buy a script**
+1. Open the menu under any category above and pick a script.
+2. You will see its picture, price and details. Only you can see this.
+3. Press **Buy** to check out securely on our website.
+
+**Prefer not to use the website?**
+Create a ticket {tickets} with the name of the product you would like to purchase, and our team will help you from there.
+
+Thank you for choosing Flake Development.`;
+export const fillNote = (note: string, tickets?: string) =>
+  note.replace(/ ?\{tickets\}/g, tickets ? ` in <#${tickets}>` : '').trim();
+
 /** What the owner changed in the admin panel. */
 export interface ShopEdit { name?: string; group?: GroupKey; show?: boolean }
 export type ShopEdits = Record<string, ShopEdit>;

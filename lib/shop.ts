@@ -6,7 +6,7 @@ import { publicHoliday } from '@/lib/holiday-sync';
 import { getCategories } from '@/lib/products';
 import { SITE_URL } from '@/lib/seo';
 import type { IconName } from '@/lib/shop-icons';
-import { GROUPS, knownOrder, placeOf, type ShopEdits, type Spot } from '@/lib/shop-list';
+import { DEFAULT_NOTE, fillNote, GROUPS, knownOrder, placeOf, type ShopEdits, type Spot } from '@/lib/shop-list';
 import { drawBanner, drawGroup, drawIcon, type PictureGroup } from '@/lib/shop-pictures';
 import { cachedJson, readJson, writeJson } from '@/lib/store';
 import type { TebexPackage } from '@/lib/tebex';
@@ -27,6 +27,9 @@ export interface ShopConfig {
   updatedAt?: string;
   edits: ShopEdits;
   emojis?: Record<string, Emoji>;
+  note?: string;       // the normal message under it. Not set = the standard text, '' = none
+  tickets?: string;    // ticket channel linked in that message
+  noteId?: string;
 }
 
 export const shopConfig = async (): Promise<ShopConfig> => (await cachedJson<ShopConfig>(SHOP_FILE)) ?? { edits: {} };
@@ -178,8 +181,19 @@ const gone = (err: unknown) => err instanceof DiscordError && err.status === 404
 const drop = (channelId?: string, messageId?: string) =>
   channelId && messageId ? discord('DELETE', `/channels/${channelId}/messages/${messageId}`).catch(err => { if (!gone(err)) throw err; }) : null;
 
+/** Posts, edits or removes the plain text under the scripts. Returns its ID. */
+async function putNote(channelId: string, note: string, tickets: string | undefined, id: string | undefined): Promise<string | undefined> {
+  const content = fillNote(note, tickets);
+  if (!content) { await drop(channelId, id); return undefined; }
+  const body = { content, flags: 1 << 2, allowed_mentions: { parse: [] } }; // links in it don't open a preview
+  if (id) {
+    try { await discord('PATCH', `/channels/${channelId}/messages/${id}`, body); return id; } catch (err) { if (!gone(err)) throw err; }
+  }
+  return (await discord<{ id: string }>('POST', `/channels/${channelId}/messages`, body)).id;
+}
+
 /** From the admin panel: saves the list, then posts the message or updates the one that is there. */
-export async function publishShop(channelId: string, edits: ShopEdits): Promise<{ posted: boolean }> {
+export async function publishShop(channelId: string, edits: ShopEdits, note = DEFAULT_NOTE, tickets?: string): Promise<{ posted: boolean; warning?: string }> {
   const old = await freshConfig();
   const shop = await readShop(edits);
   if (shop.sections.length === 0) throw new DiscordError(0, 0, 'Tick at least one script first.');
@@ -205,20 +219,35 @@ export async function publishShop(channelId: string, edits: ShopEdits): Promise<
     }
     posted = true;
   }
+  // A new scripts message goes to the bottom, so the text has to be sent again to stay under it
+  const keep = posted ? undefined : old.noteId;
+  let noteId = keep;
+  let warning: string | undefined;
   try {
-    await save({ channelId, messageId, drawn: shop.print, updatedAt: new Date().toISOString(), edits, emojis });
+    noteId = await putNote(channelId, note, tickets, keep);
+  } catch (err) {
+    console.error('[Shop] Text message:', err);
+    warning = `The scripts message is up, but the text under it could not be sent (${(err as Error).message}). Save again to retry.`;
+  }
+  try {
+    await save({ channelId, messageId, drawn: shop.print, updatedAt: new Date().toISOString(), edits, emojis, note: note === DEFAULT_NOTE ? undefined : note, tickets, noteId });
   } catch (err) {
     if (posted) await drop(channelId, messageId)?.catch(() => {});
+    if (noteId && noteId !== old.noteId) await drop(channelId, noteId)?.catch(() => {});
     throw err;
   }
-  if (old.channelId !== channelId) await drop(old.channelId, old.messageId)?.catch(err => console.error('[Shop] Old message:', err));
-  return { posted };
+  if (posted) {
+    if (old.channelId !== channelId) await drop(old.channelId, old.messageId)?.catch(err => console.error('[Shop] Old message:', err));
+    await drop(old.channelId, old.noteId)?.catch(err => console.error('[Shop] Old text:', err));
+  }
+  return { posted, warning };
 }
 
 export async function removeShop(): Promise<void> {
   const old = await freshConfig();
   await drop(old.channelId, old.messageId);
-  await save({ ...old, messageId: undefined, drawn: undefined });
+  await drop(old.channelId, old.noteId);
+  await save({ ...old, messageId: undefined, drawn: undefined, noteId: undefined });
 }
 
 /** Runs every 15 minutes. Compares with the store for free and only touches Discord and storage when something changed. */
