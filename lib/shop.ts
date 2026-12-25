@@ -14,7 +14,7 @@ import type { TebexPackage } from '@/lib/tebex';
 // The scripts channel: one Discord message with every script, kept the same as the store.
 
 export const SHOP_FILE = 'config/discord-shop.json';
-const DESIGN = 3; // raise this when the pictures change, so the message is redrawn
+const DESIGN = 4; // raise this when the pictures change, so the message is redrawn
 const V2 = 1 << 15;
 const PRIVATE = 1 << 6;
 const BLUE = 0x2f6bff;

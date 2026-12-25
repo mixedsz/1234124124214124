@@ -11,7 +11,8 @@ export interface PictureItem { name: string; price: string; icon: IconName; isNe
 export interface PictureGroup { title: string; count: string; items: PictureItem[] }
 
 const W = 1080;
-const PAD = 30, GAP = 14, ROW = 82, HEAD = 104, HINT = 70;
+const PAD = 30, GAP = 14, ROW = 82, HEAD = 104, HINT = 70, TIP = 42;
+const TIP_X = 190; // the middle of the menu's text, which Discord always puts on the left
 const COL = (W - PAD * 2 - GAP) / 2;
 
 async function readAssets() {
@@ -80,10 +81,12 @@ function Row({ item, wide }: { item: PictureItem; wide: boolean }) {
 export async function drawGroup({ title, count, items }: PictureGroup): Promise<Buffer> {
   const { fonts, sky } = await loadAssets();
   const rows = Math.ceil(items.length / 2);
-  const height = HEAD + rows * ROW + (rows - 1) * GAP + 22 + HINT;
+  const body = HEAD + rows * ROW + (rows - 1) * GAP + 22 + HINT;
+  const height = body + TIP;
   return draw(
-    <div style={{ width: W, height, display: 'flex', flexDirection: 'column', position: 'relative', padding: `0 ${PAD}px`, fontFamily: 'Archivo', backgroundColor: '#050f2b', backgroundImage: 'linear-gradient(155deg, #050d26 0%, #0a1d52 100%)' }}>
-      <img src={sky} width={Math.round(height * 2.4)} height={height} style={{ position: 'absolute', right: 0, top: 0, opacity: 0.16 }} />
+    <div style={{ width: W, height, display: 'flex', position: 'relative' }}>
+    <div style={{ width: W, height: body, display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', borderRadius: 16, padding: `0 ${PAD}px`, fontFamily: 'Archivo', backgroundColor: '#050f2b', backgroundImage: 'linear-gradient(155deg, #050d26 0%, #0a1d52 100%)' }}>
+      <img src={sky} width={Math.round(body * 2.4)} height={body} style={{ position: 'absolute', right: 0, top: 0, opacity: 0.16 }} />
       <div style={{ height: HEAD, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, fontSize: 46, letterSpacing: -1, color: '#fff' }}>{title}</div>
         <div style={{ display: 'flex', fontWeight: 500, fontSize: 27, color: '#8fb4ff' }}>{count}</div>
@@ -92,11 +95,14 @@ export async function drawGroup({ title, count, items }: PictureGroup): Promise<
         {items.map((item, i) => <Row key={i} item={item} wide={items.length % 2 === 1 && i === items.length - 1} />)}
       </div>
       {/* The rows look like buttons, so say where to click. It is still there when someone opens the picture */}
-      <div style={{ position: 'absolute', left: 0, bottom: 0, width: W, height: HINT, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: '#1f57f5' }}>
-        <Icon name="arrow-down" size={34} />
-        <div style={{ display: 'flex', fontWeight: 600, fontSize: 31, color: '#fff' }}>Click the menu below to view or buy</div>
-        <Icon name="arrow-down" size={34} />
+      <div style={{ position: 'absolute', left: 0, bottom: 0, width: W, height: HINT, display: 'flex', alignItems: 'center', padding: `0 ${PAD}px`, backgroundColor: '#1f57f5', fontWeight: 600, fontSize: 32, color: '#fff' }}>
+        Click this menu to view or buy
       </div>
+    </div>
+      {/* See-through around the tip, so it reaches out of the picture towards the menu */}
+      <svg width={110} height={TIP + 2} viewBox={`0 0 110 ${TIP + 2}`} style={{ position: 'absolute', left: TIP_X - 55, top: body - 2 }}>
+        <path d={`M0 0H110L61 ${TIP - 2}Q55 ${TIP + 4} 49 ${TIP - 2}Z`} fill="#1f57f5" />
+      </svg>
     </div>, W, height, fonts);
 }
 
