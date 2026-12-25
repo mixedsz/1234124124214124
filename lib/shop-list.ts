@@ -1,0 +1,144 @@
+// Which group, short name and icon each script gets in the Discord scripts channel. No secrets here:
+// the admin panel uses this too. Scripts that aren't in KNOWN are sorted by the words in their name.
+import type { IconName } from '@/lib/shop-icons';
+
+export const GROUPS = [
+  { key: 'drugs', title: 'Drugs', noun: 'script' },
+  { key: 'crime', title: 'Gangs and crime', noun: 'script' },
+  { key: 'city', title: 'City and jobs', noun: 'script' },
+  { key: 'tools', title: 'Server tools', noun: 'script' },
+  { key: 'weapons', title: 'Weapon packs and free', noun: 'item' },
+  { key: 'bundles', title: 'Bundles and more', noun: 'item' },
+] as const;
+export type GroupKey = (typeof GROUPS)[number]['key'];
+export const isGroup = (v: unknown): v is GroupKey => GROUPS.some(g => g.key === v);
+
+export const NAME_MAX = 32;
+
+/** What the owner changed in the admin panel. */
+export interface ShopEdit { name?: string; group?: GroupKey; show?: boolean }
+export type ShopEdits = Record<string, ShopEdit>;
+
+export interface Spot { name: string; group: GroupKey; icon: IconName; show: boolean }
+
+// In the order they are shown
+const SCRIPTS: [id: number, name: string, group: GroupKey, icon: IconName][] = [
+  [7901657, 'Drug Lacing System', 'drugs', 'flask'],
+  [7897688, 'Weed Plug System', 'drugs', 'leaf'],
+  [7901102, 'Whippet System', 'drugs', 'bottle'],
+  [6831671, 'Drug Selling', 'drugs', 'cash'],
+  [7091186, 'Drug Smuggling', 'drugs', 'plane'],
+  [7469321, 'Heroin System', 'drugs', 'vaccine'],
+  [6831506, 'Plugs', 'drugs', 'plug'],
+  [7454052, 'Addiction Creator', 'drugs', 'pill'],
+  [7412744, 'Vaping & Smoking', 'drugs', 'smoking'],
+
+  [7903782, 'Murder For Hire', 'crime', 'target'],
+  [7423861, 'Gang System + Phone', 'crime', 'users-group'],
+  [6855746, 'Black Markets', 'crime', 'spy'],
+  [7077068, 'House Robbery', 'crime', 'home'],
+  [7089135, 'Bodybag & Bury', 'crime', 'grave'],
+  [7087373, 'Gulag', 'crime', 'fence'],
+  [6855747, 'Wanted / Raid', 'crime', 'alert-triangle'],
+  [7395682, 'Car Looting', 'crime', 'car'],
+  [7469298, 'Clutching', 'crime', 'hand-grab'],
+
+  [7904757, 'Forex & Stocks', 'city', 'adjustments'],
+  [7449043, 'Cooking System', 'city', 'chef-hat'],
+  [7072839, 'AI EMS', 'city', 'ambulance'],
+  [6855751, 'Physical Therapy', 'city', 'stretching'],
+  [7121054, 'Shops Creator', 'city', 'building-store'],
+  [6855743, 'Black Diamond Shop', 'city', 'diamond'],
+  [7121056, 'Ammunition Job', 'city', 'briefcase'],
+  [6855740, 'Gun Repair', 'city', 'tool'],
+  [6855783, 'Wearables', 'city', 'shirt'],
+  [7175096, 'Bus Stops', 'city', 'bus'],
+
+  [7476013, 'Reports', 'tools', 'flag'],
+  [7445804, 'Admin-Plus Essentials', 'tools', 'shield'],
+  [6855736, 'Tebex Packages', 'tools', 'shopping-cart'],
+  [6855728, 'Assets Wipe', 'tools', 'eraser'],
+  [7091187, 'Map Guides', 'tools', 'map'],
+  [7121057, 'Scoreboard', 'tools', 'list-numbers'],
+  [6874528, 'Crosshair', 'tools', 'focus-centered'],
+  [7104784, 'WC Loading Screen', 'tools', 'loader'],
+
+  [6855755, 'Weapon Pack V1', 'weapons', 'package'],
+  [7077060, 'Weapon Pack V2', 'weapons', 'package'],
+  [7105530, 'Weapon Pack V3', 'weapons', 'package'],
+  [7489221, 'Weapon Pack V4', 'weapons', 'package'],
+  [7451961, 'One Hand Weapons', 'weapons', 'gift'],
+  [7084570, 'Free Loading Screen', 'weapons', 'gift'],
+];
+const KNOWN = new Map(SCRIPTS.map(([id, ...rest]) => [id, rest]));
+export const knownOrder: Record<number, number> = Object.fromEntries(SCRIPTS.map(([id], i) => [id, i]));
+
+// A second "Clutching Script" at another price. Left out until the owner ticks it.
+const HIDDEN = new Set([7077097]);
+
+const RULES: [RegExp, GroupKey, IconName][] = [
+  [/\b(weed|plug|strain|joint|blunt)/i, 'drugs', 'leaf'],
+  [/\b(vap|smok|cigar)/i, 'drugs', 'smoking'],
+  [/\b(heroin|meth|coke|cocaine|crack|fentanyl)/i, 'drugs', 'vaccine'],
+  [/\b(drug|addict|pill|lean|lab\b|dealer)/i, 'drugs', 'pill'],
+  [/\b(admin|report|staff|anti-?cheat|ban)\b/i, 'tools', 'shield'],
+  [/\b(loading|hud|ui|notif|menu)\b/i, 'tools', 'loader'],
+  [/\b(scoreboard|leaderboard)/i, 'tools', 'list-numbers'],
+  [/\b(map|location|blip)/i, 'tools', 'map'],
+  [/\b(tebex|wipe|essentials|creator tool|discord|log)/i, 'tools', 'code'],
+  [/\b(gang|mafia|turf|war)\b/i, 'crime', 'users-group'],
+  [/\b(rob|heist|burglar|loot)/i, 'crime', 'door'],
+  [/\b(murder|hitman|kill|body|kidnap|hostage)/i, 'crime', 'target'],
+  [/\b(jail|prison|gulag|police|cop|wanted|raid)/i, 'crime', 'alert-triangle'],
+  [/\b(fight|clutch|weapon|gun|knife)/i, 'crime', 'swords'],
+  [/\b(ems|ambulance|medic|hospital|doctor|therapy)/i, 'city', 'ambulance'],
+  [/\b(shop|store|market)/i, 'city', 'building-store'],
+  [/\b(cook|food|restaurant|eats)/i, 'city', 'chef-hat'],
+  [/\b(car|vehicle|garage|dealership|bus|taxi)/i, 'city', 'car'],
+  [/\b(phone|app)\b/i, 'city', 'phone'],
+  [/\b(fish)/i, 'city', 'fish'],
+  [/\b(music|dj|radio)/i, 'city', 'music'],
+  [/\b(house|housing|property|apartment)/i, 'city', 'home'],
+  [/\b(game|casino|arcade)/i, 'city', 'device-gamepad-2'],
+  [/\b(job|work|business)/i, 'city', 'briefcase'],
+];
+
+/** "Advanced Boat Heist Script (ESX)" becomes "Boat Heist" */
+function shortName(name: string): string {
+  const short = name
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/\bwith discord presence\b/i, ' ')
+    .replace(/^\s*(advanced|flake('s)?|complete)\b/i, ' ')
+    .replace(/\bscripts?\s*$/i, ' ')
+    .replace(/\s+/g, ' ').trim() || name.trim();
+  return short.length <= NAME_MAX ? short : `${short.slice(0, NAME_MAX - 1).trim()}…`;
+}
+
+export function placeOf(pkg: { id: number; name: string; price: number; category: string }, edit: ShopEdit = {}): Spot {
+  const bundle = /bundle|server base|open.?source|subscription|recurring/i.test(pkg.category) || /open source/i.test(pkg.name);
+  const known = KNOWN.get(pkg.id);
+  const rule = RULES.find(([re]) => re.test(pkg.name));
+  const [name, group, icon]: [string, GroupKey, IconName] =
+    known ? known
+    : bundle ? [shortName(pkg.name), 'bundles', 'stack-2']
+    : /weapon/i.test(pkg.category) ? [shortName(pkg.name), 'weapons', 'package']
+    : pkg.price === 0 ? [shortName(pkg.name), 'weapons', 'gift']
+    : [shortName(pkg.name), rule?.[1] ?? 'city', rule?.[2] ?? 'box'];
+  return {
+    name: edit.name?.trim().slice(0, NAME_MAX) || name,
+    group: edit.group ?? group,
+    icon,
+    show: edit.show ?? (!bundle && !HIDDEN.has(pkg.id)),
+  };
+}
+
+export function cleanEdits(input: unknown): ShopEdits {
+  const out: ShopEdits = {};
+  for (const [id, raw] of Object.entries((input ?? {}) as Record<string, ShopEdit>).slice(0, 500)) {
+    if (!/^\d{1,12}$/.test(id) || !raw || typeof raw !== 'object') continue;
+    const name = typeof raw.name === 'string' ? raw.name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : '';
+    const edit: ShopEdit = { ...(name && { name }), ...(isGroup(raw.group) && { group: raw.group }), ...(typeof raw.show === 'boolean' && { show: raw.show }) };
+    if (Object.keys(edit).length) out[id] = edit;
+  }
+  return out;
+}

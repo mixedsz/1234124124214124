@@ -5,6 +5,7 @@ import {
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
+import { shopCard } from '@/lib/shop';
 import { extractVideoId, writeShowcaseVideo } from '@/lib/showcase-video';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ interface Interaction {
   application_id: string;
   user?: DiscordUser;
   member?: { user: DiscordUser; permissions: string };
-  data?: { name?: string; custom_id?: string; components?: Field[]; options?: { name: string; value: string }[] };
+  data?: { name?: string; custom_id?: string; values?: string[]; components?: Field[]; options?: { name: string; value: string }[] };
 }
 
 const EPHEMERAL = 64;
@@ -49,6 +50,22 @@ function later(i: Interaction, work: () => Promise<string | { content?: string; 
   return NextResponse.json({ type: 5, data: { flags: EPHEMERAL } });
 }
 
+/** Shows a script privately. Usually ready at once; when the store is slow, Discord shows "thinking..." first. */
+async function showScript(i: Interaction, id: number, next: boolean) {
+  const card = shopCard(id, next);
+  card.catch(() => {}); // handled below, whichever way it goes
+  const quick = await Promise.race([card.catch(() => null), new Promise<null>(done => setTimeout(done, 1800, null))]);
+  if (quick) return NextResponse.json({ type: next ? 7 : 4, data: quick });
+  after(async () => {
+    const data = await card.catch(err => {
+      console.error('[Discord shop]', err);
+      return { flags: 1 << 15, components: [{ type: 10, content: "The store didn't answer. Try again in a moment, or see everything at https://flakedev.com/scripts" }] };
+    });
+    await discord('PATCH', `/webhooks/${i.application_id}/${i.token}/messages/@original`, data).catch(err => console.error('[Discord shop reply]', err));
+  });
+  return NextResponse.json(next ? { type: 6 } : { type: 5, data: { flags: EPHEMERAL } });
+}
+
 export async function POST(req: NextRequest) {
   const raw = await req.text();
   if (!(await signatureIsValid(req.headers.get('x-signature-ed25519'), req.headers.get('x-signature-timestamp'), raw))) {
@@ -62,6 +79,12 @@ export async function POST(req: NextRequest) {
   if (!user) return say('❌ Something went wrong. Please try again.');
 
   if (i.type === 3 && i.data?.custom_id === 'leave_review') return NextResponse.json(reviewModal);
+
+  if (i.type === 3) {
+    const [kind, id] = (i.data?.custom_id ?? '').split(':');
+    if (kind === 'shop_pick') return showScript(i, Number(i.data?.values?.[0]), false);
+    if (kind === 'shop_next') return showScript(i, Number(id), true);
+  }
 
   if (i.type === 5 && i.data?.custom_id === 'review_modal') {
     const f = readFields(i.data.components);

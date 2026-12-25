@@ -34,12 +34,13 @@ export class DiscordError extends Error {
 export async function discord<T = Record<string, unknown>>(method: string, path: string, body?: unknown): Promise<T> {
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) throw new DiscordError(0, 0, 'DISCORD_BOT_TOKEN is not set in Vercel.');
+  const files = body instanceof FormData;
   const res = await fetch(`${API}${path}`, {
     method,
-    headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { Authorization: `Bot ${token}`, ...(!files && { 'Content-Type': 'application/json' }) },
+    body: files ? body : body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(files ? 30_000 : 10_000),
   }).catch(() => { throw new DiscordError(0, 0, 'Discord took too long to answer. Try again.'); });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
@@ -66,9 +67,9 @@ export async function findGuild(wanted?: string | null): Promise<{ guild: Guild 
   return { guild, guilds: guilds.map(({ id, name }) => ({ id, name })) };
 }
 
-/** Adds the bot with: view, send, embed, read history, add reactions, manage messages, manage roles */
+/** Adds the bot with: view, send, embed, attach files, read history, add reactions, manage messages, manage roles */
 export const inviteLink = (appId: string) =>
-  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268528704`;
+  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268561472`;
 
 // ── Request signature ─────────────────────────────────────────────────────────
 
