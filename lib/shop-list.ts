@@ -4,10 +4,11 @@ import type { IconName } from '@/lib/shop-icons';
 
 export const GROUPS = [
   { key: 'drugs', title: 'Drugs', noun: 'script' },
-  { key: 'crime', title: 'Gangs and crime', noun: 'script' },
-  { key: 'city', title: 'City and jobs', noun: 'script' },
+  { key: 'crime', title: 'Gangs and robbery', noun: 'script' },
+  { key: 'weapons', title: 'Weapons', noun: 'item' },
+  { key: 'police', title: 'Police, EMS and death', noun: 'script' },
+  { key: 'city', title: 'Shops and city life', noun: 'script' },
   { key: 'tools', title: 'Server tools', noun: 'script' },
-  { key: 'weapons', title: 'Weapon packs and free', noun: 'item' },
   { key: 'bundles', title: 'Bundles and more', noun: 'item' },
 ] as const;
 export type GroupKey = (typeof GROUPS)[number]['key'];
@@ -52,20 +53,28 @@ const SCRIPTS: [id: number, name: string, group: GroupKey, icon: IconName][] = [
   [7423861, 'Gang System + Phone', 'crime', 'users-group'],
   [6855746, 'Black Markets', 'crime', 'spy'],
   [7077068, 'House Robbery', 'crime', 'home'],
-  [7089135, 'Bodybag & Bury', 'crime', 'grave'],
-  [7087373, 'Gulag', 'crime', 'fence'],
-  [6855747, 'Wanted / Raid', 'crime', 'alert-triangle'],
   [7395682, 'Car Looting', 'crime', 'car'],
   [7469298, 'Clutching', 'crime', 'hand-grab'],
 
+  [6855755, 'Weapon Pack V1', 'weapons', 'package'],
+  [7077060, 'Weapon Pack V2', 'weapons', 'package'],
+  [7105530, 'Weapon Pack V3', 'weapons', 'package'],
+  [7489221, 'Weapon Pack V4', 'weapons', 'package'],
+  [7451961, 'One Hand Weapons', 'weapons', 'gift'],
+  [6855740, 'Gun Repair', 'weapons', 'tool'],
+  [7121056, 'Ammunition Job', 'weapons', 'briefcase'],
+  [6874528, 'Crosshair', 'weapons', 'focus-centered'],
+
+  [6855747, 'Wanted / Raid', 'police', 'alert-triangle'],
+  [7087373, 'Gulag', 'police', 'fence'],
+  [7089135, 'Bodybag & Bury', 'police', 'grave'],
+  [7072839, 'AI EMS', 'police', 'ambulance'],
+  [6855751, 'Physical Therapy', 'police', 'stretching'],
+
   [7904757, 'Forex & Stocks', 'city', 'adjustments'],
-  [7449043, 'Cooking System', 'city', 'chef-hat'],
-  [7072839, 'AI EMS', 'city', 'ambulance'],
-  [6855751, 'Physical Therapy', 'city', 'stretching'],
   [7121054, 'Shops Creator', 'city', 'building-store'],
   [6855743, 'Black Diamond Shop', 'city', 'diamond'],
-  [7121056, 'Ammunition Job', 'city', 'briefcase'],
-  [6855740, 'Gun Repair', 'city', 'tool'],
+  [7449043, 'Cooking System', 'city', 'chef-hat'],
   [6855783, 'Wearables', 'city', 'shirt'],
   [7175096, 'Bus Stops', 'city', 'bus'],
 
@@ -73,17 +82,10 @@ const SCRIPTS: [id: number, name: string, group: GroupKey, icon: IconName][] = [
   [7445804, 'Admin-Plus Essentials', 'tools', 'shield'],
   [6855736, 'Tebex Packages', 'tools', 'shopping-cart'],
   [6855728, 'Assets Wipe', 'tools', 'eraser'],
-  [7091187, 'Map Guides', 'tools', 'map'],
   [7121057, 'Scoreboard', 'tools', 'list-numbers'],
-  [6874528, 'Crosshair', 'tools', 'focus-centered'],
+  [7091187, 'Map Guides', 'tools', 'map'],
   [7104784, 'WC Loading Screen', 'tools', 'loader'],
-
-  [6855755, 'Weapon Pack V1', 'weapons', 'package'],
-  [7077060, 'Weapon Pack V2', 'weapons', 'package'],
-  [7105530, 'Weapon Pack V3', 'weapons', 'package'],
-  [7489221, 'Weapon Pack V4', 'weapons', 'package'],
-  [7451961, 'One Hand Weapons', 'weapons', 'gift'],
-  [7084570, 'Free Loading Screen', 'weapons', 'gift'],
+  [7084570, 'Free Loading Screen', 'tools', 'gift'],
 ];
 const KNOWN = new Map(SCRIPTS.map(([id, ...rest]) => [id, rest]));
 export const knownOrder: Record<number, number> = Object.fromEntries(SCRIPTS.map(([id], i) => [id, i]));
@@ -103,10 +105,12 @@ const RULES: [RegExp, GroupKey, IconName][] = [
   [/\b(tebex|wipe|essentials|creator tool|discord|log)/i, 'tools', 'code'],
   [/\b(gang|mafia|turf|war)\b/i, 'crime', 'users-group'],
   [/\b(rob|heist|burglar|loot)/i, 'crime', 'door'],
-  [/\b(murder|hitman|kill|body|kidnap|hostage)/i, 'crime', 'target'],
-  [/\b(jail|prison|gulag|police|cop|wanted|raid)/i, 'crime', 'alert-triangle'],
-  [/\b(fight|clutch|weapon|gun|knife)/i, 'crime', 'swords'],
-  [/\b(ems|ambulance|medic|hospital|doctor|therapy)/i, 'city', 'ambulance'],
+  [/\b(murder|hitman|kidnap|hostage)/i, 'crime', 'target'],
+  [/\b(body|grave|death|funeral|morgue)/i, 'police', 'grave'],
+  [/\b(jail|prison|gulag|police|cop|wanted|raid)/i, 'police', 'alert-triangle'],
+  [/\b(weapon|gun|ammo|ammunition|knife|crosshair)/i, 'weapons', 'swords'],
+  [/\b(fight|clutch)/i, 'crime', 'swords'],
+  [/\b(ems|ambulance|medic|hospital|doctor|therapy)/i, 'police', 'ambulance'],
   [/\b(shop|store|market)/i, 'city', 'building-store'],
   [/\b(cook|food|restaurant|eats)/i, 'city', 'chef-hat'],
   [/\b(car|vehicle|garage|dealership|bus|taxi)/i, 'city', 'car'],
@@ -137,8 +141,7 @@ export function placeOf(pkg: { id: number; name: string; price: number; category
     known ? known
     : bundle ? [shortName(pkg.name), 'bundles', 'stack-2']
     : /weapon/i.test(pkg.category) ? [shortName(pkg.name), 'weapons', 'package']
-    : pkg.price === 0 ? [shortName(pkg.name), 'weapons', 'gift']
-    : [shortName(pkg.name), rule?.[1] ?? 'city', rule?.[2] ?? 'box'];
+    : [shortName(pkg.name), rule?.[1] ?? 'city', pkg.price === 0 ? 'gift' : rule?.[2] ?? 'box'];
   return {
     name: edit.name?.trim().slice(0, NAME_MAX) || name,
     group: edit.group ?? group,
