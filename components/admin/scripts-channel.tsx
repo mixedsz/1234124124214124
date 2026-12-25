@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { DEFAULT_NOTE, GROUPS, NAME_MAX, NOTE_MAX, type GroupKey, type ShopEdits } from '@/lib/shop-list';
+import { DEFAULT_NOTE, GROUPS, MENU_TEXT, NAME_MAX, NOTE_MAX, type GroupKey, type ShopEdits } from '@/lib/shop-list';
 import { OptionGroup, Select } from './select';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
 
@@ -101,7 +101,7 @@ export function ScriptsChannel({ channels, reviewsChannel }: { channels: OptionG
               {Array.from({ length: data.pictures }, (_, n) => (
                 <div key={n} className="space-y-2">
                   <img src={`/api/admin/shop?picture=${n}&v=${data.print}`} alt="" className="w-full rounded-lg" />
-                  {n > 0 && <div className="rounded-lg border border-[#3a3b41] bg-[#1c1c20] px-3 py-2 text-sm text-neutral-400">Pick a script to watch or buy</div>}
+                  {n > 0 && <div className="rounded-lg border border-[#3a3b41] bg-[#1c1c20] px-3 py-2 text-sm text-neutral-400">{MENU_TEXT}</div>}
                 </div>
               ))}
               {data.offer

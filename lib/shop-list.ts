@@ -14,11 +14,12 @@ export type GroupKey = (typeof GROUPS)[number]['key'];
 export const isGroup = (v: unknown): v is GroupKey => GROUPS.some(g => g.key === v);
 
 export const NAME_MAX = 32;
+export const MENU_TEXT = 'Click here to pick a script';
 
 /** The normal message under the scripts. {tickets} becomes a link to the ticket channel. */
 export const NOTE_MAX = 1500;
 export const DEFAULT_NOTE = `**How to view and buy a script**
-1. Open the menu under any category above and pick a script.
+1. Click the menu under any category above and pick a script.
 2. You will see its picture, price and details. Only you can see this.
 3. Press **Buy** to check out securely on our website.
 

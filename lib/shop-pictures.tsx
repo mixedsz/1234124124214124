@@ -11,7 +11,7 @@ export interface PictureItem { name: string; price: string; icon: IconName; isNe
 export interface PictureGroup { title: string; count: string; items: PictureItem[] }
 
 const W = 1080;
-const PAD = 30, GAP = 14, ROW = 82, HEAD = 104;
+const PAD = 30, GAP = 14, ROW = 82, HEAD = 104, HINT = 70;
 const COL = (W - PAD * 2 - GAP) / 2;
 
 async function readAssets() {
@@ -80,7 +80,7 @@ function Row({ item, wide }: { item: PictureItem; wide: boolean }) {
 export async function drawGroup({ title, count, items }: PictureGroup): Promise<Buffer> {
   const { fonts, sky } = await loadAssets();
   const rows = Math.ceil(items.length / 2);
-  const height = HEAD + rows * ROW + (rows - 1) * GAP + PAD;
+  const height = HEAD + rows * ROW + (rows - 1) * GAP + 22 + HINT;
   return draw(
     <div style={{ width: W, height, display: 'flex', flexDirection: 'column', position: 'relative', padding: `0 ${PAD}px`, fontFamily: 'Archivo', backgroundColor: '#050f2b', backgroundImage: 'linear-gradient(155deg, #050d26 0%, #0a1d52 100%)' }}>
       <img src={sky} width={Math.round(height * 2.4)} height={height} style={{ position: 'absolute', right: 0, top: 0, opacity: 0.16 }} />
@@ -90,6 +90,12 @@ export async function drawGroup({ title, count, items }: PictureGroup): Promise<
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: GAP }}>
         {items.map((item, i) => <Row key={i} item={item} wide={items.length % 2 === 1 && i === items.length - 1} />)}
+      </div>
+      {/* The rows look like buttons, so say where to click. It is still there when someone opens the picture */}
+      <div style={{ position: 'absolute', left: 0, bottom: 0, width: W, height: HINT, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: '#1f57f5' }}>
+        <Icon name="arrow-down" size={34} />
+        <div style={{ display: 'flex', fontWeight: 600, fontSize: 31, color: '#fff' }}>Click the menu below to view or buy</div>
+        <Icon name="arrow-down" size={34} />
       </div>
     </div>, W, height, fonts);
 }

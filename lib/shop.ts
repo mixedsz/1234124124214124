@@ -6,7 +6,7 @@ import { activeOffer } from '@/lib/holiday-sync';
 import { getCategories } from '@/lib/products';
 import { SITE_URL } from '@/lib/seo';
 import type { IconName } from '@/lib/shop-icons';
-import { DEFAULT_NOTE, fillNote, GROUPS, knownOrder, placeOf, type ShopEdits, type Spot } from '@/lib/shop-list';
+import { DEFAULT_NOTE, fillNote, GROUPS, knownOrder, MENU_TEXT, placeOf, type ShopEdits, type Spot } from '@/lib/shop-list';
 import { drawBanner, drawGroup, drawIcon, type PictureGroup } from '@/lib/shop-pictures';
 import { cachedJson, readJson, writeJson } from '@/lib/store';
 import type { TebexPackage } from '@/lib/tebex';
@@ -14,7 +14,7 @@ import type { TebexPackage } from '@/lib/tebex';
 // The scripts channel: one Discord message with every script, kept the same as the store.
 
 export const SHOP_FILE = 'config/discord-shop.json';
-const DESIGN = 2; // raise this when the pictures change, so the message is redrawn
+const DESIGN = 3; // raise this when the pictures change, so the message is redrawn
 const V2 = 1 << 15;
 const PRIVATE = 1 << 6;
 const BLUE = 0x2f6bff;
@@ -139,7 +139,7 @@ function shopMessage(shop: Shop, emojis: Record<string, Emoji> = {}) {
           // Also read out loud to people who can't see the picture
           gallery(n + 1, `${s.title}: ${s.items.map(i => `${i.name} ${money(i.amount, i.currency)}`).join(', ')}`.slice(0, 1000)),
           row({
-            type: 3, custom_id: `shop_pick:${n}`, placeholder: 'Pick a script to watch or buy',
+            type: 3, custom_id: `shop_pick:${n}`, placeholder: MENU_TEXT,
             options: s.items.map(i => ({ label: i.name, value: String(i.id), description: `${money(i.amount, i.currency)}${i.isNew ? ' · New' : ''}` })),
           }),
         ]),
