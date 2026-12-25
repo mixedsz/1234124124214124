@@ -6,7 +6,7 @@ import { OptionGroup, Select } from './select';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
 
 interface Item { id: number; fullName: string; price: string; auto: { name: string; group: GroupKey; show: boolean } }
-interface ShopData { channelId: string; posted: boolean; updatedAt: string | null; edits: ShopEdits; note: string; tickets: string; print: string; pictures: number; items: Item[] }
+interface ShopData { channelId: string; posted: boolean; updatedAt: string | null; edits: ShopEdits; note: string; tickets: string; print: string; offer: { code: string; percent: number } | null; pictures: number; items: Item[] }
 
 const groupOptions = [{ options: GROUPS.map(g => ({ value: g.key, label: g.title })) }];
 
@@ -104,6 +104,9 @@ export function ScriptsChannel({ channels, reviewsChannel }: { channels: OptionG
                   {n > 0 && <div className="rounded-lg border border-[#3a3b41] bg-[#1c1c20] px-3 py-2 text-sm text-neutral-400">Pick a script to watch or buy</div>}
                 </div>
               ))}
+              {data.offer
+                ? <p className="border-t border-[#3a3b41] pt-2 text-sm text-neutral-200"><strong>{data.offer.percent}% off</strong> with code <code className="rounded bg-[#1a1a1e] px-1.5 py-0.5">{data.offer.code}</code></p>
+                : <p className="border-t border-[#3a3b41] pt-2 text-xs text-neutral-500">Your holiday discount code shows here while one is active.</p>}
             </div>
           </div>
         </div>

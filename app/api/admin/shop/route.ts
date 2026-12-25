@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       channelId: config.channelId ?? '', posted: !!config.messageId, updatedAt: config.updatedAt ?? null, edits: config.edits,
       note: config.note ?? DEFAULT_NOTE, tickets: config.tickets ?? '',
-      print: shop.print, pictures: shop.sections.length + 1,
+      print: shop.print, offer: shop.offer, pictures: shop.sections.length + 1,
       items: items.map(i => {
         const auto = placeOf({ id: i.id, name: i.pkg.name, price: i.before, category: i.pkg.category?.name ?? '' });
         return { id: i.id, fullName: i.fullName, price: money(i.amount, i.currency), auto: { name: auto.name, group: auto.group, show: auto.show } };

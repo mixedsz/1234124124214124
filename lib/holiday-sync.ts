@@ -32,6 +32,15 @@ export async function publicHoliday(): Promise<HolidayPublic | null> {
   };
 }
 
+/** The holiday code that works right now, also when the website's popup is switched off. */
+export async function activeOffer(): Promise<{ code: string; percent: number; ends: string } | null> {
+  const settings = cleanSettings(await cachedJson(SETTINGS));
+  const now = currentOccurrence();
+  if (!now || settings.mode === 'off' || !settings.holidays[now.holiday.id].enabled) return null;
+  const record = (await cachedJson<HolidayRecords>(RECORDS))?.[now.key];
+  return record?.code && record.percent ? { code: record.code, percent: record.percent, ends: endMoment(now).toISOString() } : null;
+}
+
 /**
  * Creates the discount code and gift cards for the holiday that is on right now, and posts
  * them in Discord. Safe to run any number of times. Runs daily and after saving settings.

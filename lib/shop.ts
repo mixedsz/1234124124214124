@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'crypto';
 import { discord, DiscordError } from '@/lib/discord';
 import { readBoxes } from '@/lib/description';
-import { publicHoliday } from '@/lib/holiday-sync';
+import { activeOffer } from '@/lib/holiday-sync';
 import { getCategories } from '@/lib/products';
 import { SITE_URL } from '@/lib/seo';
 import type { IconName } from '@/lib/shop-icons';
@@ -14,7 +14,7 @@ import type { TebexPackage } from '@/lib/tebex';
 // The scripts channel: one Discord message with every script, kept the same as the store.
 
 export const SHOP_FILE = 'config/discord-shop.json';
-const DESIGN = 1; // raise this when the pictures change, so the message is redrawn
+const DESIGN = 2; // raise this when the pictures change, so the message is redrawn
 const V2 = 1 << 15;
 const PRIVATE = 1 << 6;
 const BLUE = 0x2f6bff;
@@ -91,9 +91,8 @@ const picture = (s: Section): PictureGroup => ({
 export interface Shop { sections: Section[]; monthly: string | null; offer: { code: string; percent: number; ends: string } | null; print: string }
 
 export async function readShop(edits: ShopEdits): Promise<Shop> {
-  const [{ items, monthly }, holiday] = await Promise.all([shopItems(edits), publicHoliday().catch(() => null)]);
+  const [{ items, monthly }, offer] = await Promise.all([shopItems(edits), activeOffer()]);
   const list = sections(items);
-  const offer = holiday?.offer ? { code: holiday.offer.code, percent: holiday.offer.percent, ends: holiday.offer.ends } : null;
   const print = createHash('sha1').update(JSON.stringify([DESIGN, list.map(s => [picture(s), s.items.map(i => i.id)]), monthly, offer])).digest('hex').slice(0, 16);
   return { sections: list, monthly, offer, print };
 }
@@ -136,7 +135,6 @@ function shopMessage(shop: Shop, emojis: Record<string, Emoji> = {}) {
       accent_color: BLUE,
       components: [
         gallery(0, 'Every Flake Development script in one place'),
-        ...(shop.offer ? [text(`**${shop.offer.percent}% off** with the code \`${shop.offer.code}\`, ends <t:${Math.floor(new Date(shop.offer.ends).getTime() / 1000)}:R>`)] : []),
         ...shop.sections.flatMap((s, n) => [
           // Also read out loud to people who can't see the picture
           gallery(n + 1, `${s.title}: ${s.items.map(i => `${i.name} ${money(i.amount, i.currency)}`).join(', ')}`.slice(0, 1000)),
@@ -150,6 +148,8 @@ function shopMessage(shop: Shop, emojis: Record<string, Emoji> = {}) {
           linkButton(shop.monthly ? `All scripts for ${shop.monthly} a month` : 'Subscription', `${SITE_URL}/subscription`, emojis.shop_all),
           linkButton('Get help', `${SITE_URL}/support`, emojis.shop_help),
         ),
+        // At the very bottom, like a footer. A real footer can't highlight the code
+        ...(shop.offer ? [{ type: 14 }, text(`**${shop.offer.percent}% off** with code \`${shop.offer.code}\` · Ends <t:${Math.floor(new Date(shop.offer.ends).getTime() / 1000)}:R>`)] : []),
       ],
     }],
   };
