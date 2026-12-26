@@ -103,6 +103,7 @@ export function EmbedSender() {
 
         <Card title="Video under the message">
           <input aria-label="YouTube link" className={inputClass} placeholder="YouTube link (optional)" value={draft.video} onChange={e => set({ video: e.target.value.trim() })} />
+          {draft.video && <div className="mt-3"><TextBox label="Text above the video" max={1500} value={draft.videoText} onChange={videoText => set({ videoText })} emojis={emojis} placeholder="Watch the showcase" /></div>}
           <p className="text-xs text-neutral-500 mt-1.5">Sent as its own message right after this one, so people can play it inside Discord.</p>
         </Card>
 
@@ -317,7 +318,7 @@ const LOOK_NAMES = [
   { value: '2', label: 'New script', hint: 'With the city behind it' },
 ];
 
-interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { items: { id: number; name: string; price: string; video: string }[] }
+interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { items: { id: number; name: string; price: string; video: string; short: string }[] }
 
 function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo['channels']; channelGroups: ReturnType<typeof channelOptions>; onDone: (draft: MessageDraft, name: string) => void }) {
   const { data, error } = useLoad<Scripts>('/api/admin/launch');
@@ -325,6 +326,7 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
   const [script, setScript] = useState('');
   const [look, setLook] = useState('');
   const [video, setVideo] = useState('');
+  const [text, setText] = useState('');
   const [channel, setChannel] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -335,7 +337,11 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
     try {
       const q = new URLSearchParams({ id: script, look, video, channel, update: kind === 'update' ? '1' : '' });
       const r = await api<{ draft: MessageDraft; name: string }>(`/api/admin/launch?${q}`);
-      onDone(cleanMessage(r.draft), r.name);
+      const draft = cleanMessage(r.draft);
+      const short = data?.items.find(i => String(i.id) === script)?.short;
+      // The text may have been changed here before writing the post
+      if (kind === 'new' && text !== short) draft.embeds = draft.embeds.map(e => (e.url ? { ...e, description: short && e.description.startsWith(short) ? `${text}${e.description.slice(short.length)}`.trim() : `${text}\n\n${e.description}`.trim() } : e));
+      onDone(draft, r.name);
     } catch (e) { setProblem((e as Error).message); setBusy(false); }
   };
   const tile = (key: string, name: string, hint: string, onClick: () => void, on = false) => (
@@ -353,9 +359,10 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
       </div>
       {kind && data && (
         <div className="space-y-4 border-t border-neutral-800 pt-5">
-          <Select label="Script" value={script} onChange={v => { setScript(v); setVideo(data.items.find(i => String(i.id) === v)?.video ?? ''); }} placeholder="Choose the script" groups={[{ options: data.items.map(i => ({ value: String(i.id), label: i.name, hint: i.price })) }]} />
+          <Select label="Script" value={script} onChange={v => { const i = data.items.find(x => String(x.id) === v); setScript(v); setVideo(i?.video ?? ''); setText(i?.short ?? ''); }} placeholder="Choose the script" groups={[{ options: data.items.map(i => ({ value: String(i.id), label: i.name, hint: i.price })) }]} />
           <input aria-label="Video link" className={inputClass} placeholder="YouTube link of the video" value={video} onChange={e => setVideo(e.target.value.trim())} />
           {script && <p className="text-xs text-neutral-500 !mt-1.5">{video ? 'Found on your YouTube channel. Paste another link to change it.' : 'No video with this name on your channel yet. Paste the link.'}</p>}
+          {kind === 'new' && script && <TextBox label="Short description" lines={9} max={1500} value={text} onChange={setText} hint="The main things from the script's page on your store. Change it if you want." />}
           {kind === 'new' && (
             <div className="grid sm:grid-cols-2 gap-4">
               <Select label="Look" value={look} onChange={setLook} placeholder="Picture: a different one each time" groups={[{ options: [{ value: '', label: 'A different one each time' }, ...LOOK_NAMES] }]} />

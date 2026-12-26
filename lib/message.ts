@@ -8,13 +8,13 @@ export interface EmbedDraft {
   thumbnail: string; image: string; footer: string; footerIcon: string; timestamp: boolean;
 }
 export interface LinkButton { label: string; url: string }
-export interface MessageDraft { content: string; embeds: EmbedDraft[]; buttons: LinkButton[]; ping: boolean; video: string } // video = YouTube link sent right after, so it plays inside Discord
+export interface MessageDraft { content: string; embeds: EmbedDraft[]; buttons: LinkButton[]; ping: boolean; video: string; videoText: string } // video = YouTube link sent right after with this text, so it plays inside Discord
 export interface Emoji { id: string; name: string; animated: boolean }
 
 export const LIMITS = { content: 2000, embeds: 10, total: 6000, title: 256, description: 4096, fields: 25, fieldName: 256, fieldValue: 1024, footer: 2048, author: 256, buttons: 5, button: 80 };
 
 export const newEmbed = (): EmbedDraft => ({ color: '#3b82f6', author: '', authorIcon: '', authorUrl: '', title: '', url: '', description: '', fields: [], thumbnail: '', image: '', footer: '', footerIcon: '', timestamp: false });
-export const newMessage = (): MessageDraft => ({ content: '', embeds: [newEmbed()], buttons: [], ping: false, video: '' });
+export const newMessage = (): MessageDraft => ({ content: '', embeds: [newEmbed()], buttons: [], ping: false, video: '', videoText: '' });
 
 const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : '');
 const list = (v: unknown) => (Array.isArray(v) ? v : []);
@@ -27,6 +27,7 @@ export function cleanMessage(input: unknown): MessageDraft {
     content: str(m.content),
     ping: m.ping === true,
     video: str(m.video).trim(),
+    videoText: str(m.videoText),
     buttons: list(m.buttons).slice(0, LIMITS.buttons).map(b => ({ label: str(b?.label), url: str(b?.url).trim() })),
     embeds: list(m.embeds).slice(0, LIMITS.embeds).map(e => ({
       color: color(e?.color),
@@ -89,6 +90,7 @@ export function messageProblems(draft: MessageDraft, emojis: Emoji[] = []): stri
     if (!isUrl(b.url)) out.push(`Button ${i + 1} needs a full link starting with https://`);
   });
   if (d.video && !youtubeId(d.video)) out.push('The video needs to be a YouTube link.');
+  if (d.video) over('The text above the video', d.videoText, 1500);
   const blank = JSON.stringify(draft).match(/\{\{([^{}"]+)\}\}/);
   if (blank) out.push(`Fill in the part that says {{${blank[1]}}}.`);
   const total = messageLength(d);
@@ -96,8 +98,11 @@ export function messageProblems(draft: MessageDraft, emojis: Emoji[] = []): stri
   return out.map(s => s[0].toUpperCase() + s.slice(1));
 }
 
-/** Link buttons get the bot's own icon: a play button for videos, a globe for everything else. */
-export const buttonIcon = (url: string, emojis: Emoji[]) => emojis.find(e => e.name === (youtubeId(url) || /youtube\.com/i.test(url) ? 'flake_youtube' : 'flake_web'));
+/** Link buttons get the bot's own icon: play for videos, a cart for products, the F for the rest of the website. */
+export const buttonIcon = (url: string, emojis: Emoji[]) => {
+  const name = youtubeId(url) || /youtube\.com/i.test(url) ? 'flake_youtube' : /flakedev\.com\/product\//i.test(url) ? 'flake_buy' : /flakedev\.com/i.test(url) ? 'flake_site' : 'flake_web';
+  return emojis.find(e => e.name === name);
+};
 
 /** The message the way Discord's API wants it. */
 export function toDiscord(draft: MessageDraft, emojis: Emoji[]) {

@@ -10,6 +10,8 @@ import type { Emoji } from '@/lib/message';
 const ICONS: Record<string, () => Promise<Buffer>> = {
   // Written out in full, so Vercel sees which files to include
   flake_web: () => readFile(join(process.cwd(), 'assets/emoji/flake_web.png')),
+  flake_site: () => readFile(join(process.cwd(), 'assets/emoji/flake_site.png')),
+  flake_buy: () => readFile(join(process.cwd(), 'assets/emoji/flake_buy.png')),
   flake_youtube: () => readFile(join(process.cwd(), 'assets/emoji/flake_youtube.png')),
   flake_card: () => readFile(join(process.cwd(), 'assets/emoji/flake_card.png')),
   flake_cash: () => readFile(join(process.cwd(), 'assets/emoji/flake_cash.png')),
@@ -27,7 +29,7 @@ const icons = unstable_cache(async (): Promise<Emoji[]> => {
     out.push({ id: e.id, name: e.name, animated: false });
   }
   return out;
-}, ['bot-icons-1'], { revalidate: 3600 });
+}, ['bot-icons-2'], { revalidate: 3600 });
 
 /** The bot's icons, uploaded the first time. Messages still work without them. */
 export const botIcons = (): Promise<Emoji[]> => icons().catch(err => { console.error('[Bot icons]', err); return []; });

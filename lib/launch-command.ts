@@ -74,7 +74,7 @@ export async function postLaunch(l: Launch, text?: ShownEmbed) {
   if (!made) return MISSING;
   try {
     const sent = await discord<{ id: string; mention_everyone?: boolean }>('POST', `/channels/${l.channel}/messages`, toDiscord(made.draft, await botIcons()));
-    const video = !made.draft.video || await sendVideo(l.channel, made.draft.video);
+    const video = !made.draft.video || await sendVideo(l.channel, made.draft.video, made.draft.videoText);
     return done([
       `✅ Posted in <#${l.channel}>.`,
       l.ping && !sent.mention_everyone && `⚠️ ${NO_PING}`,

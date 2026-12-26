@@ -133,6 +133,7 @@ export function MessagePreview({ draft, name, names = {}, children }: { draft: M
           {children}
           {youtubeId(draft.video) && (
             <div className="mt-4">
+              {draft.videoText.trim() && <DiscordText text={draft.videoText} names={names} />}
               <p className="text-[#00a8fc] break-all">{draft.video}</p>
               <div className="mt-1.5 rounded bg-[#2b2d31] border-l-4 border-[#ff0000] p-3 max-w-[432px]">
                 <div className="relative"><img src={`https://i.ytimg.com/vi/${youtubeId(draft.video)}/hqdefault.jpg`} alt="" className="w-full aspect-video object-cover rounded" /><span className="absolute inset-0 m-auto w-12 h-12 rounded-full bg-black/70 grid place-items-center text-white pl-1">▶</span></div>

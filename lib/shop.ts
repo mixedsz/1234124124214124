@@ -300,27 +300,6 @@ export const videoOf = (pkg: TebexPackage) => {
 };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-/** The description the way it is on the product page, in Discord's own formatting. */
-export function fullText(raw: string, max: number, more: string): string {
-  const { boxes, text: body } = readBoxes(raw ?? '');
-  const lines = plainLines(body).filter(l => !/youtu\.?be/i.test(l) && !/^\W*(preview|showcase|video)\W*$/i.test(l)).map(l => {
-    if (/^[•*-]\s+/.test(l)) return `- ${l.replace(/^[•*-]\s+/, '').replace(/^([^*:]{2,40}:)(?= )/, '**$1**')}`;
-    const heading = l.match(/^(?:#+\s*)?(?:\*\*)?([^*.!?]{2,40}?):?(?:\*\*)?:?$/)?.[1];
-    return heading && /^(#|\*\*)|:(\*\*)?$/.test(l) ? `### ${heading}` : l;
-  });
-  const needs = boxes.filter(b => b.items.length).map(b => `**${b.title}:** ${b.items.map(i => i.replace(/\s*https?:\/\/\S+/g, '').trim()).join(', ')}`);
-  // No empty lines inside a list or under a heading, one between everything else
-  let out = '', kind = '';
-  for (const l of [...lines, ...needs]) {
-    if (!l) continue;
-    const now = l.startsWith('- ') ? 'list' : l.startsWith('### ') ? 'heading' : 'text';
-    const next = out + (!out ? '' : (now === 'list' && kind !== 'text') || now === 'heading' || kind === 'heading' ? '\n' : '\n\n') + l;
-    if (next.length > max - more.length - 2) return `${out}\n\n${more}`;
-    out = next; kind = now;
-  }
-  return out;
-}
-
 export const safe = (s: string) => s.replace(/([\\*_~`|<>[\]])/g, '\\$1');
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[,;:.\s]+$/, '')}…`);
 
@@ -330,8 +309,21 @@ const plainLines = (body: string) => body
     .replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_, n) => ENTITIES[n])
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').split('\n').map(l => l.replace(/\s+/g, ' ').trim());
 
+/** Shorter, ending where a part of the sentence ends when that is possible. */
+function clip(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const at = Math.max(...[/;/g, /\.(?= )/g, /, (?=(?:then|and|but|so|or|which|with|while) )/g].flatMap(re => [...s.slice(0, max).matchAll(re)].map(m => m.index)));
+  return at >= max * 0.35 ? s.slice(0, at).trim() : cut(s, max);
+}
+
+/** The main things of a product's description, short enough to be read in Discord. Only uses what the description says. */
+export function shortText(raw: string): string {
+  const { intro, features } = summary(raw, true, 5);
+  return [intro, features.map(f => `- ${f}`).join('\n')].filter(Boolean).join('\n\n');
+}
+
 /** The first sentences and three features of the product's own description. Nothing is made up when it has none. */
-export function summary(raw: string, post = false): { intro: string; features: string[]; needs: string[] } {
+export function summary(raw: string, post = false, most = 3): { intro: string; features: string[]; needs: string[] } {
   const { boxes, text: body } = readBoxes(raw ?? '');
   const lines = plainLines(body);
   let intro = '', skip = false;
@@ -347,9 +339,12 @@ export function summary(raw: string, post = false): { intro: string; features: s
       if (!intro && !skip) intro = cut((start.match(/^.*?[.!?](?:\s+.*?[.!?])?(?=\s|$)/)?.[0] ?? start), 280);
       continue;
     }
-    if (!skip && features.length < 3) {
+    // A post is for getting people interested: logs, checks and settings can wait for the store page
+    if (post && /^[^:]*\b(admin|logs?|server-side|custom ui|config\w*|webhooks?|optimi[sz]\w*|commands?|locales?|translat\w*|discord role)\b/i.test(plain)) continue;
+    if (!skip && features.length < most) {
       const [, title, rest] = plain.match(/^([^:]{2,40}):\s+(.+)$/) ?? [];
-      features.push(title ? `**${safe(title)}:** ${safe(cut(rest, 110))}` : safe(cut(plain, 130)));
+      const fit = post ? clip : cut;
+      features.push(title ? `**${safe(title)}:** ${safe(fit(rest, 110))}` : safe(fit(plain, 130)));
     }
   }
   return { intro: safe(intro), features, needs: (boxes.find(b => b.title === 'Dependencies')?.items ?? []).slice(0, 8).map(n => safe(cut(n.replace(/https?:\/\/\S+/g, '').trim(), 60))) };

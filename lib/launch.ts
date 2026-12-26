@@ -3,7 +3,7 @@ import { botIcons } from '@/lib/bot-emojis';
 import { discord } from '@/lib/discord';
 import { cleanMessage, fillEmojis, newEmbed, newMessage, youtubeId, type MessageDraft } from '@/lib/message';
 import { SITE_URL } from '@/lib/seo';
-import { fullText, money, safe, shopConfig, shopItems, videoOf, type ShopItem } from '@/lib/shop';
+import { money, safe, shopConfig, shopItems, shortText, videoOf, type ShopItem } from '@/lib/shop';
 import type { GroupKey } from '@/lib/shop-list';
 import { drawLaunch } from '@/lib/shop-pictures';
 import { channelVideos, videoFor } from '@/lib/youtube';
@@ -54,6 +54,9 @@ export async function launchPicture(id: number, look: number, video: boolean): P
   });
 }
 
+/** What stands above the video. The emoji is the bot's own play button. */
+const showcaseText = (item: ShopItem) => `### :flake_youtube: Watch the ${item.fullName.replace(/\s*\([^)]*\)/g, '').trim()} showcase`;
+
 /** Null when the script isn't in the store. */
 export async function launchDraft(id: number, o: LaunchOptions = {}): Promise<{ draft: MessageDraft; look: number; name: string } | null> {
   const found = await findItem(id);
@@ -79,7 +82,7 @@ export async function launchDraft(id: number, o: LaunchOptions = {}): Promise<{ 
     ...newEmbed(), color, url: page, title: item.fullName,
     description: o.update
       ? `### What changed\n- {{What is new}}\n- {{What was fixed}}\n\nAlready own it? The update is free. Download it again from your [Cfx.re portal](https://portal.cfx.re/) and restart the script.${details}`
-      : fullText(item.pkg.description, 3800 - details.length, `[Read the rest on the store page](${page})`) + details,
+      : [shortText(item.pkg.description), `[See everything it does](${page})${details && `\n${details.trim()}`}`].filter(Boolean).join('\n\n'),
   };
 
   const pay = {
@@ -87,7 +90,7 @@ export async function launchDraft(id: number, o: LaunchOptions = {}): Promise<{ 
     fields: [
       { name: 'On the website', value: fill(`${icon('flake_card')}Card\n${icon('flake_cash')}Cash App`), inline: true },
       { name: 'In a ticket', value: fill(`${icon('flake_cash')}Cash App\n${icon('flake_phonepay')}Apple Pay\n${icon('flake_crypto')}Crypto`), inline: true },
-      { name: 'How to buy', value: `**[Buy it on the website](${page})** and it's in your Cfx.re account within minutes.${tickets ? `\nPaying in a ticket? Open one in <#${tickets}>` : ''}`, inline: false },
+      { name: 'How to buy', value: `Press **Buy for ${price}** below and it's in your Cfx.re account within minutes.${tickets ? `\nPaying in a ticket? Open one in <#${tickets}>` : ''}`, inline: false },
     ],
   };
 
@@ -97,22 +100,24 @@ export async function launchDraft(id: number, o: LaunchOptions = {}): Promise<{ 
       ...newMessage(),
       content: o.update ? '' : '||@everyone||',
       ping: !o.update && o.ping !== false,
-      // Paying comes before the description, because that can be long
-      embeds: [banner, ...(!o.update && item.amount > 0 ? [pay] : []), text],
+      embeds: [banner, text, ...(!o.update && item.amount > 0 ? [pay] : [])],
       buttons: [
         { label: o.update ? 'See the script' : item.amount <= 0 ? 'Get it free' : `Buy for ${price}`, url: page },
         ...(video ? [{ label: 'Watch the video', url: video }] : []),
         ...(o.update ? [] : [{ label: 'All scripts', url: `${SITE_URL}/scripts` }]),
       ],
       video,
+      videoText: video ? showcaseText(item) : '',
     }),
   };
 }
 
 /** Sent as its own message, because Discord only plays a video from a plain link. */
-export async function sendVideo(channelId: string, link: string): Promise<boolean> {
+export async function sendVideo(channelId: string, link: string, text = ''): Promise<boolean> {
   const id = youtubeId(link);
-  return !!id && discord('POST', `/channels/${channelId}/messages`, { content: watch(id), allowed_mentions: { parse: [] } })
+  // Without the icon the text still reads well
+  const above = fillEmojis(text, await botIcons()).replace(/(?<!<):flake_\w+: ?/g, '').trim();
+  return !!id && discord('POST', `/channels/${channelId}/messages`, { content: `${above}\n${watch(id)}`.trim(), allowed_mentions: { parse: [] } })
     .then(() => true, err => { console.error('[Launch] Video:', err); return false; });
 }
 
