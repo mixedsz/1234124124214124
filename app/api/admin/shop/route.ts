@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
 import { discord, DiscordError } from '@/lib/discord';
-import { money, publishShop, readShop, removeShop, shopConfig, shopItems, shopPicture } from '@/lib/shop';
+import { money, publishShop, readShop, removeShop, shopConfig, shopItems, shopPicture, syncShop } from '@/lib/shop';
 import { cleanEdits, DEFAULT_NOTE, NOTE_MAX, placeOf } from '@/lib/shop-list';
 
 export const dynamic = 'force-dynamic';
@@ -18,9 +18,9 @@ export async function GET(req: NextRequest) {
       const png = await shopPicture(config.edits, Number(wanted));
       return png ? new NextResponse(new Uint8Array(png), { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=600' } }) : new NextResponse(null, { status: 404 });
     }
-    const [{ items }, shop] = await Promise.all([shopItems(config.edits), readShop(config.edits)]);
+    const [{ items }, shop] = await Promise.all([shopItems(config.edits, true), readShop(config.edits, true)]);
     return NextResponse.json({
-      channelId: config.channelId ?? '', posted: !!config.messageId, updatedAt: config.updatedAt ?? null, edits: config.edits,
+      channelId: config.channelId ?? '', posted: !!config.messageId, behind: !!config.messageId && config.drawn !== shop.print, updatedAt: config.updatedAt ?? null, edits: config.edits,
       note: config.note ?? DEFAULT_NOTE, tickets: config.tickets ?? '',
       print: shop.print, offer: shop.offer, pictures: shop.sections.length + 1,
       items: items.map(i => {
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// Body: { action: 'publish', channelId, edits, note, tickets } or { action: 'remove' }
+// Body: { action: 'publish', channelId, edits, note, tickets } or { action: 'remove' } or { action: 'sync' }
 export async function POST(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
@@ -43,6 +43,10 @@ export async function POST(req: NextRequest) {
     if (body.action === 'remove') {
       await removeShop();
       return NextResponse.json({ ok: true });
+    }
+    if (body.action === 'sync') {
+      if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, updated: await syncShop() });
     }
     if (body.action !== 'publish' || !/^\d{17,20}$/.test(body.channelId)) return NextResponse.json({ error: 'Pick a channel first.' }, { status: 400 });
     const note = typeof body.note === 'string' ? body.note.replace(/\r\n?/g, '\n').trim().slice(0, NOTE_MAX) : undefined;

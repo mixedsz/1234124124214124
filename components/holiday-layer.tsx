@@ -93,24 +93,24 @@ function Offer({ holiday, preview, onClose }: { holiday: HolidayPublic; preview:
     setCopied(true);
   };
   return (
-    <aside aria-label="Holiday offer" className="hl-pop fixed z-50 left-4 right-4 top-24 sm:top-auto sm:right-auto sm:left-6 sm:bottom-6 sm:w-[360px] rounded-3xl p-[2px]"
+    <aside aria-label="Holiday offer" className="hl-pop fixed z-50 inset-x-0 mx-auto w-[270px] top-24 sm:top-auto sm:right-auto sm:mx-0 sm:left-5 sm:bottom-5 rounded-2xl p-[2px]"
       style={{ background: `linear-gradient(135deg, ${colors.join(', ')})`, boxShadow: `0 20px 60px -12px ${colors[0]}66` }}>
-      <div className="rounded-[22px] overflow-hidden bg-neutral-950">
+      <div className="rounded-[14px] overflow-hidden bg-neutral-950">
         <div className="relative">
-          <HolidayScene id={holiday.id} className="block w-full h-28 sm:h-[140px]" />
-          {preview && <span className="absolute top-3 left-3 text-xs font-semibold px-2.5 py-1 rounded-full bg-black/70 text-white">Preview, only you see this</span>}
-          <button onClick={onClose} aria-label="Close offer" className="absolute top-3 right-3 p-1.5 rounded-full bg-black/50 hover:bg-black/80 text-white transition"><X className="w-4 h-4" /></button>
+          <HolidayScene id={holiday.id} className="block w-full h-[100px]" />
+          {preview && <span className="absolute top-2 left-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/70 text-white">Preview, only you see this</span>}
+          <button onClick={onClose} aria-label="Close offer" className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 hover:bg-black/80 text-white transition"><X className="w-4 h-4" /></button>
         </div>
-        <div className="px-5 pt-4 pb-5 text-center">
-          <p className="text-white font-semibold text-balance">{holiday.message}</p>
-          <p className="text-5xl font-black mt-1 leading-tight" style={{ color: colors.find(c => c !== '#b45309' && c !== '#3b82f6') ?? colors[0] }}>{offer.percent}% off</p>
-          <button onClick={copy} className="relative mt-4 w-full flex items-center justify-between gap-3 pl-6 pr-5 py-3.5 rounded-xl bg-white text-neutral-950 text-left transition hover:bg-neutral-100">
-            <span aria-hidden="true" className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-neutral-950" /><span aria-hidden="true" className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-neutral-950" />
-            <span className="font-mono font-bold text-lg tracking-wider" translate="no">{offer.code}</span>
-            <span className="flex items-center gap-1.5 text-sm font-semibold border-l-2 border-dashed border-neutral-300 pl-4">{copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}{copied ? 'Copied' : 'Copy'}</span>
+        <div className="px-4 pt-3 pb-3.5 text-center">
+          <p className="text-white text-sm font-semibold text-balance">{holiday.message}</p>
+          <p className="text-4xl font-black mt-0.5 leading-tight" style={{ color: colors.find(c => c !== '#b45309' && c !== '#3b82f6') ?? colors[0] }}>{offer.percent}% off</p>
+          <button onClick={copy} className="relative mt-2.5 w-full flex items-center justify-between gap-2 pl-4 pr-3.5 py-2.5 rounded-lg bg-white text-neutral-950 text-left transition hover:bg-neutral-100">
+            <span aria-hidden="true" className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-neutral-950" /><span aria-hidden="true" className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-neutral-950" />
+            <span className={`font-mono font-bold ${offer.code.length > 11 ? 'text-sm tracking-wide' : 'text-base tracking-wider'}`} translate="no">{offer.code}</span>
+            <span className="flex items-center gap-1.5 text-xs font-semibold border-l-2 border-dashed border-neutral-300 pl-3">{copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}{copied ? 'Copied' : 'Copy'}</span>
           </button>
-          <Link href="/scripts" onClick={copy} className="mt-3 w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white bg-white/10 hover:bg-white/15 transition">Shop scripts <ArrowRight className="w-4 h-4" /></Link>
-          <p className="text-xs text-neutral-400 mt-3">{copied ? "The code is ready in your cart. Just press Apply." : `Ends ${ends}. One-time purchases only.`}</p>
+          <Link href="/scripts" onClick={copy} className="mt-2 w-full inline-flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold text-white bg-white/10 hover:bg-white/15 transition">Shop scripts <ArrowRight className="w-4 h-4" /></Link>
+          <p className="text-[11px] text-neutral-400 mt-2 text-balance">{copied ? "The code is ready in your cart. Just press Apply." : <><span className="inline-block">Ends {ends}.</span> <span className="inline-block">One-time purchases only.</span></>}</p>
         </div>
       </div>
     </aside>

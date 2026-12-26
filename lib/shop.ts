@@ -48,8 +48,8 @@ export function money(amount: number, currency: string): string {
 const isSubscription = (name: string) => /subscription|recurring/i.test(name);
 
 /** Everything that could be shown, in order: new ones first. Throws when the store can't be read, so nothing is ever emptied by mistake. */
-export async function shopItems(edits: ShopEdits): Promise<{ items: ShopItem[]; monthly: string | null }> {
-  const categories = await getCategories();
+export async function shopItems(edits: ShopEdits, fresh = false): Promise<{ items: ShopItem[]; monthly: string | null }> {
+  const categories = await getCategories(fresh);
   const seen = new Set<number>();
   const items = categories.filter(c => !isSubscription(c.name)).flatMap(c => (c.packages ?? []).map(pkg => ({ pkg, category: c.name })))
     .filter(({ pkg }) => pkg.type !== 'subscription' && !seen.has(pkg.id) && seen.add(pkg.id))
@@ -90,8 +90,8 @@ const picture = (s: Section): PictureGroup => ({
 
 export interface Shop { sections: Section[]; monthly: string | null; offer: { code: string; percent: number; ends: string } | null; print: string }
 
-export async function readShop(edits: ShopEdits): Promise<Shop> {
-  const [{ items, monthly }, offer] = await Promise.all([shopItems(edits), activeOffer()]);
+export async function readShop(edits: ShopEdits, fresh = false): Promise<Shop> {
+  const [{ items, monthly }, offer] = await Promise.all([shopItems(edits, fresh), activeOffer()]);
   const list = sections(items);
   const print = createHash('sha1').update(JSON.stringify([DESIGN, list.map(s => [picture(s), s.items.map(i => i.id)]), monthly, offer])).digest('hex').slice(0, 16);
   return { sections: list, monthly, offer, print };
@@ -99,7 +99,7 @@ export async function readShop(edits: ShopEdits): Promise<Shop> {
 
 export async function shopPicture(edits: ShopEdits, index: number): Promise<Buffer | null> {
   if (index === 0) return drawBanner();
-  const s = (await readShop(edits)).sections[index - 1];
+  const s = (await readShop(edits, true)).sections[index - 1];
   return s ? drawGroup(picture(s)) : null;
 }
 
@@ -195,7 +195,7 @@ async function putNote(channelId: string, note: string, tickets: string | undefi
 /** From the admin panel: saves the list, then posts the message or updates the one that is there. */
 export async function publishShop(channelId: string, edits: ShopEdits, note = DEFAULT_NOTE, tickets?: string): Promise<{ posted: boolean; warning?: string }> {
   const old = await freshConfig();
-  const shop = await readShop(edits);
+  const shop = await readShop(edits, true);
   if (shop.sections.length === 0) throw new DiscordError(0, 0, 'Tick at least one script first.');
   const emojis = old.emojis ?? await buttonEmojis().catch(err => { console.error('[Shop] Button icons:', err); return undefined; });
 
@@ -250,15 +250,28 @@ export async function removeShop(): Promise<void> {
   await save({ ...old, messageId: undefined, drawn: undefined, noteId: undefined });
 }
 
-/** Runs every 15 minutes. Compares with the store for free and only touches Discord and storage when something changed. */
-export async function syncShop(): Promise<boolean> {
+let running: Promise<boolean> | null = null;
+/** Compares the message with the store right now, and only touches Discord and storage when something changed. */
+export const syncShop = (): Promise<boolean> => (running ??= updateIfChanged().finally(() => { running = null; }));
+
+let nextLook = 0;
+/** For busy places like page visits: looks at most once a minute, and waits ten minutes after a problem. */
+export async function syncShopSoon(): Promise<void> {
+  // Test (preview) deployments must not act on the real Discord server
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') return;
+  if (Date.now() < nextLook) return;
+  nextLook = Date.now() + 60_000;
+  await syncShop().catch(err => { nextLook = Date.now() + 600_000; console.error('[Shop]', err); });
+}
+
+async function updateIfChanged(): Promise<boolean> {
   const seen = await shopConfig();
   if (!seen.channelId || !seen.messageId) return false;
-  if ((await readShop(seen.edits)).print === seen.drawn) return false;
+  if ((await readShop(seen.edits, true)).print === seen.drawn) return false;
 
   const config = await freshConfig();
   if (!config.channelId || !config.messageId) return false;
-  const shop = await readShop(config.edits);
+  const shop = await readShop(config.edits, true);
   if (shop.print === config.drawn || shop.sections.length === 0) return false;
   try {
     await discord('PATCH', `/channels/${config.channelId}/messages/${config.messageId}`, await withPictures(shop, config.emojis));
@@ -312,7 +325,9 @@ export function summary(raw: string): { intro: string; features: string[]; needs
 /** What someone sees after picking a script. Only they can see it. */
 export async function shopCard(id: number, next = false) {
   const { edits, emojis = {} } = await shopConfig();
-  const shown = sections((await shopItems(edits)).items).flatMap(s => s.items);
+  const list = async (fresh: boolean) => sections((await shopItems(edits, fresh)).items).flatMap(s => s.items);
+  let shown = await list(false);
+  if (!shown.some(i => i.id === id)) shown = await list(true); // just added
   const at = shown.findIndex(i => i.id === id);
   const item = at < 0 ? undefined : shown[next ? (at + 1) % shown.length : at];
   if (!item) {

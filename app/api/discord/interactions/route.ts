@@ -5,7 +5,7 @@ import {
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
-import { shopCard } from '@/lib/shop';
+import { shopCard, syncShopSoon } from '@/lib/shop';
 import { extractVideoId, writeShowcaseVideo } from '@/lib/showcase-video';
 
 export const dynamic = 'force-dynamic';
@@ -52,6 +52,7 @@ function later(i: Interaction, work: () => Promise<string | { content?: string; 
 
 /** Shows a script privately. Usually ready at once; when the store is slow, Discord shows "thinking..." first. */
 async function showScript(i: Interaction, id: number, next: boolean) {
+  after(syncShopSoon);
   const card = shopCard(id, next);
   card.catch(() => {}); // handled below, whichever way it goes
   const quick = await Promise.race([card.catch(() => null), new Promise<null>(done => setTimeout(done, 1800, null))]);

@@ -40,13 +40,13 @@ const applyCategory = (c: TebexCategory, edits: ProductEdits) => ({ ...c, packag
 // Venym licenses are sold on /venym only: a Tebex category with "Venym" in its name stays out of the script store.
 export const isVenym = (name?: string | null) => /venym/i.test(name ?? '');
 
-async function allCategories(): Promise<{ store: TebexCategory[]; venym: TebexCategory[] }> {
-  const [categories, edits] = await Promise.all([tebex.getCategories(), productEdits()]);
+async function allCategories(fresh = false): Promise<{ store: TebexCategory[]; venym: TebexCategory[] }> {
+  const [categories, edits] = await Promise.all([tebex.getCategories(fresh), productEdits()]);
   const list = categories.map(c => applyCategory(c, edits));
   return { store: list.filter(c => !isVenym(c.name)), venym: list.filter(c => isVenym(c.name)) };
 }
 
-export const getCategories = async (): Promise<TebexCategory[]> => (await allCategories()).store;
+export const getCategories = async (fresh = false): Promise<TebexCategory[]> => (await allCategories(fresh)).store;
 export const getVenymPackages = async (): Promise<TebexPackage[]> => (await allCategories()).venym.flatMap(c => c.packages ?? []);
 
 export async function getCategory(id: number): Promise<TebexCategory | null> {

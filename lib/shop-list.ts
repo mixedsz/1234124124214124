@@ -104,6 +104,7 @@ const RULES: [RegExp, GroupKey, IconName][] = [
   [/\b(map|location|blip)/i, 'tools', 'map'],
   [/\b(tebex|wipe|essentials|creator tool|discord|log)/i, 'tools', 'code'],
   [/\b(gang|mafia|turf|war)\b/i, 'crime', 'users-group'],
+  [/\b(fraud|scam|launder|counterfeit|carding)/i, 'crime', 'credit-card'],
   [/\b(rob|heist|burglar|loot)/i, 'crime', 'door'],
   [/\b(murder|hitman|kidnap|hostage)/i, 'crime', 'target'],
   [/\b(body|grave|death|funeral|morgue)/i, 'police', 'grave'],
@@ -135,7 +136,10 @@ function shortName(name: string): string {
 
 export function placeOf(pkg: { id: number; name: string; price: number; category: string }, edit: ShopEdit = {}): Spot {
   const bundle = /bundle|server base|open.?source|subscription|recurring/i.test(pkg.category) || /open source/i.test(pkg.name);
-  const known = KNOWN.get(pkg.id);
+  // A product number can be reused for another script, so the short name must still fit the real name
+  const saved = KNOWN.get(pkg.id);
+  const real = pkg.name.toLowerCase();
+  const known = saved?.[0].toLowerCase().split(/[^a-z0-9]+/).every(word => real.includes(word)) ? saved : undefined;
   const rule = RULES.find(([re]) => re.test(pkg.name));
   const [name, group, icon]: [string, GroupKey, IconName] =
     known ? known

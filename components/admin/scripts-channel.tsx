@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_NOTE, GROUPS, MENU_TEXT, NAME_MAX, NOTE_MAX, type GroupKey, type ShopEdits } from '@/lib/shop-list';
 import { OptionGroup, Select } from './select';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
 
 interface Item { id: number; fullName: string; price: string; auto: { name: string; group: GroupKey; show: boolean } }
-interface ShopData { channelId: string; posted: boolean; updatedAt: string | null; edits: ShopEdits; note: string; tickets: string; print: string; offer: { code: string; percent: number } | null; pictures: number; items: Item[] }
+interface ShopData { channelId: string; posted: boolean; behind: boolean; updatedAt: string | null; edits: ShopEdits; note: string; tickets: string; print: string; offer: { code: string; percent: number } | null; pictures: number; items: Item[] }
 
 const groupOptions = [{ options: GROUPS.map(g => ({ value: g.key, label: g.title })) }];
 
@@ -20,6 +20,16 @@ export function ScriptsChannel({ channels, reviewsChannel }: { channels: OptionG
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState<{ kind: 'ok' | 'error' | 'info'; text: string } | null>(null);
   useEffect(() => { if (data) { setChannel(data.channelId); setEdits(data.edits); setNote(data.note); setTickets(data.tickets); } }, [data]);
+  // Opening this page brings Discord up to date, and says so when that fails
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!data?.behind || tried.current) return;
+    tried.current = true;
+    setMessage({ kind: 'info', text: 'Your store changed. Updating the message in Discord...' });
+    api<{ updated?: boolean }>('/api/admin/shop', { action: 'sync' })
+      .then(r => setMessage(r.updated ? { kind: 'ok', text: 'Your store changed, so the message in Discord was just updated.' } : null))
+      .catch(e => setMessage({ kind: 'error', text: `The message in Discord is out of date and could not be updated. ${(e as Error).message}` }));
+  }, [data]);
   if (error) return <Card title="Scripts channel"><Notice kind="error">{error}</Notice></Card>;
   if (!data) return <Card title="Scripts channel"><Loading /></Card>;
 
@@ -45,7 +55,7 @@ export function ScriptsChannel({ channels, reviewsChannel }: { channels: OptionG
     <Card title="Scripts channel">
       <div className="grid xl:grid-cols-2 gap-8 items-start">
         <div className="space-y-5 min-w-0">
-          <p className="text-sm text-neutral-400 leading-relaxed">Every script in one Discord message. People pick one from a menu and get its picture, price, video and buy button, and only they see it. New scripts, new prices and sales show up within about 15 minutes.</p>
+          <p className="text-sm text-neutral-400 leading-relaxed">Every script in one Discord message. People pick one from a menu and get its picture, price, video and buy button, and only they see it. New scripts, new prices and sales show up by themselves within a few minutes of someone visiting your website.</p>
           <Field label="The message goes in"><Select label="Scripts channel" value={channel} onChange={setChannel} placeholder="Choose a channel" groups={channels} /></Field>
           {channel && channel === reviewsChannel && <Notice kind="info">That is your reviews channel. The scripts message would move up every time someone leaves a review, so a channel of its own works better.</Notice>}
 

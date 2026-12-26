@@ -130,7 +130,8 @@ export async function getWebstore(): Promise<WebstoreInfo | null> {
 }
 
 // Fetch all categories with packages
-export async function getCategories(): Promise<TebexCategory[]> {
+/** `fresh` skips the 30 second copy, which can be older when nobody visited for a while. */
+export async function getCategories(fresh = false): Promise<TebexCategory[]> {
   if (!PUBLIC_TOKEN) {
     console.error('[Tebex] No public token configured');
     return [];
@@ -138,7 +139,7 @@ export async function getCategories(): Promise<TebexCategory[]> {
 
   try {
     const response = await fetch(`${TEBEX_API_BASE}/accounts/${PUBLIC_TOKEN}/categories?includePackages=1`, {
-      next: { revalidate: 30 },
+      ...(fresh ? { cache: 'no-store' as const } : { next: { revalidate: 30 } }),
       signal: AbortSignal.timeout(10_000),
     });
 
