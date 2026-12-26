@@ -8,13 +8,13 @@ export interface EmbedDraft {
   thumbnail: string; image: string; footer: string; footerIcon: string; timestamp: boolean;
 }
 export interface LinkButton { label: string; url: string }
-export interface MessageDraft { content: string; embeds: EmbedDraft[]; buttons: LinkButton[]; ping: boolean; video: string; videoText: string } // video = YouTube link sent right after with this text, so it plays inside Discord
+export interface MessageDraft { content: string; embeds: EmbedDraft[]; buttons: LinkButton[]; ping: boolean; video: string; videoText: string; box: boolean } // video = YouTube link sent right after with this text, so it plays inside Discord
 export interface Emoji { id: string; name: string; animated: boolean }
 
 export const LIMITS = { content: 2000, embeds: 10, total: 6000, title: 256, description: 4096, fields: 25, fieldName: 256, fieldValue: 1024, footer: 2048, author: 256, buttons: 5, button: 80 };
 
 export const newEmbed = (): EmbedDraft => ({ color: '#3b82f6', author: '', authorIcon: '', authorUrl: '', title: '', url: '', description: '', fields: [], thumbnail: '', image: '', footer: '', footerIcon: '', timestamp: false });
-export const newMessage = (): MessageDraft => ({ content: '', embeds: [newEmbed()], buttons: [], ping: false, video: '', videoText: '' });
+export const newMessage = (): MessageDraft => ({ content: '', embeds: [newEmbed()], buttons: [], ping: false, video: '', videoText: '', box: false }); // box = everything in one frame, and the video behind a button that answers privately
 
 const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : '');
 const list = (v: unknown) => (Array.isArray(v) ? v : []);
@@ -28,6 +28,7 @@ export function cleanMessage(input: unknown): MessageDraft {
     ping: m.ping === true,
     video: str(m.video).trim(),
     videoText: str(m.videoText),
+    box: m.box === true,
     buttons: list(m.buttons).slice(0, LIMITS.buttons).map(b => ({ label: str(b?.label), url: str(b?.url).trim() })),
     embeds: list(m.embeds).slice(0, LIMITS.embeds).map(e => ({
       color: color(e?.color),
@@ -96,6 +97,8 @@ export function messageProblems(draft: MessageDraft, emojis: Emoji[] = []): stri
   if (d.video) over('The text above the video', d.videoText, 1500);
   const blank = JSON.stringify(draft).match(/\{\{([^{}"]+)\}\}/);
   if (blank) out.push(`Fill in the part that says {{${blank[1]}}}.`);
+  if (d.box && boxLength(d) > 3900) out.push(`This post is ${boxLength(d) - 3900} characters too long.`);
+  if (d.box && d.video && d.buttons.length >= LIMITS.buttons) out.push('The video needs a button too, so remove one of the link buttons.');
   const total = messageLength(d);
   if (total > LIMITS.total) out.push(`All embeds together are ${total - LIMITS.total} characters too long. Discord allows ${LIMITS.total} per message, so send some of them separately.`);
   return out.map(s => s[0].toUpperCase() + s.slice(1));
@@ -107,10 +110,44 @@ export const buttonIcon = (url: string, emojis: Emoji[]) => {
   return emojis.find(e => e.name === name);
 };
 
+const blockText = (e: EmbedDraft) => [
+  e.title.trim() && `### ${e.url ? `[${e.title.trim()}](${e.url})` : e.title.trim()}`, e.description.trim(),
+  ...e.fields.map(f => `**${f.name}**\n${f.value}`), e.footer.trim() && `-# ${e.footer.trim()}`,
+].filter(Boolean).join('\n');
+const boxLength = (d: MessageDraft) => d.content.length + d.embeds.reduce((n, e) => n + blockText(e).length, 0);
+
+export const V2 = 1 << 15;
+/** One frame with the picture on top, the texts under it, and the video behind a button only the person who presses it sees. */
+function toBox(d: MessageDraft, emojis: Emoji[], icon: (url: string) => object | undefined) {
+  const text = (content: string) => ({ type: 10, content });
+  const videos = videoIds(d.video).flatMap(id => id ?? []);
+  const buttons: object[] = d.buttons.map(b => ({ type: 2, style: 5, label: b.label, url: b.url, ...icon(b.url) }));
+  // Before the last button, which leads to the whole store
+  if (videos.length) buttons.splice(Math.max(0, buttons.length - 1), 0, { type: 2, style: 2, label: d.videoText.trim().slice(0, LIMITS.button) || 'Watch the showcase', custom_id: `showcase:${videos.join(',')}`, ...icon('https://youtu.be/' + videos[0]) });
+  const color = d.embeds.find(e => e.color)?.color;
+  return {
+    flags: V2,
+    allowed_mentions: { parse: d.ping ? ['everyone', 'roles', 'users'] : [] },
+    components: [
+      ...(d.content.trim() ? [text(d.content.trim())] : []),
+      {
+        type: 17, ...(color && { accent_color: parseInt(color.slice(1), 16) }),
+        components: d.embeds.flatMap((e, i) => [
+          ...(i > 0 && blockText(d.embeds[i - 1]) ? [{ type: 14 }] : []),
+          ...(e.image ? [{ type: 12, items: [{ media: { url: e.image } }] }] : []),
+          ...(blockText(e) ? [text(blockText(e))] : []),
+        ]),
+      },
+      ...(buttons.length ? [{ type: 1, components: buttons }] : []),
+    ],
+  };
+}
+
 /** The message the way Discord's API wants it. */
-export function toDiscord(draft: MessageDraft, emojis: Emoji[]) {
+export function toDiscord(draft: MessageDraft, emojis: Emoji[]): Record<string, unknown> {
   const d = withEmojis(draft, emojis);
   const icon = (url: string) => { const e = buttonIcon(url, emojis); return e && { emoji: { id: e.id, name: e.name } }; };
+  if (d.box) return toBox(d, emojis, icon);
   return {
     content: d.content.trim(),
     allowed_mentions: { parse: d.ping ? ['everyone', 'roles', 'users'] : [] },
@@ -131,6 +168,25 @@ export function toDiscord(draft: MessageDraft, emojis: Emoji[]) {
 
 /** The opposite: a message that is already in Discord, opened in the editor. */
 export function fromDiscord(message: any): MessageDraft {
+  if ((Number(message.flags) & V2) !== 0) {
+    const parts = list(message.components);
+    const embeds: Partial<EmbedDraft>[] = [{}];
+    const frame = parts.find((c: any) => c?.type === 17);
+    for (const c of list(frame?.components) as any[]) {
+      if (c?.type === 14) embeds.push({});
+      const last = embeds[embeds.length - 1];
+      if (c?.type === 12) last.image = c.items?.[0]?.media?.url;
+      if (c?.type === 10) last.description = [last.description, c.content].filter(Boolean).join('\n');
+    }
+    if (typeof frame?.accent_color === 'number') embeds[0].color = `#${frame.accent_color.toString(16).padStart(6, '0')}`;
+    const buttons = parts.filter((c: any) => c?.type === 1).flatMap((r: any) => list(r.components));
+    const videos = buttons.find((b: any) => String(b?.custom_id).startsWith('showcase:'));
+    return cleanMessage({
+      box: true, content: list(parts.filter((c: any) => c?.type === 10)).map((c: any) => c.content).join('\n'), embeds,
+      buttons: buttons.filter((b: any) => b?.style === 5),
+      video: videos ? videos.custom_id.slice(9).split(',').map((id: string) => `https://youtu.be/${id}`).join(' ') : '', videoText: videos?.label,
+    });
+  }
   return cleanMessage({
     content: message.content,
     buttons: list(message.components).flatMap((r: any) => list(r?.components)).filter((c: any) => c?.type === 2 && c.style === 5),

@@ -1,10 +1,11 @@
 import 'server-only';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { botIcons } from '@/lib/bot-emojis';
 import { discord } from '@/lib/discord';
 import { cleanMessage, fillEmojis, newEmbed, newMessage, videoIds, youtubeId, type MessageDraft } from '@/lib/message';
 import { SITE_URL } from '@/lib/seo';
-import { dropText, MOST_SCRIPTS } from '@/lib/drop';
-import { miniText, money, safe, shopConfig, shopItems, shortText, videoOf, type ShopItem } from '@/lib/shop';
+import { dropText, LINE_MAX, MOST_SCRIPTS } from '@/lib/drop';
+import { bannerLine, miniText, money, safe, shopConfig, shopItems, shortText, videoOf, type ShopItem } from '@/lib/shop';
 import type { GroupKey } from '@/lib/shop-list';
 import { drawDrop, drawLaunch } from '@/lib/shop-pictures';
 import { channelVideos, videoFor } from '@/lib/youtube';
@@ -22,7 +23,7 @@ export const NO_PING = 'Nobody was notified, because the bot may not mention @ev
 const COLORS: Record<GroupKey, string> = { drugs: '#16a34a', crime: '#dc2626', weapons: '#d97706', police: '#1f66ff', city: '#8b3ffc', tools: '#0891b2', bundles: '#1f66ff' };
 
 /** `video`: links in the same order as the scripts, split by commas. Empty ones are looked up. */
-export interface LaunchOptions { look?: number; video?: string; channel?: string; ping?: boolean; update?: boolean }
+export interface LaunchOptions { look?: number; video?: string; channel?: string; ping?: boolean; update?: boolean; lines?: string[] }
 
 export async function launchItems(fresh = false): Promise<ShopItem[]> {
   const { items } = await shopItems((await shopConfig()).edits, fresh);
@@ -47,22 +48,53 @@ export async function launchVideos(items: ShopItem[]): Promise<Record<number, st
   return Object.fromEntries(items.map(i => [i.id, watch(youtubeId(videoOf(i.pkg) ?? '') ?? videoFor(i.name, videos))]));
 }
 
+/** A picture from the trailer, or null when there is none. YouTube only has the big one for HD videos. */
+async function still(id: string | null): Promise<string | null> {
+  if (!id) return null;
+  for (const size of ['maxresdefault', 'hqdefault']) {
+    const res = await fetch(`https://i.ytimg.com/vi/${id}/${size}.jpg`, { signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (res?.ok) return `data:image/jpeg;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+  }
+  return null;
+}
+
+/** What was typed for a banner. It travels in the picture's address, signed, so nobody else can put words on Flake's banner. */
+export interface Art { videos: (string | null)[]; lines: string[] }
+function sign(text: string): string {
+  const secret = process.env.ADMIN_SESSION_SECRET || process.env.DISCORD_CLIENT_SECRET || process.env.DISCORD_BOT_TOKEN;
+  if (!secret) throw new Error('No secret to sign the banner with.');
+  return createHmac('sha256', secret).update(`launch-banner:${text}`).digest('base64url').slice(0, 32);
+}
+export function readArt(ids: string, art: string | null, key: string | null): Art | undefined {
+  if (!art || !key || art.length > 1500) return undefined;
+  const good = Buffer.from(sign(`${ids}:${art}`)), given = Buffer.from(key);
+  if (good.length !== given.length || !timingSafeEqual(good, given)) return undefined;
+  return JSON.parse(Buffer.from(art, 'base64url').toString()) as Art;
+}
+
 /** The picture on top. `video` decides whether it says to watch it. Null when there is no such script or look. */
-export async function launchPicture(ids: number[], look: number, video: boolean): Promise<Buffer | null> {
-  const found = look >= 0 && look <= UPDATE ? await findItems(ids) : null;
+export async function launchPicture(wanted: number[], look: number, video: boolean, art?: Art): Promise<{ png: Buffer; done: boolean } | null> {
+  const found = look >= 0 && look <= UPDATE ? await findItems(wanted) : null;
   if (!found) return null;
   const { items } = found;
   if (items.length > 1) {
-    return drawDrop({
-      look, video, headline: `${items.length} ${['just dropped', 'out now', 'new scripts'][look] ?? 'new updates'}`,
-      items: items.map(i => ({ name: i.name, icon: i.icon, color: COLORS[i.group], price: look === UPDATE ? '' : money(i.amount, i.currency) })),
-    });
+    const own = await launchVideos(items);
+    const ids = items.map((i, n) => art?.videos[n] ?? youtubeId(own[i.id]));
+    const photos = await Promise.all(ids.map(still));
+    const png = await drawDrop(items.map((i, n) => ({
+      name: i.name, icon: i.icon, color: COLORS[i.group], price: money(i.amount, i.currency),
+      line: (art?.lines[n] ?? bannerLine(i.pkg.description, LINE_MAX)).slice(0, LINE_MAX),
+      photo: photos[n],
+    })));
+    // YouTube didn't answer for one of them: this version must not be kept
+    return { png, done: ids.every((id, n) => !id || !!photos[n]) };
   }
   const [item] = items;
-  return drawLaunch({
+  const png = await drawLaunch({
     look, headline: look === UPDATE ? 'New update' : LOOKS[look], name: item.name, icon: item.icon, color: COLORS[item.group],
     price: look === UPDATE ? '' : money(item.amount, item.currency), before: look !== UPDATE && item.amount < item.before ? money(item.before, item.currency) : '', video,
   });
+  return { png, done: true };
 }
 
 /** What stands above the video. The emoji is the bot's own play button. */
@@ -102,34 +134,36 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
 
   const total = items.reduce((n, i) => n + i.amount, 0);
   const several = items.length > 1;
-  const both = items.length === 2 ? 'both' : `all ${items.length}`;
-  const buy = several ? 'Buy' : `Buy for ${price}`;
   const pay = {
-    ...newEmbed(), color: '#0fc75a', title: `Get ${several ? both : 'it'} for ${money(total, item.currency)}`,
+    ...newEmbed(), color: '#0fc75a', title: `Get it for ${price}`,
     fields: [
       { name: 'On the website', value: fill(`${icon('flake_card')}Card\n${icon('flake_cash')}Cash App`), inline: true },
       { name: 'In a ticket', value: fill(`${icon('flake_cash')}Cash App\n${icon('flake_phonepay')}Apple Pay\n${icon('flake_crypto')}Crypto`), inline: true },
-      { name: 'How to buy', value: `Press **${buy}** below${several ? '. You can put them in one cart, and they\'re' : ' and it\'s'} in your Cfx.re account within minutes.${tickets ? `\nPaying in a ticket? Open one in <#${tickets}>` : ''}`, inline: false },
+      { name: 'How to buy', value: `Press **Buy for ${price}** below and it's in your Cfx.re account within minutes.${tickets ? `\nPaying in a ticket? Open one in <#${tickets}>` : ''}`, inline: false },
     ],
   };
 
   if (several) {
-    // One message for all of them: one picture, one text, one payment box, and the videos together
+    // One message with one frame: the banner, a line about each script, how to pay, and the videos behind a button
     const clean = (i: ShopItem) => i.fullName.replace(/\s*\([^)]*\)/g, '').trim();
-    const shop = { label: 'All scripts', url: `${SITE_URL}/scripts` };
-    const watchable = items.length === 2 ? items.flatMap((i, n) => (links[n] ? [{ label: `Watch ${i.name}`, url: links[n] }] : [])) : [];
     const found = links.filter(Boolean);
+    const art = Buffer.from(JSON.stringify({
+      videos: links.map(youtubeId), lines: items.map((i, n) => (o.lines?.[n]?.trim() || bannerLine(i.pkg.description, LINE_MAX)).slice(0, LINE_MAX)),
+    } satisfies Art)).toString('base64url');
+    const key = ids.join('-');
     return {
       look, name: items.map(i => i.fullName).join(' and '),
       draft: cleanMessage({
-        ...newMessage(),
-        content: o.update ? '' : '||@everyone||', ping: !o.update && o.ping !== false,
-        embeds: [banner, {
-          ...newEmbed(), color, url: shop.url, title: `${items.length} new scripts just dropped`,
-          description: dropText(items.map(i => ({ name: clean(i), page: pageOf(i), price: money(i.amount, i.currency), mini: miniText(i.pkg.description) }))),
-        }, ...(total > 0 ? [pay] : [])],
-        buttons: [...items.map(i => ({ label: i.amount > 0 ? `Buy ${i.name}` : `Get ${i.name} free`, url: pageOf(i) })), ...watchable, shop],
-        video: found.join(' '), videoText: found.length ? `### :flake_youtube: Watch the ${found.length > 1 ? 'showcases' : `${clean(items[links.findIndex(Boolean)])} showcase`}` : '',
+        ...newMessage(), box: true, content: '||@everyone||', ping: o.ping !== false,
+        embeds: [
+          { ...newEmbed(), color: '#1f66ff', image: `${SITE_URL}/api/launch-picture/${key}?a=${art}&k=${sign(`${key}:${art}`)}&v=${stamp}`, description: dropText(items.map(i => ({ name: clean(i), page: pageOf(i), price: money(i.amount, i.currency), mini: miniText(i.pkg.description) }))) },
+          ...(total > 0 ? [{
+            ...newEmbed(), color: '',
+            description: fill(`**Pay with** ${icon('flake_card')}Card  ${icon('flake_cash')}Cash App  ${icon('flake_phonepay')}Apple Pay  ${icon('flake_crypto')}Crypto`) + (tickets ? `\n-# For Apple Pay and crypto, open a ticket in <#${tickets}>` : ''),
+          }] : []),
+        ],
+        buttons: [...items.map(i => ({ label: i.amount > 0 ? `Buy ${i.name}` : `Get ${i.name} free`, url: pageOf(i) })), { label: 'All scripts', url: `${SITE_URL}/scripts` }],
+        video: found.join(' '), videoText: found.length > 1 ? 'Watch the showcases' : 'Watch the showcase',
       }),
     };
   }
@@ -150,6 +184,16 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
       videoText: video ? showcaseText(item) : '',
     }),
   };
+}
+
+/** The answer to the showcase button: every video with its script's name, for the person who pressed it. */
+export async function showcases(ids: string[]): Promise<string> {
+  const items = await launchItems().catch(() => []);
+  const own = await launchVideos(items).catch(() => ({} as Record<number, string>));
+  return ids.map(id => {
+    const item = items.find(i => own[i.id] === watch(id));
+    return `${item ? `### ${item.fullName.replace(/\s*\([^)]*\)/g, '').trim()}\n` : ''}${watch(id)}`;
+  }).join('\n');
 }
 
 /** Sent as its own message, because Discord only plays a video from a plain link. */

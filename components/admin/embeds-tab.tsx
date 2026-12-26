@@ -7,7 +7,7 @@ import {
   cleanMessage, copyPrompt, LIMITS, messageLength, messageProblems, newEmbed, newMessage, readCopy,
   type EmbedDraft, type Emoji, type MessageDraft,
 } from '@/lib/message';
-import { dropText, MOST_SCRIPTS } from '@/lib/drop';
+import { dropText, LINE_MAX, MOST_SCRIPTS } from '@/lib/drop';
 import { TEMPLATES, type TemplateInfo } from '@/lib/templates';
 import { channelOptions, type BotData } from './discord-tab';
 import { emojiUrl, MessagePreview, type Names, type Role } from './discord-message';
@@ -102,10 +102,10 @@ export function EmbedSender() {
           <span className="text-xs text-neutral-500">{draft.embeds.length} of {LIMITS.embeds} embeds, {messageLength(draft).toLocaleString()} of {LIMITS.total.toLocaleString()} characters</span>
         </div>
 
-        <Card title="Video under the message">
+        <Card title={draft.box ? 'Videos behind the button' : 'Video under the message'}>
           <input aria-label="YouTube link" className={inputClass} placeholder="YouTube link (optional)" value={draft.video} onChange={e => set({ video: e.target.value.trimStart() })} />
-          {draft.video && <div className="mt-3"><TextBox label="Text above the video" max={1500} value={draft.videoText} onChange={videoText => set({ videoText })} emojis={emojis} placeholder="Watch the showcase" /></div>}
-          <p className="text-xs text-neutral-500 mt-1.5">Sent as its own message right after this one, so people can play it inside Discord.</p>
+          {draft.video && <div className="mt-3"><TextBox label={draft.box ? 'Text on the button' : 'Text above the video'} max={draft.box ? LIMITS.button : 1500} value={draft.videoText} onChange={videoText => set({ videoText })} emojis={emojis} placeholder="Watch the showcase" /></div>}
+          <p className="text-xs text-neutral-500 mt-1.5">{draft.box ? 'Shown only to the person who presses the button. Put a space between two links.' : 'Sent as its own message right after this one, so people can play it inside Discord.'}</p>
         </Card>
 
         <Card title="Link buttons">
@@ -315,13 +315,14 @@ function PictureInput({ label, hint, value, onChange }: { label: string; hint?: 
 
 const BANNERS = ['Just dropped', 'Out now', 'New script'];
 
-interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { look: number; items: { id: number; name: string; price: string; video: string; short: string; mini: string }[] }
+interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { look: number; items: { id: number; name: string; price: string; video: string; short: string; mini: string; line: string }[] }
 
 function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo['channels']; channelGroups: ReturnType<typeof channelOptions>; onDone: (draft: MessageDraft, name: string) => void }) {
   const { data, error } = useLoad<Scripts>('/api/admin/launch');
   const [kind, setKind] = useState<'' | 'new' | 'update'>('');
   const [scripts, setScripts] = useState<string[]>(['']);
   const [picked, setLook] = useState('');
+  const [lines, setLines] = useState<Record<string, string>>({});
   const [videos, setVideos] = useState<string[]>(['']);
   const [text, setText] = useState('');
   const [channel, setChannel] = useState('');
@@ -346,6 +347,7 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
     setBusy(true); setProblem('');
     try {
       const q = new URLSearchParams({ id: script, look, video: scripts.flatMap((id, i) => (id ? [videos[i]] : [])).join(','), channel: several ? '' : channel, update: kind === 'update' ? '1' : '' });
+      if (several) for (const i of chosen(ids)) q.append('line', lines[i.id] ?? i.line);
       const r = await api<{ draft: MessageDraft; name: string }>(`/api/admin/launch?${q}`);
       const draft = cleanMessage(r.draft);
       const short = write(ids);
@@ -376,12 +378,13 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
                 {n > 0 && <IconButton label={`Remove script ${n + 1}`} onClick={() => change(scripts.filter((_, i) => i !== n))}><X className="w-4 h-4" /></IconButton>}
               </div>
               {id && <input aria-label={n ? `Video link ${n + 1}` : 'Video link'} className={inputClass} placeholder="YouTube link of the video" value={videos[n] ?? ''} onChange={e => setVideos(scripts.map((_, i) => (i === n ? e.target.value.trim() : videos[i] ?? '')))} />}
+              {id && several && kind === 'new' && <input aria-label={`Line on the banner ${n + 1}`} className={inputClass} maxLength={LINE_MAX} placeholder="A few words for the banner" value={lines[id] ?? chosen([id])[0]?.line ?? ''} onChange={e => setLines({ ...lines, [id]: e.target.value })} />}
               {id && !videos[n] && <p className="text-xs text-neutral-500">No video with this name on your channel yet. Paste the link.</p>}
             </div>
           ))}
           {kind === 'new' && ids.length === scripts.length && scripts.length < MOST_SCRIPTS && <Button onClick={() => { setVideos([...videos, '']); setScripts([...scripts, '']); }}><Plus className="w-4 h-4" /> Add another script to this post</Button>}
           {kind === 'new' && script && <TextBox label="Short description" lines={9} max={3500} value={text} onChange={setText} hint="The main things from your store. Change it if you want." />}
-          {kind === 'new' && script && (
+          {kind === 'new' && script && !several && (
             <div role="radiogroup" aria-label="Banner">
               <p className="text-sm font-medium text-neutral-300 mb-1.5">Banner</p>
               <div className="grid grid-cols-3 gap-3">

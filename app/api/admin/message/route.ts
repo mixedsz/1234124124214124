@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     const wantsPing = b.action === 'send' && draft.ping && /@(everyone|here)\b/.test(draft.content);
     const notes = [
       wantsPing && !sent.mention_everyone && NO_PING,
-      b.action === 'send' && draft.video && !(await sendVideo(b.channelId, draft.video, fillEmojis(draft.videoText, emojis))) && 'The video could not be sent under it.',
+      b.action === 'send' && !draft.box && draft.video && !(await sendVideo(b.channelId, draft.video, fillEmojis(draft.videoText, emojis))) && 'The video could not be sent under it.',
     ].filter(Boolean);
     return NextResponse.json({ warning: notes.join(' ') || undefined, messageId: sent.id, link: `https://discord.com/channels/${guild_id}/${b.channelId}/${sent.id}` });
   } catch (err) {

@@ -156,45 +156,28 @@ export async function drawLaunch(p: LaunchPicture): Promise<Buffer> {
     </div>, w, h, fonts);
 }
 
-export interface DropPicture { look: number; headline: string; video: boolean; items: { name: string; icon: IconName; color: string; price: string }[] }
+export interface DropPicture { name: string; line: string; icon: IconName; color: string; price: string; photo: string | null }
 
-/** The same, for two or three scripts next to each other. */
-export async function drawDrop(p: DropPicture): Promise<Buffer> {
-  const { fonts, sky, logo } = await loadAssets();
-  const w = 1200, h = 560, bar = 92, top = h - bar, n = p.items.length, col = w / n, lean = 55, dark = '#0a0e1a';
-  // Every other part has the script's color, so two of the same kind still look apart
-  const filled = (i: number) => (p.look === 1 ? i % 2 === 0 : i % 2 === 1);
-  const parts = p.items.map((x, i) => `<path d="M${i ? i * col + lean : 0} 0H${i === n - 1 ? w : (i + 1) * col + lean}L${i === n - 1 ? w : (i + 1) * col - lean} ${top}H${i ? i * col - lean : 0}Z" fill="${filled(i) ? x.color : dark}" fill-opacity="${p.look === 2 && !filled(i) ? 0 : 1}"/>`).join('');
-  const back = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${top}">${parts}</svg>`;
-  const room = col - 145;
-  // One size for all of them: the biggest where every name fits on its lines
-  const wrap = (name: string, s: number) => name.split(' ').reduce((l: string[], x) => { const last = l[l.length - 1]; const next = `${last} ${x}`; if (last !== undefined && widthOf(next) * 1.24 * s <= room) l[l.length - 1] = next; else l.push(x); return l; }, []);
-  const fits = (s: number) => p.items.every(x => { const l = wrap(x.name, s); return l.length <= (n === 2 ? 2 : 3) && l.every(t => widthOf(t) * 1.24 * s <= room); });
-  let size = n === 2 ? 66 : 46;
-  while (size > 26 && !fits(size)) size -= 2;
-  const Step = ({ icon, text }: { icon: IconName; text: string }) => (
-    <div style={{ display: 'flex', alignItems: 'center' }}><Icon name={icon} size={42} color="#1f57f5" /><div style={{ display: 'flex', marginLeft: 16, fontWeight: 600, fontSize: 34, color: dark }}>{text}</div></div>
-  );
+/** Two or three scripts under each other, each fading into its own gameplay. */
+export async function drawDrop(items: DropPicture[]): Promise<Buffer> {
+  const { fonts } = await loadAssets();
+  const w = 1200, gap = 8, row = items.length === 2 ? 276 : 220, h = items.length * row + (items.length - 1) * gap, dark = '#0a0e1a';
+  const size = Math.min(items.length === 2 ? 62 : 54, ...items.map(i => 640 / (widthOf(i.name) * 1.24)));
+  const pw = 820, ph = Math.round(pw * 9 / 16);
   return draw(
-    <div style={{ width: w, height: h, display: 'flex', position: 'relative', fontFamily: 'Archivo', color: '#fff', backgroundColor: dark }}>
-      {p.look === 2 && <img src={sky} width={w} height={500} style={{ position: 'absolute', left: 0, top: 0, opacity: 0.75 }} />}
-      <img src={`data:image/svg+xml;base64,${Buffer.from(back).toString('base64')}`} width={w} height={top} style={{ position: 'absolute', left: 0, top: 0 }} />
-      {p.items.map((x, i) => (
-        <div key={i} style={{ position: 'absolute', left: i * col + (i ? 72 : 56), top: 116, width: room + 20, height: top - 130, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <Icon name={x.icon} size={n === 2 ? 92 : 76} />
-          <div style={{ display: 'flex', flexDirection: 'column', marginTop: 18 }}>
-            {wrap(x.name, size).map((l, k) => <div key={k} style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, letterSpacing: -1, fontSize: size, lineHeight: 1.04, whiteSpace: 'nowrap' }}>{l}</div>)}
+    <div style={{ width: w, height: h, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: 'Archivo', color: '#fff', backgroundColor: '#fff' }}>
+      {items.map((x, i) => (
+        <div key={i} style={{ width: w, height: row, display: 'flex', position: 'relative', overflow: 'hidden', backgroundColor: dark }}>
+          {x.photo
+            ? <img src={x.photo} width={pw} height={ph} style={{ position: 'absolute', left: w - pw, top: -Math.round((ph - row) * 0.38), objectFit: 'cover' }} />
+            : <div style={{ position: 'absolute', left: w - 460, top: 0, width: 460, height: row, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: x.color }}><Icon name={x.icon} size={150} /></div>}
+          {x.photo && <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: row, display: 'flex', backgroundImage: `linear-gradient(90deg, ${dark} 0%, ${dark} 36%, rgba(10,14,26,0) 76%)` }} />}
+          <div style={{ position: 'absolute', left: 44, top: 0, height: row, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, letterSpacing: -1.5, fontSize: size, lineHeight: 1.05, whiteSpace: 'nowrap' }}>{x.name}</div>
+            {x.line && <div style={{ display: 'flex', marginTop: 10, fontWeight: 500, fontSize: 30, color: '#c9d3e8', whiteSpace: 'nowrap' }}>{x.line}</div>}
+            <div style={{ display: 'flex', marginTop: 12, fontFamily: 'Wide', fontWeight: 800, fontSize: 40 }}>{x.price}</div>
           </div>
-          {x.price && <div style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, fontSize: n === 2 ? 46 : 38, marginTop: 12 }}>{x.price}</div>}
         </div>
       ))}
-      <div style={{ position: 'absolute', left: 56, top: 38, display: 'flex', alignItems: 'center', height: 60, padding: '0 22px 0 16px', borderRadius: 10, backgroundColor: '#fff', color: dark, fontWeight: 600, fontSize: 32 }}>
-        <img src={logo} width={49} height={36} style={{ marginRight: 14 }} />{p.headline}
-      </div>
-      <div style={{ position: 'absolute', left: 0, top, width: w, height: bar, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 60px', backgroundColor: '#fff' }}>
-        {p.video && <Step icon="player-play" text={n > 1 ? 'Watch the videos below' : 'Watch the video below'} />}
-        <Step icon="shopping-cart" text="Buy them below" />
-        {!p.video && <div style={{ display: 'flex', fontWeight: 600, fontSize: 32, color: dark }}>flakedev.com</div>}
-      </div>
     </div>, w, h, fonts);
 }

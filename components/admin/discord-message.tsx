@@ -115,6 +115,29 @@ function Embed({ e, names }: { e: EmbedDraft; names: Names }) {
   );
 }
 
+/** Everything in one frame, with lines between the parts. */
+function Box({ draft, names }: { draft: MessageDraft; names: Names }) {
+  return (
+    <div className="mt-1.5 rounded-lg bg-[#2b2d31] border border-[#3f4147] border-l-4 p-3 max-w-[560px] text-sm leading-[1.4]" style={{ borderLeftColor: draft.embeds.find(e => e.color)?.color || '#3f4147' }}>
+      {draft.embeds.map((e, i) => (
+        <div key={i} className={i ? 'border-t border-[#3f4147] mt-3 pt-3' : ''}>
+          <Picture src={e.image} className="w-full rounded mb-2" />
+          {e.title.trim() && <div className={`font-semibold text-base ${e.url ? 'text-[#00a8fc]' : 'text-white'}`}><DiscordText text={e.title} names={names} /></div>}
+          <div className="break-words"><DiscordText text={e.description} names={names} /></div>
+          {e.fields.map((f, k) => <div key={k}><b className="text-white">{f.name}</b><DiscordText text={f.value} names={names} /></div>)}
+          {e.footer.trim() && <p className="text-xs text-[#949ba4]">{e.footer}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function shownButtons(d: MessageDraft): { label: string; url: string; answers?: boolean }[] {
+  const all: { label: string; url: string; answers?: boolean }[] = [...d.buttons];
+  if (d.box && d.video) all.splice(Math.max(0, all.length - 1), 0, { label: d.videoText.trim() || 'Watch the showcase', url: d.video.split(' ')[0], answers: true });
+  return all;
+}
+
 /** How the message will look in Discord's dark theme. */
 export function MessagePreview({ draft, name, names = {}, children }: { draft: MessageDraft; name: string; names?: Names; children?: ReactNode }) {
   return (
@@ -124,14 +147,14 @@ export function MessagePreview({ draft, name, names = {}, children }: { draft: M
         <div className="min-w-0 flex-1">
           <p className="text-sm text-white font-medium">{name} <span className="bg-[#5865f2] text-white text-[10px] font-semibold px-1 py-0.5 rounded ml-1">APP</span></p>
           {draft.content.trim() && <div className="mt-0.5 leading-[1.4] break-words"><DiscordText text={draft.content} names={names} /></div>}
-          {draft.embeds.map((e, i) => <Embed key={i} e={e} names={names} />)}
-          {draft.buttons.length > 0 && (
+          {draft.box ? <Box draft={draft} names={names} /> : draft.embeds.map((e, i) => <Embed key={i} e={e} names={names} />)}
+          {(draft.buttons.length > 0 || (draft.box && draft.video)) && (
             <div className="flex flex-wrap gap-2 mt-2">
-              {draft.buttons.map((b, i) => <span key={i} className="inline-flex items-center gap-2 bg-[#4e5058] text-white text-sm font-medium px-4 py-2 rounded">{(e => e && <img src={emojiUrl(e)} alt="" className="w-5 h-5 object-contain" />)(buttonIcon(b.url, names.emojis ?? []))}{b.label || 'Button'} <ExternalLink className="w-3.5 h-3.5" /></span>)}
+              {shownButtons(draft).map((b, i) => <span key={i} className="inline-flex items-center gap-2 bg-[#4e5058] text-white text-sm font-medium px-4 py-2 rounded">{(e => e && <img src={emojiUrl(e)} alt="" className="w-5 h-5 object-contain" />)(buttonIcon(b.url, names.emojis ?? []))}{b.label || 'Button'} {!b.answers && <ExternalLink className="w-3.5 h-3.5" />}</span>)}
             </div>
           )}
           {children}
-          {videoIds(draft.video).some(Boolean) && (
+          {!draft.box && videoIds(draft.video).some(Boolean) && (
             <div className="mt-4">
               {draft.videoText.trim() && <DiscordText text={draft.videoText} names={names} />}
               {videoIds(draft.video).map((id, i) => id && <p key={i} className="text-[#00a8fc] break-all">https://www.youtube.com/watch?v={id}</p>)}

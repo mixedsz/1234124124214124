@@ -5,8 +5,8 @@ import {
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
-import { scriptChoices, textOf } from '@/lib/launch';
-import { launchPreview, launchTextForm, nextLook, postLaunch, unpack, type ShownEmbed } from '@/lib/launch-command';
+import { scriptChoices, showcases } from '@/lib/launch';
+import { boxed, isBox, launchPreview, launchTextForm, nextLook, postLaunch, shownText, unpack } from '@/lib/launch-command';
 import { youtubeId } from '@/lib/message';
 import { sendShop, shopCard, syncShopSoon } from '@/lib/shop';
 import { extractVideoId, writeShowcaseVideo } from '@/lib/showcase-video';
@@ -21,7 +21,7 @@ interface Interaction {
   application_id: string;
   channel_id?: string;
   app_permissions?: string;
-  message?: { embeds?: ShownEmbed[] };
+  message?: Parameters<typeof shownText>[0];
   user?: DiscordUser;
   member?: { user: DiscordUser; permissions: string };
   data?: { name?: string; custom_id?: string; values?: string[]; components?: Field[]; options?: { name: string; value: string | boolean; focused?: boolean }[] };
@@ -40,20 +40,21 @@ function readFields(components: Field[] = [], out: Record<string, string> = {}):
 }
 
 // Discord wants an answer within 3 seconds, so reply "thinking..." and finish afterwards.
-function later(i: Interaction, work: () => Promise<string | { content?: string; embeds?: unknown[]; components?: unknown[] }>, update = false) {
+function later(i: Interaction, work: () => Promise<string | { content?: string; embeds?: unknown[]; components?: unknown[]; flags?: number }>, update: false | 'normal' | 'box' = false) {
   after(async () => {
     const answer = await work().catch(err => {
       console.error('[Discord interaction]', err);
       return '❌ Something went wrong and nothing was saved. Please try again in a moment.';
     });
     await discord('PATCH', `/webhooks/${i.application_id}/${i.token}/messages/@original`, {
-      ...(typeof answer === 'string' ? { content: answer } : answer),
+      ...(update === 'box' && (typeof answer === 'string' || answer.content) ? boxed(typeof answer === 'string' ? answer : answer.content!) : typeof answer === 'string' ? { content: answer } : answer),
       allowed_mentions: { parse: [] },
     })
       .catch(err => console.error('[Discord reply]', err));
     await sweepChannel().catch(err => console.error('[Discord sweep]', err));
   });
   // Changing the message that was clicked: take its buttons away at once, so nothing can be pressed twice
+  if (update === 'box') return NextResponse.json({ type: 7, data: boxed('⏳ One moment…') });
   if (update) return NextResponse.json({ type: 7, data: { content: '⏳ One moment…', embeds: [], components: [] } });
   return NextResponse.json({ type: 5, data: { flags: EPHEMERAL } });
 }
@@ -96,13 +97,21 @@ export async function POST(req: NextRequest) {
     const [kind, id] = (i.data?.custom_id ?? '').split(':');
     if (kind === 'shop_pick') return showScript(i, Number(i.data?.values?.[0]), false);
     if (kind === 'shop_next') return showScript(i, Number(id), true);
+    // The videos of a launch, only for the person who pressed the button
+    if (kind === 'showcase') {
+      const videos = (id ?? '').split(',').filter(v => /^[\w-]{11}$/.test(v)).slice(0, 3);
+      const links = videos.map(v => `https://www.youtube.com/watch?v=${v}`).join('\n');
+      const text = await Promise.race([showcases(videos).catch(() => links), new Promise<string>(done => setTimeout(done, 1800, links))]);
+      return say(text || 'That video is gone.');
+    }
     if (kind.startsWith('launch_')) {
       const launch = unpack((i.data?.custom_id ?? '').split(':').slice(1));
       if (!isAdmin(i) || !launch) return say('❌ Only server administrators can use this.');
-      const shown = textOf(i.message?.embeds);
+      const shown = shownText(i.message);
+      const how = isBox(launch) ? 'box' : 'normal';
       if (kind === 'launch_text') return NextResponse.json(launchTextForm(launch, shown ?? {}));
-      if (kind === 'launch_look') return later(i, async () => launchPreview(nextLook(launch), mayPing(i), shown), true);
-      if (kind === 'launch_post') return later(i, () => postLaunch(launch, shown), true);
+      if (kind === 'launch_look') return later(i, async () => launchPreview(nextLook(launch), mayPing(i), shown), how);
+      if (kind === 'launch_post') return later(i, () => postLaunch(launch, shown), how);
     }
   }
 
@@ -119,7 +128,7 @@ export async function POST(req: NextRequest) {
     const launch = unpack(i.data.custom_id.split(':').slice(1));
     if (!isAdmin(i) || !launch) return say('❌ Only server administrators can use this.');
     const f = readFields(i.data.components);
-    return later(i, () => launchPreview(launch, mayPing(i), { title: f.title?.trim(), description: f.text?.trim() }), true);
+    return later(i, () => launchPreview(launch, mayPing(i), { title: f.title?.trim(), description: f.text?.trim() }), isBox(launch) ? 'box' : 'normal');
   }
 
   // Names that fit what is being typed in /launch
