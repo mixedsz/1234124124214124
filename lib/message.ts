@@ -122,8 +122,7 @@ function toBox(d: MessageDraft, emojis: Emoji[], icon: (url: string) => object |
   const text = (content: string) => ({ type: 10, content });
   const videos = videoIds(d.video).flatMap(id => id ?? []);
   const buttons: object[] = d.buttons.map(b => ({ type: 2, style: 5, label: b.label, url: b.url, ...icon(b.url) }));
-  // Before the last button, which leads to the whole store
-  if (videos.length) buttons.splice(Math.max(0, buttons.length - 1), 0, { type: 2, style: 2, label: d.videoText.trim().slice(0, LIMITS.button) || 'Watch the showcase', custom_id: `showcase:${videos.join(',')}`, ...icon('https://youtu.be/' + videos[0]) });
+  if (videos.length) buttons.push({ type: 2, style: 2, label: d.videoText.trim().slice(0, LIMITS.button) || 'Watch the showcase', custom_id: `showcase:${videos.join(',')}`, ...icon('https://youtu.be/' + videos[0]) });
   const color = d.embeds.find(e => e.color)?.color;
   return {
     flags: V2,

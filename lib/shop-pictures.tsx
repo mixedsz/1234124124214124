@@ -160,12 +160,17 @@ export interface DropPicture { name: string; line: string; icon: IconName; color
 
 /** Two or three scripts under each other, each fading into its own gameplay. */
 export async function drawDrop(items: DropPicture[]): Promise<Buffer> {
-  const { fonts } = await loadAssets();
-  const w = 1200, gap = 8, row = items.length === 2 ? 276 : 220, h = items.length * row + (items.length - 1) * gap, dark = '#0a0e1a';
+  const { fonts, logo } = await loadAssets();
+  const w = 1200, gap = 8, head = 116, row = items.length === 2 ? 264 : 212, h = head + items.length * (row + gap), dark = '#0a0e1a';
   const size = Math.min(items.length === 2 ? 62 : 54, ...items.map(i => 640 / (widthOf(i.name) * 1.24)));
   const pw = 820, ph = Math.round(pw * 9 / 16);
   return draw(
     <div style={{ width: w, height: h, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: 'Archivo', color: '#fff', backgroundColor: '#fff' }}>
+      <div style={{ width: w, height: head, display: 'flex', alignItems: 'center', padding: '0 44px', backgroundColor: '#1f5cff' }}>
+        <div style={{ width: 84, height: 68, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}><img src={logo} width={60} height={44} /></div>
+        <div style={{ display: 'flex', marginLeft: 24, fontFamily: 'Wide', fontWeight: 800, letterSpacing: -1.5, fontSize: 56 }}>{items.length} new scripts</div>
+        <div style={{ display: 'flex', marginLeft: 'auto', fontWeight: 600, fontSize: 36 }}>Out now</div>
+      </div>
       {items.map((x, i) => (
         <div key={i} style={{ width: w, height: row, display: 'flex', position: 'relative', overflow: 'hidden', backgroundColor: dark }}>
           {x.photo

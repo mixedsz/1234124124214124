@@ -134,7 +134,7 @@ function Box({ draft, names }: { draft: MessageDraft; names: Names }) {
 
 function shownButtons(d: MessageDraft): { label: string; url: string; answers?: boolean }[] {
   const all: { label: string; url: string; answers?: boolean }[] = [...d.buttons];
-  if (d.box && d.video) all.splice(Math.max(0, all.length - 1), 0, { label: d.videoText.trim() || 'Watch the showcase', url: d.video.split(' ')[0], answers: true });
+  if (d.box && d.video) all.push({ label: d.videoText.trim() || 'Watch the showcase', url: d.video.split(' ')[0], answers: true });
   return all;
 }
 

@@ -156,7 +156,7 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
       draft: cleanMessage({
         ...newMessage(), box: true, content: '||@everyone||', ping: o.ping !== false,
         embeds: [
-          { ...newEmbed(), color: '#1f66ff', image: `${SITE_URL}/api/launch-picture/${key}?a=${art}&k=${sign(`${key}:${art}`)}&v=${stamp}`, description: dropText(items.map(i => ({ name: clean(i), page: pageOf(i), price: money(i.amount, i.currency), mini: miniText(i.pkg.description) }))) },
+          { ...newEmbed(), color: '#1f66ff', image: `${SITE_URL}/api/launch-picture/${key}?a=${art}&k=${sign(`${key}:${art}`)}&v=2-${stamp}`, description: dropText(items.map(i => ({ name: clean(i), page: pageOf(i), price: money(i.amount, i.currency), mini: miniText(i.pkg.description) }))) },
           ...(total > 0 ? [{
             ...newEmbed(), color: '',
             description: fill(`**Pay with** ${icon('flake_card')}Card  ${icon('flake_cash')}Cash App  ${icon('flake_phonepay')}Apple Pay  ${icon('flake_crypto')}Crypto`) + (tickets ? `\n-# For Apple Pay and crypto, open a ticket in <#${tickets}>` : ''),
