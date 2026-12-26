@@ -96,9 +96,13 @@ export function messageProblems(draft: MessageDraft, emojis: Emoji[] = []): stri
   return out.map(s => s[0].toUpperCase() + s.slice(1));
 }
 
+/** Link buttons get the bot's own icon: a play button for videos, a globe for everything else. */
+export const buttonIcon = (url: string, emojis: Emoji[]) => emojis.find(e => e.name === (youtubeId(url) || /youtube\.com/i.test(url) ? 'flake_youtube' : 'flake_web'));
+
 /** The message the way Discord's API wants it. */
 export function toDiscord(draft: MessageDraft, emojis: Emoji[]) {
   const d = withEmojis(draft, emojis);
+  const icon = (url: string) => { const e = buttonIcon(url, emojis); return e && { emoji: { id: e.id, name: e.name } }; };
   return {
     content: d.content.trim(),
     allowed_mentions: { parse: d.ping ? ['everyone', 'roles', 'users'] : [] },
@@ -113,7 +117,7 @@ export function toDiscord(draft: MessageDraft, emojis: Emoji[]) {
       ...(e.footer.trim() && { footer: { text: e.footer, ...(e.footerIcon && { icon_url: e.footerIcon }) } }),
       ...(e.timestamp && { timestamp: new Date().toISOString() }),
     })),
-    components: d.buttons.length ? [{ type: 1, components: d.buttons.map(b => ({ type: 2, style: 5, label: b.label, url: b.url })) }] : [],
+    components: d.buttons.length ? [{ type: 1, components: d.buttons.map(b => ({ type: 2, style: 5, label: b.label, url: b.url, ...icon(b.url) })) }] : [],
   };
 }
 

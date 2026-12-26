@@ -1,26 +1,26 @@
 import 'server-only';
+import { botIcons } from '@/lib/bot-emojis';
 import { discord } from '@/lib/discord';
-import { cleanMessage, newEmbed, newMessage, youtubeId, type MessageDraft } from '@/lib/message';
+import { cleanMessage, fillEmojis, newEmbed, newMessage, youtubeId, type MessageDraft } from '@/lib/message';
 import { SITE_URL } from '@/lib/seo';
-import { money, safe, shopConfig, shopItems, summary, videoOf, type ShopItem } from '@/lib/shop';
+import { fullText, money, safe, shopConfig, shopItems, videoOf, type ShopItem } from '@/lib/shop';
 import type { GroupKey } from '@/lib/shop-list';
+import { drawLaunch } from '@/lib/shop-pictures';
+import { channelVideos, videoFor } from '@/lib/youtube';
 
-// The post for a new or updated script, written from what is in the store.
+// The post for a new or updated script, written from what is in the store:
+// a picture on top, the product's own description, the ways to pay, and the video under it.
 
-export const LOOKS = ['Full', 'Video', 'Short'] as const;
+export const LOOKS = ['Just dropped', 'Out now', 'New script'] as const;
+const UPDATE = LOOKS.length;
+/** Which embed holds the title and description: the only one with a link on its title. */
+export const textOf = <T extends { url?: string }>(embeds: T[] = []): T | undefined => embeds.find(e => e.url);
 export const NO_PING = 'Nobody was notified, because the bot may not mention @everyone. In Discord, open Server Settings, Roles, the bot\'s role, and turn on "Mention @everyone, @here, and All Roles".';
 
 // Each kind of script has its own color, so two launches in a row don't look the same
-const COLORS: Record<GroupKey, string> = { drugs: '#22c55e', crime: '#ef4444', weapons: '#f59e0b', police: '#3b82f6', city: '#a855f7', tools: '#22d3ee', bundles: '#3b82f6' };
+const COLORS: Record<GroupKey, string> = { drugs: '#16a34a', crime: '#dc2626', weapons: '#d97706', police: '#1f66ff', city: '#8b3ffc', tools: '#0891b2', bundles: '#1f66ff' };
 
 export interface LaunchOptions { look?: number; video?: string; channel?: string; ping?: boolean; update?: boolean }
-
-/** A picture from the trailer. YouTube only has the big one for HD videos. */
-async function still(id: string): Promise<string> {
-  const big = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
-  const ok = await fetch(big, { method: 'HEAD', signal: AbortSignal.timeout(1200) }).then(r => r.ok, () => false);
-  return ok ? big : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-}
 
 export async function launchItems(fresh = false): Promise<ShopItem[]> {
   const { items } = await shopItems((await shopConfig()).edits, fresh);
@@ -28,52 +28,68 @@ export async function launchItems(fresh = false): Promise<ShopItem[]> {
   return [...items].sort((a, b) => b.id - a.id);
 }
 
-/** Null when the script isn't in the store. */
-export async function launchDraft(id: number, o: LaunchOptions = {}): Promise<{ draft: MessageDraft; look: number; name: string } | null> {
+async function findItem(id: number): Promise<{ item: ShopItem; count: number } | null> {
   let items = await launchItems();
   if (!items.some(i => i.id === id)) items = await launchItems(true);
   const item = items.find(i => i.id === id);
-  if (!item) return null;
+  return item ? { item, count: items.length } : null;
+}
 
-  const videoId = youtubeId(o.video ?? '') ?? youtubeId(videoOf(item.pkg) ?? '');
-  const video = videoId ? `https://www.youtube.com/watch?v=${videoId}` : '';
+const watch = (id: string | null) => (id ? `https://www.youtube.com/watch?v=${id}` : '');
+
+/** Every script's video: the one on its Tebex page, or else the one on YouTube with its name in the title. */
+export async function launchVideos(items: ShopItem[]): Promise<Record<number, string>> {
+  const videos = await channelVideos();
+  return Object.fromEntries(items.map(i => [i.id, watch(youtubeId(videoOf(i.pkg) ?? '') ?? videoFor(i.name, videos))]));
+}
+
+/** The picture on top. `video` decides whether it says to watch it. Null when there is no such script or look. */
+export async function launchPicture(id: number, look: number, video: boolean): Promise<Buffer | null> {
+  const found = look >= 0 && look <= UPDATE ? await findItem(id) : null;
+  if (!found) return null;
+  const { item } = found;
+  return drawLaunch({
+    look, headline: look === UPDATE ? 'New update' : LOOKS[look], name: item.name, icon: item.icon, color: COLORS[item.group],
+    price: look === UPDATE ? '' : money(item.amount, item.currency), before: look !== UPDATE && item.amount < item.before ? money(item.before, item.currency) : '', video,
+  });
+}
+
+/** Null when the script isn't in the store. */
+export async function launchDraft(id: number, o: LaunchOptions = {}): Promise<{ draft: MessageDraft; look: number; name: string } | null> {
+  const found = await findItem(id);
+  if (!found) return null;
+  const { item, count } = found;
+  const [{ tickets }, icons, videos] = await Promise.all([shopConfig(), botIcons(), launchVideos([item])]);
+
+  const video = watch(youtubeId(o.video ?? '')) || videos[item.id];
   // Moves on by itself with every script that is added
-  let look = o.look ?? items.length % LOOKS.length;
-  if (LOOKS[look] === 'Video' && !video) look = 0;
-  const kind = LOOKS[look] ?? 'Full';
-
-  const { tickets } = await shopConfig();
-  const { intro, features } = summary(item.pkg.description, true);
+  const look = o.look ?? count % LOOKS.length;
   const price = money(item.amount, item.currency);
-  const shownPrice = `${item.amount < item.before ? `~~${money(item.before, item.currency)}~~ ` : ''}**${price}**`;
   const page = `${SITE_URL}/product/${item.id}`;
-  const list = features.map(f => `- ${f}`).join('\n');
-  const image = videoId ? await still(videoId) : item.pkg.image ?? '';
-  const name = item.name;
+  const color = COLORS[item.group];
+  const icon = (name: string) => (icons.some(e => e.name === name) ? `:${name}: ` : '');
+  const fill = (s: string) => fillEmojis(s, icons);
 
-  const more = [
-    o.channel && `Pictures and details in <#${o.channel}>`,
-    item.amount > 0 && tickets && `Cash App, Apple Pay or crypto? Open a ticket in <#${tickets}>`,
-  ].filter(Boolean).join('\n');
-  const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join('\n\n');
+  // The end of the address changes with what is on the picture, so an old copy is never shown
+  const stamp = encodeURIComponent(`${item.name} ${item.amount} ${item.before}`.replace(/[^\w.]+/g, '-'));
+  const banner = { ...newEmbed(), color, image: `${SITE_URL}/api/launch-picture/${item.id}?look=${o.update ? UPDATE : look}&video=${video ? 1 : 0}&v=${stamp}` };
 
-  const embed = { ...newEmbed(), color: COLORS[item.group], url: page };
-  if (o.update) {
-    embed.title = `${name} just got an update`;
-    embed.description = join('- {{What is new}}\n- {{What was fixed}}', 'Already own it? The update is free. Download it again from your [Cfx.re portal](https://portal.cfx.re/) and restart the script.');
-    embed.image = image;
-  } else if (kind === 'Video') {
-    embed.title = `See ${name} in action`;
-    embed.description = join(intro, shownPrice, more);
-  } else if (kind === 'Short') {
-    embed.title = `Just dropped: ${name}`;
-    embed.description = join(intro.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? intro, `${shownPrice}${more ? `\n${more}` : ''}`);
-    embed.image = image;
-  } else {
-    embed.title = `${name} is out now`;
-    embed.description = join(intro, list, shownPrice, more);
-    embed.image = image;
-  }
+  const details = o.channel ? `\n\nMore pictures and details in <#${o.channel}>` : '';
+  const text = {
+    ...newEmbed(), color, url: page, title: item.fullName,
+    description: o.update
+      ? `### What changed\n- {{What is new}}\n- {{What was fixed}}\n\nAlready own it? The update is free. Download it again from your [Cfx.re portal](https://portal.cfx.re/) and restart the script.${details}`
+      : fullText(item.pkg.description, 3800 - details.length, `[Read the rest on the store page](${page})`) + details,
+  };
+
+  const pay = {
+    ...newEmbed(), color: '#0fc75a', title: `Get it for ${price}`,
+    fields: [
+      { name: 'On the website', value: fill(`${icon('flake_card')}Card\n${icon('flake_cash')}Cash App`), inline: true },
+      { name: 'In a ticket', value: fill(`${icon('flake_cash')}Cash App\n${icon('flake_phonepay')}Apple Pay\n${icon('flake_crypto')}Crypto`), inline: true },
+      { name: 'How to buy', value: `**[Buy it on the website](${page})** and it's in your Cfx.re account within minutes.${tickets ? `\nPaying in a ticket? Open one in <#${tickets}>` : ''}`, inline: false },
+    ],
+  };
 
   return {
     look, name: item.fullName,
@@ -81,13 +97,14 @@ export async function launchDraft(id: number, o: LaunchOptions = {}): Promise<{ 
       ...newMessage(),
       content: o.update ? '' : '||@everyone||',
       ping: !o.update && o.ping !== false,
-      embeds: [embed],
+      // Paying comes before the description, because that can be long
+      embeds: [banner, ...(!o.update && item.amount > 0 ? [pay] : []), text],
       buttons: [
         { label: o.update ? 'See the script' : item.amount <= 0 ? 'Get it free' : `Buy for ${price}`, url: page },
-        ...(video && (o.update || kind !== 'Video') ? [{ label: 'Watch the video', url: video }] : []),
+        ...(video ? [{ label: 'Watch the video', url: video }] : []),
         ...(o.update ? [] : [{ label: 'All scripts', url: `${SITE_URL}/scripts` }]),
       ],
-      video: !o.update && kind === 'Video' ? video : '',
+      video,
     }),
   };
 }
@@ -95,7 +112,7 @@ export async function launchDraft(id: number, o: LaunchOptions = {}): Promise<{ 
 /** Sent as its own message, because Discord only plays a video from a plain link. */
 export async function sendVideo(channelId: string, link: string): Promise<boolean> {
   const id = youtubeId(link);
-  return !!id && discord('POST', `/channels/${channelId}/messages`, { content: `https://www.youtube.com/watch?v=${id}`, allowed_mentions: { parse: [] } })
+  return !!id && discord('POST', `/channels/${channelId}/messages`, { content: watch(id), allowed_mentions: { parse: [] } })
     .then(() => true, err => { console.error('[Launch] Video:', err); return false; });
 }
 

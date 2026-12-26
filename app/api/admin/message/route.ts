@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
+import { botIcons, serverLook } from '@/lib/bot-emojis';
 import { discord, DiscordError, findGuild } from '@/lib/discord';
 import { NO_PING, sendVideo } from '@/lib/launch';
 import { cleanMessage, fromDiscord, messageProblems, toDiscord, type Emoji } from '@/lib/message';
@@ -18,9 +19,8 @@ const explain = (err: unknown) => {
   return `Discord said: ${err.message}`;
 };
 
-const emojisOf = async (guildId: string): Promise<Emoji[]> =>
-  (await discord<{ id: string; name: string; animated?: boolean; available?: boolean }[]>('GET', `/guilds/${guildId}/emojis`))
-    .filter(e => e.available !== false && e.name).map(e => ({ id: e.id, name: e.name, animated: !!e.animated }));
+/** The server's own emojis, and the bot's icons. */
+const emojisOf = async (guildId: string): Promise<Emoji[]> => (await Promise.all([serverLook(guildId).then(g => g.emojis).catch(() => []), botIcons()])).flat();
 
 // GET: the server's emojis and roles, for the picker and the preview
 export async function GET(req: NextRequest) {
@@ -29,14 +29,8 @@ export async function GET(req: NextRequest) {
   try {
     const { guild } = await findGuild(req.nextUrl.searchParams.get('guild'));
     if (!guild) return NextResponse.json({ emojis: [], roles: [], ai: false });
-    const [emojis, roles] = await Promise.all([
-      emojisOf(guild.id),
-      discord<{ id: string; name: string; color: number; position: number }[]>('GET', `/guilds/${guild.id}/roles`),
-    ]);
-    return NextResponse.json({
-      emojis, ai: !!process.env.ANTHROPIC_API_KEY,
-      roles: roles.filter(r => r.id !== guild.id).sort((a, b) => b.position - a.position).map(({ id, name, color }) => ({ id, name, color })),
-    });
+    const [{ emojis, roles }, icons] = await Promise.all([serverLook(guild.id), botIcons()]);
+    return NextResponse.json({ emojis: [...emojis, ...icons], roles, ai: !!process.env.ANTHROPIC_API_KEY });
   } catch (err) {
     return NextResponse.json({ error: explain(err) }, { status: 502 });
   }
@@ -66,7 +60,7 @@ export async function POST(req: NextRequest) {
     if (b.action === 'edit' && !ID.test(b.messageId)) return bad('That message can\'t be edited.');
     const draft = cleanMessage(b.draft);
     const { guild_id } = await discord<{ guild_id: string }>('GET', `/channels/${b.channelId}`);
-    const emojis = await emojisOf(guild_id).catch(() => []);
+    const emojis = await emojisOf(guild_id);
     const problems = messageProblems(draft, emojis);
     if (problems.length) return bad(problems[0]);
     const body = toDiscord(draft, emojis);

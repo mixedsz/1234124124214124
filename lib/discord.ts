@@ -31,7 +31,7 @@ export class DiscordError extends Error {
   constructor(public status: number, public code: number, message: string) { super(message); }
 }
 
-export async function discord<T = Record<string, unknown>>(method: string, path: string, body?: unknown): Promise<T> {
+export async function discord<T = Record<string, unknown>>(method: string, path: string, body?: unknown, tries = 2): Promise<T> {
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) throw new DiscordError(0, 0, 'DISCORD_BOT_TOKEN is not set in Vercel.');
   const files = body instanceof FormData;
@@ -45,6 +45,11 @@ export async function discord<T = Record<string, unknown>>(method: string, path:
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) throw new DiscordError(401, 0, 'Discord did not accept DISCORD_BOT_TOKEN. Copy it again from the Developer Portal (Bot, Reset Token), update it in Vercel and redeploy.');
+  // Asked too often: Discord says how long to wait. The same request is safe to send again, because this one was refused
+  if (res.status === 429 && tries > 0 && Number(data.retry_after) <= 4) {
+    await new Promise(done => setTimeout(done, Number(data.retry_after) * 1000 + 150));
+    return discord<T>(method, path, body, tries - 1);
+  }
   if (!res.ok) throw new DiscordError(res.status, data.code ?? 0, data.message ?? `Discord returned HTTP ${res.status}`);
   return data as T;
 }

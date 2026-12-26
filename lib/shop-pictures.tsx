@@ -37,8 +37,8 @@ async function readAssets() {
 let assets: ReturnType<typeof readAssets> | null = null;
 const loadAssets = () => (assets ??= readAssets().catch(err => { assets = null; throw err; }));
 
-const Icon = ({ name, size }: { name: IconName; size: number }) => createElement('svg', {
-  width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: '#ffffff', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
+const Icon = ({ name, size, color = '#ffffff' }: { name: IconName; size: number; color?: string }) => createElement('svg', {
+  width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
 }, ICONS[name].map((d, i) => createElement('path', { key: i, d })));
 
 async function draw(element: React.ReactElement, width: number, height: number, fonts?: Awaited<ReturnType<typeof readAssets>>['fonts']) {
@@ -108,3 +108,50 @@ export async function drawGroup({ title, count, items }: PictureGroup): Promise<
 
 /** A white line icon on nothing, for the buttons. */
 export const drawIcon = (name: IconName) => draw(<div style={{ width: 96, height: 96, display: 'flex' }}><Icon name={name} size={96} /></div>, 96, 96);
+
+export interface LaunchPicture { look: number; headline: string; name: string; icon: IconName; color: string; price: string; before: string; video: boolean }
+
+/** The picture on top of a launch post. Three designs, and a fourth for updates. */
+export async function drawLaunch(p: LaunchPicture): Promise<Buffer> {
+  const { fonts, sky, logo } = await loadAssets();
+  const w = 1200, h = 560, bar = 92, top = h - bar;
+  const flip = p.look === 1; // the color fills the picture and the panel is dark
+  const wide = { fontFamily: 'Wide', fontWeight: 800 as const, letterSpacing: -2 };
+  // The name gets as big as fits on two lines beside the panel
+  const words = p.name.split(' ');
+  const size = Math.min(104, ...words.map(x => 700 / (widthOf(x) * 1.22)));
+  const lines = (s: number) => words.reduce((l: string[], x) => { const last = l[l.length - 1]; const next = last ? `${last} ${x}` : x; if (last !== undefined && widthOf(next) * 1.22 * s <= 700) l[l.length - 1] = next; else l.push(x); return l; }, []);
+  let fit = Math.floor(size);
+  while (fit > 44 && lines(fit).length > 2) fit -= 2;
+  const panel = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${top}"><path d="M880 0H${w}V${top}H720Z" fill="${flip ? '#0a0e1a' : p.color}"/></svg>`;
+  const Step = ({ icon, text }: { icon: IconName; text: string }) => (
+    <div style={{ display: 'flex', alignItems: 'center' }}><Icon name={icon} size={42} color="#1f57f5" /><div style={{ display: 'flex', marginLeft: 16, fontWeight: 600, fontSize: 34, color: '#0a0e1a' }}>{text}</div></div>
+  );
+  return draw(
+    <div style={{ width: w, height: h, display: 'flex', position: 'relative', fontFamily: 'Archivo', color: '#fff', backgroundColor: flip ? p.color : '#0a0e1a' }}>
+      {p.look === 2 && <img src={sky} width={w} height={500} style={{ position: 'absolute', left: 0, top: 0, opacity: 0.75 }} />}
+      <img src={`data:image/svg+xml;base64,${Buffer.from(panel).toString('base64')}`} width={w} height={top} style={{ position: 'absolute', left: 0, top: 0 }} />
+      <div style={{ position: 'absolute', left: 835, top: 80, display: 'flex' }}><Icon name={p.icon} size={310} /></div>
+      <div style={{ position: 'absolute', left: 60, top: 0, width: 760, height: top, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', height: 60, padding: '0 22px 0 16px', borderRadius: 10, backgroundColor: '#fff', color: '#0a0e1a', fontWeight: 600, fontSize: 32 }}>
+            <img src={logo} width={49} height={36} style={{ marginRight: 14 }} />{p.headline}
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 26 }}>
+          {lines(fit).map((l, i) => <div key={i} style={{ ...wide, display: 'flex', fontSize: fit, lineHeight: 1.02, whiteSpace: 'nowrap' }}>{l}</div>)}
+        </div>
+        {p.price && (
+          <div style={{ display: 'flex', alignItems: 'baseline', marginTop: 24 }}>
+            <div style={{ ...wide, display: 'flex', fontSize: 56 }}>{p.price}</div>
+            {p.before && <div style={{ display: 'flex', marginLeft: 18, fontWeight: 500, fontSize: 36, textDecoration: 'line-through', color: 'rgba(255,255,255,0.65)' }}>{p.before}</div>}
+          </div>
+        )}
+      </div>
+      <div style={{ position: 'absolute', left: 0, top, width: w, height: bar, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 60px', backgroundColor: '#fff' }}>
+        {p.video && <Step icon="player-play" text="Watch the video below" />}
+        <Step icon="shopping-cart" text={!p.price ? 'Free for everyone who owns it' : p.price === 'Free' ? 'Get it free below' : 'Buy it below'} />
+        {!p.video && <div style={{ display: 'flex', fontWeight: 600, fontSize: 32, color: '#0a0e1a' }}>flakedev.com</div>}
+      </div>
+    </div>, w, h, fonts);
+}

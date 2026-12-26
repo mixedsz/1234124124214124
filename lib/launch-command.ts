@@ -1,6 +1,7 @@
 import 'server-only';
 import { discord, DiscordError } from '@/lib/discord';
-import { launchDraft, LOOKS, NO_PING, sendVideo } from '@/lib/launch';
+import { botIcons } from '@/lib/bot-emojis';
+import { launchDraft, LOOKS, NO_PING, sendVideo, textOf } from '@/lib/launch';
 import { LIMITS, toDiscord, type MessageDraft } from '@/lib/message';
 
 // /launch: a private preview with buttons. Everything needed to post it travels in the buttons and in the preview
@@ -16,14 +17,15 @@ export function unpack(parts: string[]): Launch | null {
   return { id: Number(id), look: /^[0-2]$/.test(look) ? Number(look) : undefined, channel, details: ID.test(details) ? details : '', ping: ping === '1', video: /^[\w-]{11}$/.test(video ?? '') ? video : '' };
 }
 
-export interface ShownEmbed { title?: string; description?: string }
+export interface ShownEmbed { url?: string; title?: string; description?: string }
 
 async function build(l: Launch, text?: ShownEmbed): Promise<{ draft: MessageDraft; look: number } | null> {
   const made = await launchDraft(l.id, { look: l.look, video: l.video && `https://youtu.be/${l.video}`, channel: l.details || undefined, ping: l.ping });
   if (!made) return null;
   if (!l.ping) made.draft.content = '';
-  if (text?.title) made.draft.embeds[0].title = text.title.slice(0, LIMITS.title);
-  if (text?.description) made.draft.embeds[0].description = text.description.slice(0, LIMITS.description);
+  const embed = textOf(made.draft.embeds);
+  if (embed && text?.title) embed.title = text.title.slice(0, LIMITS.title);
+  if (embed && text?.description) embed.description = text.description.slice(0, LIMITS.description);
   return made;
 }
 
@@ -34,10 +36,10 @@ export async function launchPreview(l: Launch, mayPing: boolean, text?: ShownEmb
   const made = await build(l, text);
   if (!made) return MISSING;
   const at = pack({ ...l, look: made.look });
-  const { embeds, components } = toDiscord(made.draft, []);
+  const { embeds, components } = toDiscord(made.draft, await botIcons());
   const lines = [
     `**Only you can see this.** It goes to <#${l.channel}> ${l.ping ? 'and notifies everyone' : 'without notifying anyone'}.`,
-    LOOKS[made.look] === 'Video' && 'The video is sent right under it, so people can play it in Discord.',
+    made.draft.video ? `The video is sent right under it: <${made.draft.video}>` : 'No video was found for this script. Use the video option to add one.',
     l.ping && !mayPing && `⚠️ ${NO_PING.replace('Nobody was notified', 'Nobody will be notified')}`,
   ];
   return {
@@ -53,13 +55,7 @@ export async function launchPreview(l: Launch, mayPing: boolean, text?: ShownEmb
   };
 }
 
-/** The next look. "Video" is skipped when there is no video, because it would come back as the first one. */
-export async function nextLook(l: Launch): Promise<Launch> {
-  const now = l.look ?? 0;
-  const next = (now + 1) % LOOKS.length;
-  const made = await launchDraft(l.id, { look: next, video: l.video && `https://youtu.be/${l.video}` });
-  return { ...l, look: made && made.look === now ? (now + 2) % LOOKS.length : next };
-}
+export const nextLook = (l: Launch): Launch => ({ ...l, look: ((l.look ?? 0) + 1) % LOOKS.length });
 
 export const launchTextForm = (l: Launch, text: ShownEmbed) => ({
   type: 9,
@@ -77,7 +73,7 @@ export async function postLaunch(l: Launch, text?: ShownEmbed) {
   const made = await build(l, text);
   if (!made) return MISSING;
   try {
-    const sent = await discord<{ id: string; mention_everyone?: boolean }>('POST', `/channels/${l.channel}/messages`, toDiscord(made.draft, []));
+    const sent = await discord<{ id: string; mention_everyone?: boolean }>('POST', `/channels/${l.channel}/messages`, toDiscord(made.draft, await botIcons()));
     const video = !made.draft.video || await sendVideo(l.channel, made.draft.video);
     return done([
       `✅ Posted in <#${l.channel}>.`,

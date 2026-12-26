@@ -81,7 +81,7 @@ export function EmbedSender() {
           {tool === 'copy' && (extras ? <CopyScreenshot ai={extras.ai} emojis={emojis} onDone={(d, pictures) => fill(d, `Copied from your screenshot. Check it against the original${pictures.length ? `, and add the pictures yourself: ${pictures.join(', ')}` : ''}.`)} /> : <Loading />)}
           {tool === 'open' && <OpenMessage onDone={(d, target) => fill(d, target ? 'Opened. Sending now changes that message.' : 'Copied from that message. Sending posts a new one from your bot.', target)} />}
         </Card>
-        {extrasError && <Notice kind="info">Your server&apos;s emojis could not be loaded: {extrasError}</Notice>}
+        {extrasError && <Notice kind="info">Your server&apos;s emojis could not be loaded right now. Everything else works. Refresh the page in a minute to get them back.</Notice>}
 
         <Card title="Text above the embeds">
           <TextBox label="Message text" hideLabel lines={3} max={LIMITS.content} value={draft.content} onChange={content => set({ content })} emojis={emojis} placeholder="Optional" />
@@ -312,12 +312,12 @@ function PictureInput({ label, hint, value, onChange }: { label: string; hint?: 
 // ── Templates ─────────────────────────────────────────────────────────────────
 
 const LOOK_NAMES = [
-  { value: '0', label: 'Full', hint: 'Picture, features and price' },
-  { value: '1', label: 'Video', hint: 'Short text, with the video playing under it' },
-  { value: '2', label: 'Short', hint: 'One line and a big picture' },
+  { value: '0', label: 'Just dropped', hint: 'Dark, with a colored corner' },
+  { value: '1', label: 'Out now', hint: 'Filled with color' },
+  { value: '2', label: 'New script', hint: 'With the city behind it' },
 ];
 
-interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { items: { id: number; name: string; price: string }[] }
+interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { items: { id: number; name: string; price: string; video: string }[] }
 
 function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo['channels']; channelGroups: ReturnType<typeof channelOptions>; onDone: (draft: MessageDraft, name: string) => void }) {
   const { data, error } = useLoad<Scripts>('/api/admin/launch');
@@ -353,11 +353,12 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
       </div>
       {kind && data && (
         <div className="space-y-4 border-t border-neutral-800 pt-5">
-          <Select label="Script" value={script} onChange={setScript} placeholder="Choose the script" groups={[{ options: data.items.map(i => ({ value: String(i.id), label: i.name, hint: i.price })) }]} />
+          <Select label="Script" value={script} onChange={v => { setScript(v); setVideo(data.items.find(i => String(i.id) === v)?.video ?? ''); }} placeholder="Choose the script" groups={[{ options: data.items.map(i => ({ value: String(i.id), label: i.name, hint: i.price })) }]} />
           <input aria-label="Video link" className={inputClass} placeholder="YouTube link of the video" value={video} onChange={e => setVideo(e.target.value.trim())} />
+          {script && <p className="text-xs text-neutral-500 !mt-1.5">{video ? 'Found on your YouTube channel. Paste another link to change it.' : 'No video with this name on your channel yet. Paste the link.'}</p>}
           {kind === 'new' && (
             <div className="grid sm:grid-cols-2 gap-4">
-              <Select label="Look" value={look} onChange={setLook} placeholder="Look: a different one each time" groups={[{ options: [{ value: '', label: 'A different one each time' }, ...LOOK_NAMES] }]} />
+              <Select label="Look" value={look} onChange={setLook} placeholder="Picture: a different one each time" groups={[{ options: [{ value: '', label: 'A different one each time' }, ...LOOK_NAMES] }]} />
               <Select label="Channel of this script" value={channel} onChange={setChannel} placeholder="Its own channel (optional)" groups={[{ options: [{ value: '', label: 'No channel' }] }, ...channelGroups]} />
             </div>
           )}

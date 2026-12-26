@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
 import { activeOffer } from '@/lib/holiday-sync';
-import { launchDraft, launchItems } from '@/lib/launch';
+import { launchDraft, launchItems, launchVideos } from '@/lib/launch';
 import { money, shopConfig } from '@/lib/shop';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
   try {
     if (!q.has('id')) {
       const [items, offer, config] = await Promise.all([launchItems(true), activeOffer(), shopConfig()]);
-      return NextResponse.json({ items: items.map(i => ({ id: i.id, name: i.fullName, price: money(i.amount, i.currency) })), offer, tickets: config.tickets ?? '' });
+      const videos = await launchVideos(items);
+      return NextResponse.json({ items: items.map(i => ({ video: videos[i.id], id: i.id, name: i.fullName, price: money(i.amount, i.currency) })), offer, tickets: config.tickets ?? '' });
     }
     const channel = q.get('channel') ?? '';
     const look = q.get('look') ?? '';

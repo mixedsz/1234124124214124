@@ -5,7 +5,7 @@ import {
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
-import { scriptChoices } from '@/lib/launch';
+import { scriptChoices, textOf } from '@/lib/launch';
 import { launchPreview, launchTextForm, nextLook, postLaunch, unpack, type ShownEmbed } from '@/lib/launch-command';
 import { youtubeId } from '@/lib/message';
 import { sendShop, shopCard, syncShopSoon } from '@/lib/shop';
@@ -99,9 +99,9 @@ export async function POST(req: NextRequest) {
     if (kind.startsWith('launch_')) {
       const launch = unpack((i.data?.custom_id ?? '').split(':').slice(1));
       if (!isAdmin(i) || !launch) return say('❌ Only server administrators can use this.');
-      const shown = i.message?.embeds?.[0];
+      const shown = textOf(i.message?.embeds);
       if (kind === 'launch_text') return NextResponse.json(launchTextForm(launch, shown ?? {}));
-      if (kind === 'launch_look') return later(i, async () => launchPreview(await nextLook(launch), mayPing(i)), true);
+      if (kind === 'launch_look') return later(i, async () => launchPreview(nextLook(launch), mayPing(i), shown), true);
       if (kind === 'launch_post') return later(i, () => postLaunch(launch, shown), true);
     }
   }

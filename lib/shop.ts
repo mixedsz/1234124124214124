@@ -300,16 +300,40 @@ export const videoOf = (pkg: TebexPackage) => {
 };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+/** The description the way it is on the product page, in Discord's own formatting. */
+export function fullText(raw: string, max: number, more: string): string {
+  const { boxes, text: body } = readBoxes(raw ?? '');
+  const lines = plainLines(body).filter(l => !/youtu\.?be/i.test(l) && !/^\W*(preview|showcase|video)\W*$/i.test(l)).map(l => {
+    if (/^[•*-]\s+/.test(l)) return `- ${l.replace(/^[•*-]\s+/, '').replace(/^([^*:]{2,40}:)(?= )/, '**$1**')}`;
+    const heading = l.match(/^(?:#+\s*)?(?:\*\*)?([^*.!?]{2,40}?):?(?:\*\*)?:?$/)?.[1];
+    return heading && /^(#|\*\*)|:(\*\*)?$/.test(l) ? `### ${heading}` : l;
+  });
+  const needs = boxes.filter(b => b.items.length).map(b => `**${b.title}:** ${b.items.map(i => i.replace(/\s*https?:\/\/\S+/g, '').trim()).join(', ')}`);
+  // No empty lines inside a list or under a heading, one between everything else
+  let out = '', kind = '';
+  for (const l of [...lines, ...needs]) {
+    if (!l) continue;
+    const now = l.startsWith('- ') ? 'list' : l.startsWith('### ') ? 'heading' : 'text';
+    const next = out + (!out ? '' : (now === 'list' && kind !== 'text') || now === 'heading' || kind === 'heading' ? '\n' : '\n\n') + l;
+    if (next.length > max - more.length - 2) return `${out}\n\n${more}`;
+    out = next; kind = now;
+  }
+  return out;
+}
+
 export const safe = (s: string) => s.replace(/([\\*_~`|<>[\]])/g, '\\$1');
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[,;:.\s]+$/, '')}…`);
+
+/** HTML or markdown as separate lines, with only **bold** and bullets left. */
+const plainLines = (body: string) => body
+    .replace(/<\/?(strong|b)>/gi, '**').replace(/<li\b[^>]*>/gi, '\n• ').replace(/<br\s*\/?>|<\/(p|div|li|ul|ol|h[1-6])>|<hr\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_, n) => ENTITIES[n])
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').split('\n').map(l => l.replace(/\s+/g, ' ').trim());
 
 /** The first sentences and three features of the product's own description. Nothing is made up when it has none. */
 export function summary(raw: string, post = false): { intro: string; features: string[]; needs: string[] } {
   const { boxes, text: body } = readBoxes(raw ?? '');
-  const lines = body
-    .replace(/<\/?(strong|b)>/gi, '**').replace(/<li\b[^>]*>/gi, '\n• ').replace(/<br\s*\/?>|<\/(p|div|li|ul|ol|h[1-6])>|<hr\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_, n) => ENTITIES[n])
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').split('\n').map(l => l.replace(/\s+/g, ' ').trim());
+  const lines = plainLines(body);
   let intro = '', skip = false;
   const features: string[] = [];
   for (const line of lines) {

@@ -2,7 +2,7 @@
 
 import { Fragment, ReactNode, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { fillEmojis, youtubeId, type EmbedDraft, type EmbedField, type Emoji, type MessageDraft } from '@/lib/message';
+import { buttonIcon, fillEmojis, youtubeId, type EmbedDraft, type EmbedField, type Emoji, type MessageDraft } from '@/lib/message';
 
 export interface Role { id: string; name: string; color: number }
 export interface Names { emojis?: Emoji[]; roles?: Role[]; channels?: { id: string; name: string }[] }
@@ -127,7 +127,7 @@ export function MessagePreview({ draft, name, names = {}, children }: { draft: M
           {draft.embeds.map((e, i) => <Embed key={i} e={e} names={names} />)}
           {draft.buttons.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-2">
-              {draft.buttons.map((b, i) => <span key={i} className="inline-flex items-center gap-2 bg-[#4e5058] text-white text-sm font-medium px-4 py-2 rounded">{b.label || 'Button'} <ExternalLink className="w-3.5 h-3.5" /></span>)}
+              {draft.buttons.map((b, i) => <span key={i} className="inline-flex items-center gap-2 bg-[#4e5058] text-white text-sm font-medium px-4 py-2 rounded">{(e => e && <img src={emojiUrl(e)} alt="" className="w-5 h-5 object-contain" />)(buttonIcon(b.url, names.emojis ?? []))}{b.label || 'Button'} <ExternalLink className="w-3.5 h-3.5" /></span>)}
             </div>
           )}
           {children}
