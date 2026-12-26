@@ -9,7 +9,10 @@ export const ICON = { url: '/venym/v-192.png', width: 192, height: 192, alt: 'Ve
 export const Top = ({ wide }: { wide?: boolean }) => (
   <header className="v-head">
     <div className={`v-wrap v-top${wide ? ' v-wide' : ''}`}>
-      <Link href="/venym" className="v-brand"><img src={ICON.url} alt="" width={36} height={36} /> Venym</Link>
+      <div className="v-left">
+        <Link href="/venym" className="v-brand"><img src={ICON.url} alt="" width={36} height={36} /> Venym</Link>
+        <Link href="/" className="v-store" aria-label="Back to the Flake Development store"><span aria-hidden="true">←</span><img src="/flake-f.png" alt="" width={27} height={20} /><span className="v-long">Flake store</span></Link>
+      </div>
       <nav aria-label="Venym"><Link href="/venym/pricing">Pricing</Link><Link href="/venym/docs" aria-label="Documentation"><span className="v-long">Documentation</span><span className="v-short">Docs</span></Link>{PANEL && <a href={`${PANEL}/login`} className="v-login">Log in</a>}{PANEL && <a href={`${PANEL}/add`} className="v-free-top">Try it free</a>}</nav>
     </div>
   </header>
