@@ -1,59 +1,47 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { DOCS_SEARCH_INDEX, DocsSearchEntry } from '@/data/docs-search-index';
+import { docName } from '@/data/docs-scripts';
 import { useDocsNav } from '@/components/docs-nav-context';
 import {
-  BookOpen,
-  Terminal,
-  LifeBuoy,
-  ChevronDown,
-  ChevronRight,
-  Menu,
-  X,
-  Search,
+  Activity, Ambulance, ChevronRight, Cigarette, Crosshair, FileText, House, KeyRound, LifeBuoy, ListOrdered, Menu, MonitorPlay,
+  Pill, Search, Shirt, ShoppingCart, Skull, VenetianMask, X, type LucideIcon,
 } from 'lucide-react';
 
-interface NavSection {
-  label: string;
-  id: string;
-}
+interface NavSection { label: string; id: string }
+interface NavItem { title: string; href: string; sections?: NavSection[] }
+interface NavGroup { title: string; items: NavItem[] }
 
-interface NavItem {
-  title: string;
-  href: string;
-  sections?: NavSection[];
-}
-
-interface NavGroup {
-  title: string;
-  icon: React.ReactNode;
-  items: NavItem[];
-}
+const ICONS: Record<string, LucideIcon> = {
+  '/docs': House, '/docs/smoking': Cigarette, '/docs/shops': ShoppingCart, '/docs/addiction': Pill, '/docs/flake_bodybag': Skull,
+  '/docs/flake_loading': MonitorPlay, '/docs/flake_physicaltherapy': Activity, '/docs/flake_onehandweapon': Crosshair,
+  '/docs/flake_blackmarkets': VenetianMask, '/docs/flake_aiems': Ambulance, '/docs/flake_scoreboard': ListOrdered,
+  '/docs/flake_wearables': Shirt, '/docs/escrow-errors': KeyRound,
+};
 
 const NAV: NavGroup[] = [
   {
-    title: 'Getting Started',
-    icon: <BookOpen className="w-3.5 h-3.5 flex-shrink-0" />,
+    title: '',
     items: [
       {
-        title: 'Introduction',
+        title: 'Home',
         href: '/docs',
         sections: [
-          { label: 'Browse Scripts', id: 'browse' },
-          { label: 'Getting Started', id: 'getting-started' },
+          { label: 'Scripts', id: 'browse' },
+          { label: 'Installing a script', id: 'getting-started' },
         ],
       },
     ],
   },
   {
     title: 'Scripts',
-    icon: <Terminal className="w-3.5 h-3.5 flex-shrink-0" />,
     items: [
       {
-        title: 'Flake Smoking & Vaping',
+        title: 'Smoking & Vaping',
         href: '/docs/smoking',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -65,7 +53,7 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake Shops',
+        title: 'Shops',
         href: '/docs/shops',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -79,7 +67,7 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake Addiction',
+        title: 'Addiction',
         href: '/docs/addiction',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -95,7 +83,7 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake Bodybag',
+        title: 'Bodybag',
         href: '/docs/flake_bodybag',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -108,7 +96,7 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake Loading Screen',
+        title: 'Loading Screen',
         href: '/docs/flake_loading',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -119,7 +107,7 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake Physical Therapy',
+        title: 'Physical Therapy',
         href: '/docs/flake_physicaltherapy',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -132,7 +120,7 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake One-Hand Weapons',
+        title: 'One-Hand Weapons',
         href: '/docs/flake_onehandweapon',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -143,19 +131,19 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake Blackmarkets',
+        title: 'Blackmarkets',
         href: '/docs/flake_blackmarkets',
         sections: [
           { label: 'Overview', id: 'overview' },
           { label: 'Installation', id: 'installation' },
           { label: 'Configuration', id: 'configuration' },
           { label: 'Usage', id: 'usage' },
-          { label: 'Commands', id: 'commands' },
+          { label: 'Pickup Mechanics', id: 'pickup' },
           { label: 'Troubleshooting', id: 'troubleshooting' },
         ],
       },
       {
-        title: 'Flake AI EMS',
+        title: 'AI EMS',
         href: '/docs/flake_aiems',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -166,7 +154,7 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake Scoreboard',
+        title: 'Scoreboard',
         href: '/docs/flake_scoreboard',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -177,7 +165,7 @@ const NAV: NavGroup[] = [
         ],
       },
       {
-        title: 'Flake Wearables',
+        title: 'Wearables',
         href: '/docs/flake_wearables',
         sections: [
           { label: 'Overview', id: 'overview' },
@@ -190,11 +178,10 @@ const NAV: NavGroup[] = [
     ],
   },
   {
-    title: 'Troubleshooting',
-    icon: <LifeBuoy className="w-3.5 h-3.5 flex-shrink-0" />,
+    title: 'Help',
     items: [
       {
-        title: 'FiveM Escrow Errors',
+        title: 'Escrow errors',
         href: '/docs/escrow-errors',
         sections: [
           { label: 'Syntax error near <\\1>', id: 'syntax' },
@@ -215,7 +202,7 @@ function useNav(): NavGroup[] {
       ...group,
       items: [
         ...group.items,
-        ...pages.map(p => ({ title: p.title, href: `/docs/${p.slug}`, sections: p.sections })),
+        ...pages.map(p => ({ title: docName(p.title), href: `/docs/${p.slug}`, sections: p.sections })),
       ],
     },
   );
@@ -232,92 +219,52 @@ function useSearchIndex(): DocsSearchEntry[] {
   ];
 }
 
-interface SidebarContentProps {
-  activePath: string;
-  expandedPages: Set<string>;
-  onTogglePage: (href: string) => void;
-  filter: string;
-  onNavigate?: () => void;
+const row = 'flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-[15px] transition';
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const nav = useNav(), path = usePathname();
+  // The page you are on is open; the arrow opens or closes any other
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  useEffect(() => setToggled({}), [path]);
+  const isOpen = (href: string) => toggled[href] ?? (href === path && href !== '/docs');
+  return (
+    <nav aria-label="Documentation" className="space-y-6">
+      {nav.map(group => (
+        <div key={group.title}>
+          {group.title && <p className="mb-1.5 px-3 text-sm font-semibold text-neutral-500">{group.title}</p>}
+          <ul className="space-y-0.5">
+            {group.items.map(item => {
+              const active = path === item.href, open = isOpen(item.href), Icon = ICONS[item.href] ?? FileText;
+              const arrow = item.href !== '/docs' && !!item.sections?.length;
+              return (
+                <li key={item.href}>
+                  <div className={`flex items-center rounded-lg transition ${active ? 'bg-neutral-800' : 'hover:bg-neutral-800/50'}`}>
+                    <Link href={item.href} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={`${row} ${active ? 'font-semibold text-white' : 'text-neutral-300 hover:text-white'}`}>
+                      <Icon className={`h-[18px] w-[18px] flex-shrink-0 ${active ? 'text-white' : 'text-neutral-500'}`} strokeWidth={1.8} /><span className="truncate">{item.title}</span>
+                    </Link>
+                    {arrow && <button type="button" onClick={() => setToggled(t => ({ ...t, [item.href]: !open }))} aria-expanded={open} aria-label={`Sections of ${item.title}`} className="flex-shrink-0 rounded-lg p-2.5 text-neutral-500 hover:text-white transition"><ChevronRight className={`h-4 w-4 transition-transform ${open ? 'rotate-90' : ''}`} /></button>}
+                  </div>
+                  {arrow && open && (
+                    <ul className="my-1 ml-[21px] border-l border-neutral-800 pl-3">
+                      {item.sections!.map(s => <li key={s.id}><a href={`${item.href}#${s.id}`} onClick={onNavigate} className="block truncate rounded-md px-2.5 py-1.5 text-sm text-neutral-400 hover:text-white transition">{s.label}</a></li>)}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
 }
 
-function SidebarContent({ activePath, expandedPages, onTogglePage, filter, onNavigate }: SidebarContentProps) {
-  const nav = useNav();
+function SidebarLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const link = `${row} text-neutral-300 hover:bg-neutral-800/50 hover:text-white`;
   return (
-    <nav className="space-y-5 flex-1">
-      {nav.map(group => {
-        const filteredItems = filter
-          ? group.items.filter(i => i.title.toLowerCase().includes(filter.toLowerCase()))
-          : group.items;
-        if (filter && filteredItems.length === 0) return null;
-
-        return (
-          <div key={group.title}>
-            {/* Category header — always visible, no collapse */}
-            <div className="flex items-center gap-2 px-2 py-1 mb-1">
-              <span className="text-neutral-600">{group.icon}</span>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-600">
-                {group.title}
-              </span>
-            </div>
-
-            {/* Page items */}
-            <ul className="space-y-0.5">
-              {filteredItems.map(item => {
-                const isActive = activePath === item.href;
-                const hasSections = item.sections && item.sections.length > 0;
-                const isExpanded = expandedPages.has(item.href);
-
-                return (
-                  <li key={item.href}>
-                    <div className="flex items-center">
-                      <Link
-                        href={item.href}
-                        onClick={onNavigate}
-                        className={`flex-1 px-3 py-2 rounded-lg text-sm transition truncate ${
-                          isActive
-                            ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-2 border-blue-500'
-                            : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-                        }`}
-                      >
-                        {item.title}
-                      </Link>
-                      {hasSections && (
-                        <button
-                          onClick={() => onTogglePage(item.href)}
-                          className="flex-shrink-0 p-1.5 mr-0.5 text-neutral-600 hover:text-neutral-400 transition rounded"
-                          aria-label="Toggle sections"
-                        >
-                          <ChevronDown
-                            className={`w-3 h-3 transition-transform duration-200 ${isExpanded ? '' : '-rotate-90'}`}
-                          />
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Section sub-items */}
-                    {hasSections && isExpanded && (
-                      <ul className="ml-4 mt-0.5 mb-1.5 space-y-0.5 border-l border-neutral-800 pl-3">
-                        {item.sections!.map(s => (
-                          <li key={s.id}>
-                            <a
-                              href={`${item.href}#${s.id}`}
-                              onClick={onNavigate}
-                              className="block text-xs text-neutral-500 hover:text-neutral-300 py-1 transition truncate"
-                            >
-                              {s.label}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
-    </nav>
+    <div className="space-y-0.5">
+      <Link href="/support" onClick={onNavigate} className={link}><LifeBuoy className="h-[18px] w-[18px] text-neutral-500" strokeWidth={1.8} />Open a ticket</Link>
+    </div>
   );
 }
 
@@ -353,7 +300,7 @@ function DocsSearchModal({ onClose }: { onClose: () => void }) {
     >
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
       <div
-        className="relative w-full max-w-lg bg-neutral-900 border border-neutral-700/80 rounded-2xl shadow-2xl overflow-hidden"
+        className="relative w-full max-w-lg bg-neutral-900 border border-neutral-700/80 rounded-xl shadow-2xl overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         {/* Input row */}
@@ -366,7 +313,7 @@ function DocsSearchModal({ onClose }: { onClose: () => void }) {
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search across all pages…"
+            placeholder="Search the docs"
             className="flex-1 bg-transparent text-white placeholder-neutral-500 text-sm focus:outline-none"
           />
           <button
@@ -413,10 +360,10 @@ function DocsSearchModal({ onClose }: { onClose: () => void }) {
                     <div className="flex items-center gap-2">
                       <span className="text-white text-sm font-medium">{entry.title}</span>
                       {entry.section && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-600/20 text-blue-400 font-medium">{entry.section}</span>
+                        <span className="text-sm text-neutral-400">{entry.section}</span>
                       )}
                     </div>
-                    <span className="text-neutral-500 text-xs mt-1 leading-relaxed line-clamp-2">{excerpt}</span>
+                    <span className="text-neutral-400 text-[13px] mt-1 leading-relaxed line-clamp-2">{excerpt}</span>
                   </Link>
                 );
               })}
@@ -428,173 +375,72 @@ function DocsSearchModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function DocsSidebar() {
-  const pathname = usePathname();
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [expandedPages, setExpandedPages] = useState<Set<string>>(() => new Set([pathname]));
-
+/** The search box, in the sidebar or as an icon. "/" and Ctrl K open it from anywhere. */
+function DocsSearch({ icon = false }: { icon?: boolean }) {
+  const [open, setOpen] = useState(false);
   useEffect(() => {
+    if (icon) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === '/' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
+      const t = e.target as HTMLElement;
+      if ((e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(t.tagName))) { e.preventDefault(); setOpen(true); }
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
-
-  function togglePage(href: string) {
-    setExpandedPages(prev => {
-      const next = new Set(prev);
-      if (next.has(href)) next.delete(href);
-      else next.add(href);
-      return next;
-    });
-  }
-
+  }, [icon]);
   return (
-    <div className="hidden lg:flex flex-col w-64 xl:w-72 flex-shrink-0 border-r border-blue-500/20 bg-blue-950/10">
-      {searchOpen && <DocsSearchModal onClose={() => setSearchOpen(false)} />}
-      <aside className="flex flex-col sticky top-16 h-[calc(100vh-64px)] overflow-y-auto py-6 px-4 docs-scrollbar">
-        {/* Brand label */}
-        <div className="mb-4 px-2">
-          <p className="text-[10px] text-neutral-600 uppercase tracking-widest font-bold mb-0.5">Flake Development</p>
-          <p className="text-white font-bold text-base">Documentation</p>
-        </div>
+    <>
+      {icon
+        ? <button type="button" aria-label="Search the docs" onClick={() => setOpen(true)} className="flex-shrink-0 rounded-lg p-2.5 text-neutral-300 hover:bg-neutral-800 hover:text-white transition"><Search className="h-5 w-5" /></button>
+        : <button type="button" onClick={() => setOpen(true)} className="flex h-10 w-full items-center gap-2.5 rounded-full border border-neutral-700 px-4 text-sm text-neutral-400 hover:border-neutral-500 hover:text-white transition"><Search className="h-4 w-4" /><span className="flex-1 text-left">Search</span><kbd className="font-sans text-xs text-neutral-500">Ctrl K</kbd></button>}
+      {open && createPortal(<DocsSearchModal onClose={() => setOpen(false)} />, document.body)}
+    </>
+  );
+}
 
-        {/* Search trigger */}
-        <button
-          onClick={() => setSearchOpen(true)}
-          className="mb-5 w-full flex items-center gap-2.5 px-3 py-2 rounded-lg bg-neutral-800/60 border border-neutral-700/60 text-sm text-neutral-500 hover:border-neutral-600 hover:text-neutral-400 transition text-left"
-        >
-          <Search className="w-3.5 h-3.5 flex-shrink-0" />
-          <span className="flex-1">Search docs...</span>
-          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-700/60 text-neutral-500 font-mono">/</kbd>
-        </button>
+export function DocsSidebar() {
+  return (
+    <aside className="sticky top-0 hidden h-screen w-[280px] flex-shrink-0 flex-col border-r border-neutral-800 lg:flex">
+      <div className="flex-shrink-0 px-5 pb-4 pt-5">
+        <Link href="/docs" className="mb-5 flex items-center gap-3 px-1"><img src="/flake-f.png" alt="Flake Development" width={43} height={32} className="h-7 w-auto" /><span className="text-[17px] font-bold text-white">Docs</span></Link>
+        <DocsSearch />
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 pb-6 docs-scrollbar"><SidebarContent /></div>
+      <div className="flex-shrink-0 border-t border-neutral-800 p-3"><SidebarLinks /></div>
+    </aside>
+  );
+}
 
-        <SidebarContent
-          activePath={pathname}
-          expandedPages={expandedPages}
-          onTogglePage={togglePage}
-          filter=""
-        />
-
-        {/* Bottom links */}
-        <div className="mt-6 pt-5 border-t border-neutral-800 px-2 space-y-1">
-          <a
-            href="/discord"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-sm text-neutral-500 hover:text-white hover:bg-neutral-800/60 transition"
-          >
-            <svg className="w-4 h-4 text-[#5865F2] flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>
-            </svg>
-            Join Discord
-          </a>
-          <Link
-            href="/support"
-            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-sm text-neutral-500 hover:text-white hover:bg-neutral-800/60 transition"
-          >
-            <LifeBuoy className="w-4 h-4 flex-shrink-0" />
-            Open a Ticket
-          </Link>
-        </div>
-      </aside>
-    </div>
+/** Name of the page you are on, for the slim row at the top. */
+export function DocsCrumb() {
+  const nav = useNav(), path = usePathname();
+  const group = nav.find(g => g.items.some(i => i.href === path)), item = group?.items.find(i => i.href === path);
+  if (!group?.title || !item) return null;
+  return (
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-sm text-neutral-500 lg:flex">
+      <Link href="/docs" aria-label="Docs home" className="hover:text-white transition"><House className="h-4 w-4" /></Link>
+      <ChevronRight className="h-3.5 w-3.5 flex-shrink-0" /><span>{group.title}</span><ChevronRight className="h-3.5 w-3.5 flex-shrink-0" /><span className="truncate text-white">{item.title}</span>
+    </nav>
   );
 }
 
 export function DocsMobileNav() {
-  const pathname = usePathname();
+  const nav = useNav(), path = usePathname();
   const [open, setOpen] = useState(false);
-  const [expandedPages, setExpandedPages] = useState<Set<string>>(() => new Set([pathname]));
-
-  function togglePage(href: string) {
-    setExpandedPages(prev => {
-      const next = new Set(prev);
-      if (next.has(href)) next.delete(href);
-      else next.add(href);
-      return next;
-    });
-  }
-
-  // Prevent body scroll when mobile nav is open
+  useEffect(() => setOpen(false), [path]);
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
+    document.body.style.overflow = open ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
   }, [open]);
-
-  const nav = useNav();
-  let currentTitle = 'Documentation';
-  for (const group of nav) {
-    for (const item of group.items) {
-      if (item.href === pathname) {
-        currentTitle = item.title;
-        break;
-      }
-    }
-  }
-
+  const title = nav.flatMap(g => g.items).find(i => i.href === path)?.title ?? 'Docs';
   return (
-    <div className="lg:hidden border-b border-neutral-800 bg-neutral-900 sticky top-16 z-40">
-      <button
-        onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between px-6 py-3"
-      >
-        <div className="flex items-center gap-2 text-sm min-w-0">
-          <BookOpen className="w-4 h-4 text-blue-400 flex-shrink-0" />
-          <span className="text-neutral-500 flex-shrink-0">Docs</span>
-          <ChevronRight className="w-3 h-3 text-neutral-600 flex-shrink-0" />
-          <span className="text-white font-medium truncate">{currentTitle}</span>
-        </div>
-        {open
-          ? <X className="w-4 h-4 text-neutral-400 flex-shrink-0 ml-3" />
-          : <Menu className="w-4 h-4 text-neutral-400 flex-shrink-0 ml-3" />
-        }
-      </button>
-
-      {open && (
-        <div className="border-t border-neutral-800 bg-neutral-900 max-h-[calc(100vh-8rem)] overflow-y-auto overscroll-contain">
-          <div className="px-4 py-4">
-            <SidebarContent
-              activePath={pathname}
-              expandedPages={expandedPages}
-              onTogglePage={togglePage}
-              filter=""
-              onNavigate={() => setOpen(false)}
-            />
-            <div className="pt-4 mt-4 border-t border-neutral-800 space-y-1">
-              <a
-                href="/discord"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sm text-neutral-500 hover:text-white transition py-1.5 px-2"
-              >
-                <svg className="w-4 h-4 text-[#5865F2] flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>
-                </svg>
-                Join Discord
-              </a>
-              <Link
-                href="/support"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2 text-sm text-neutral-500 hover:text-white transition py-1.5 px-2"
-              >
-                <LifeBuoy className="w-4 h-4 flex-shrink-0" />
-                Open a Ticket
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
+    <div className="sticky top-16 z-40 border-b border-neutral-800 bg-[#0e0e10] lg:hidden">
+      <div className="flex items-center gap-1 px-2 py-1">
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-[15px] font-semibold text-white">
+          {open ? <X className="h-5 w-5 flex-shrink-0 text-neutral-400" /> : <Menu className="h-5 w-5 flex-shrink-0 text-neutral-400" />}<span className="truncate">{title === 'Home' ? 'All docs' : title}</span>
+        </button>
+        <DocsSearch icon />
+      </div>
+      {open && <div className="max-h-[calc(100dvh-7.5rem)] space-y-6 overflow-y-auto overscroll-contain border-t border-neutral-800 px-2 py-4"><SidebarContent onNavigate={() => setOpen(false)} /><SidebarLinks onNavigate={() => setOpen(false)} /></div>}
     </div>
   );
 }

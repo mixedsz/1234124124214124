@@ -3,7 +3,6 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { ProductCard } from '@/components/product-card';
 import { RecentPurchases } from '@/components/recent-purchases';
-import { SaleNotification } from '@/components/sale-notification';
 import { getCategories } from '@/lib/products';
 import { getWebstore, TebexPackage } from '@/lib/tebex';
 import { readReviews, STATIC_REVIEWS } from '@/lib/reviews';
@@ -281,7 +280,6 @@ export default async function HomePage() {
       </main>
 
       <Footer storeName={storeName} />
-      <SaleNotification />
     </div>
   );
 }

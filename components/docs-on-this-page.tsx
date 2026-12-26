@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
 
 interface TOCItem {
   href: string;
@@ -33,29 +34,12 @@ export function DocsOnThisPage({ items }: { items: TOCItem[] }) {
   }, [items]);
 
   return (
-    <div className="hidden xl:block w-52 flex-shrink-0 border-l border-neutral-800">
-      <aside className="sticky top-16 h-[calc(100vh-64px)] overflow-y-auto py-10 px-5 docs-scrollbar">
-        <p className="text-xs text-neutral-600 uppercase tracking-widest font-semibold mb-4">On this page</p>
-        <nav className="space-y-0.5">
-          {items.map(({ href, label }) => {
-            const id = href.slice(1);
-            const isActive = activeId === id;
-            return (
-              <a
-                key={href}
-                href={href}
-                className={`block text-xs py-1.5 transition-colors ${
-                  isActive
-                    ? 'text-blue-400 font-semibold'
-                    : 'text-neutral-500 hover:text-neutral-200'
-                }`}
-              >
-                {label}
-              </a>
-            );
-          })}
-        </nav>
-      </aside>
-    </div>
+    <aside className="sticky top-16 hidden h-[calc(100vh-64px)] w-60 flex-shrink-0 overflow-y-auto px-6 py-12 docs-scrollbar xl:block">
+      <p className="mb-3 text-sm font-semibold text-white">On this page</p>
+      <nav aria-label="On this page" className="space-y-0.5 text-sm">
+        {items.map(({ href, label }) => <a key={href} href={href} className={`block py-1.5 transition-colors ${activeId === href.slice(1) ? 'font-semibold text-blue-400' : 'text-neutral-400 hover:text-white'}`}>{label}</a>)}
+      </nav>
+      <button type="button" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })} className="mt-5 flex items-center gap-2 border-t border-neutral-800 pt-4 text-sm text-neutral-400 hover:text-white transition"><ArrowUp className="h-4 w-4" />Back to top</button>
+    </aside>
   );
 }

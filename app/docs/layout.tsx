@@ -1,3 +1,4 @@
+import { DocsMobileNav, DocsSidebar } from '@/components/docs-sidebar';
 import { DocsTopbar } from '@/components/docs-topbar';
 import { DocsFooter } from '@/components/docs-footer';
 import { DocsNavProvider } from '@/components/docs-nav-context';
@@ -16,10 +17,14 @@ export default async function DocsLayout({ children }: { children: React.ReactNo
   }));
   return (
     <DocsNavProvider pages={pages}>
-      <div className="min-h-screen bg-neutral-900 flex flex-col">
-        <DocsTopbar />
-        {children}
-        <DocsFooter />
+      <div className="flex min-h-screen bg-[#0e0e10]">
+        <DocsSidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <DocsTopbar />
+          <DocsMobileNav />
+          {children}
+          <DocsFooter />
+        </div>
       </div>
     </DocsNavProvider>
   );

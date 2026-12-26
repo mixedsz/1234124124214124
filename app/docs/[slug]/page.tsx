@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';
 import { DocsArticle } from '@/components/docs-article';
+import { docImage, ScriptFoot } from '@/components/docs-page';
 import { getPublishedDocs } from '@/lib/docs/store';
 
 // Pages published from the admin panel. The hand-built pages next to this folder always win.
@@ -26,10 +26,8 @@ export default async function PublishedDocPage({ params }: Props) {
   if (!doc) notFound();
   return (
     <div className="flex flex-1 w-full">
-      <DocsSidebar />
       <main className="flex-1 min-w-0">
-        <DocsMobileNav />
-        <DocsArticle doc={doc} />
+        <DocsArticle doc={doc} image={await docImage(doc.productId)} foot={<ScriptFoot slug={doc.slug} />} />
       </main>
       <DocsOnThisPage items={doc.sections.map(s => ({ href: `#${s.id}`, label: s.title }))} />
     </div>

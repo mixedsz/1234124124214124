@@ -30,7 +30,7 @@ export function SiteMenu({ align = 'left' }: { align?: 'left' | 'right' }) {
         <House className="w-4 h-4" /><span className="hidden min-[821px]:inline">Go to website</span><ChevronDown className={`w-4 h-4 text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div id="site-places" className={`absolute top-full mt-1.5 z-50 w-64 p-1.5 rounded-lg border border-neutral-700 bg-[#1b1b1f] shadow-2xl ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div id="site-places" className={`absolute top-full mt-1.5 z-50 w-64 p-1.5 rounded-lg border border-neutral-700 bg-[#1b1b1f] shadow-2xl ${align === 'right' ? 'right-0 max-sm:fixed max-sm:right-4 max-sm:top-15' : 'left-0'}`}>
           {PLACES.map(p => (
             <Link key={p.href} href={p.href} onClick={() => setOpen(false)} className="flex items-center gap-3 px-2.5 py-2 rounded-md hover:bg-neutral-800 transition">
               <img src={p.image} alt="" className="w-7 h-6 object-contain flex-shrink-0" />

@@ -5,65 +5,10 @@ export const metadata: Metadata = {
   alternates: { canonical: '/docs/flake_blackmarkets' },
 };
 
-import { DocsSidebar, DocsMobileNav } from '@/components/docs-sidebar';
+import { CodeBlock } from '@/components/docs-code-block';
+import { Inline, Callout, SectionH2, SectionH3, DocTable } from '@/components/docs-kit';
+import { ScriptFoot, ScriptHead } from '@/components/docs-page';
 import { DocsOnThisPage } from '@/components/docs-on-this-page';
-import Link from 'next/link';
-import { ChevronRight, AlertTriangle, Info, Check } from 'lucide-react';
-
-function Inline({ children }: { children: React.ReactNode }) {
-  return (
-    <code className="bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded text-xs text-blue-300 font-mono">
-      {children}
-    </code>
-  );
-}
-
-function Callout({ type = 'info', title, children }: { type?: 'info' | 'warning' | 'success' | 'danger'; title?: string; children: React.ReactNode }) {
-  const s = {
-    info:    { border: 'border-l-blue-500',   bg: 'bg-blue-500/5',   icon: <Info className="w-4 h-4 text-blue-400 flex-shrink-0" />,            text: 'text-blue-400' },
-    warning: { border: 'border-l-yellow-500', bg: 'bg-yellow-500/5', icon: <AlertTriangle className="w-4 h-4 text-yellow-400 flex-shrink-0" />, text: 'text-yellow-400' },
-    success: { border: 'border-l-green-500',  bg: 'bg-green-500/5',  icon: <Check className="w-4 h-4 text-green-400 flex-shrink-0" />,          text: 'text-green-400' },
-    danger:  { border: 'border-l-red-500',    bg: 'bg-red-500/5',    icon: <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />,    text: 'text-red-400' },
-  }[type];
-  return (
-    <div className={`flex gap-3 border-l-[3px] ${s.border} ${s.bg} rounded-r-xl px-4 py-3 my-4`}>
-      <div className="mt-0.5">{s.icon}</div>
-      <div>
-        {title && <p className={`font-semibold text-sm ${s.text} mb-1`}>{title}</p>}
-        <div className="text-sm text-neutral-300 leading-relaxed">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-function SectionH2({ id, children }: { id: string; children: React.ReactNode }) {
-  return <h2 id={id} className="text-2xl font-bold text-white mt-12 mb-4 pb-3 border-b border-neutral-800 scroll-mt-8">{children}</h2>;
-}
-
-function SectionH3({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-base font-semibold text-white mt-8 mb-3">{children}</h3>;
-}
-
-function DocTable({ headers, rows }: { headers: string[]; rows: (React.ReactNode)[][] }) {
-  return (
-    <div className="rounded-xl border border-neutral-700/60 overflow-hidden my-4">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="bg-neutral-800/80 text-left">
-            {headers.map(h => <th key={h} className="px-4 py-2.5 text-xs uppercase tracking-wider text-neutral-400 font-semibold">{h}</th>)}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-neutral-800">
-          {rows.map((row, ri) => (
-            <tr key={ri} className="hover:bg-neutral-800/30 transition">
-              {row.map((cell, ci) => <td key={ci} className="px-4 py-2.5 text-neutral-300 align-top">{cell}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 const ON_THIS_PAGE = [
   { href: '#overview',        label: 'Overview' },
@@ -77,76 +22,27 @@ const ON_THIS_PAGE = [
 export default function FlakeBlackmarketsDocsPage() {
   return (
     <div className="flex flex-1 w-full">
-      <DocsSidebar />
       <main className="flex-1 min-w-0">
-        <DocsMobileNav />
-        <div className="max-w-3xl mx-auto px-6 lg:px-10 py-10">
+        <div className="max-w-3xl mx-auto px-6 lg:px-10 py-12">
 
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-1.5 text-xs text-neutral-600 mb-8 flex-wrap">
-            <Link href="/" className="hover:text-neutral-400 transition">Home</Link>
-            <ChevronRight className="w-3 h-3" />
-            <Link href="/docs" className="hover:text-neutral-400 transition">Documentation</Link>
-            <ChevronRight className="w-3 h-3" />
-            <span className="text-neutral-400">Flake Blackmarkets</span>
-          </div>
-
-          {/* Hero */}
-          <div className="relative rounded-2xl border border-neutral-700/40 bg-neutral-800/30 px-7 py-6 mb-10 overflow-hidden">
-            <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-neutral-500/10 blur-3xl pointer-events-none" />
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-xl bg-neutral-700 flex items-center justify-center flex-shrink-0 text-xl">🕵️</div>
-              <h1 className="text-3xl font-bold text-white">Flake Blackmarkets</h1>
-            </div>
-            <p className="text-neutral-400 text-sm leading-relaxed mb-4 max-w-xl">
-              A fully configurable black market system for FiveM with dual framework support, direct or pickup delivery, custom currencies, and per-market peds.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { label: 'FiveM',           color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
-                { label: 'ESX & QB-Core',   color: 'bg-green-500/10 text-green-400 border-green-500/20' },
-                { label: 'ox_lib',          color: 'bg-blue-500/10 text-blue-300 border-blue-500/20' },
-                { label: 'Lua 5.4',         color: 'bg-neutral-700/60 text-neutral-300 border-neutral-600' },
-              ].map(b => (
-                <span key={b.label} className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${b.color}`}>{b.label}</span>
-              ))}
-            </div>
-          </div>
-
-          {/* Purchase link card */}
-          <Link
-            href="/product/6855746"
-            className="flex items-center gap-3 mb-10 px-4 py-3 rounded-xl border border-neutral-700/60 bg-neutral-800/40 hover:border-blue-500/50 hover:bg-neutral-800/80 transition group"
-          >
-            <span className="flex-shrink-0 w-8 h-8 rounded-lg bg-neutral-700/60 flex items-center justify-center text-neutral-400 group-hover:text-blue-400 transition">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
-            </span>
-            <div className="flex-1 min-w-0">
-              <div className="text-white text-sm font-medium group-hover:text-blue-400 transition">Purchase Script</div>
-              <div className="text-neutral-500 text-xs mt-0.5">flakedev.com</div>
-            </div>
-            <span className="flex-shrink-0 text-neutral-600 group-hover:text-blue-400 transition">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            </span>
-          </Link>
-
-          {/* ── Overview ─────────────────────────────────────────────── */}
-          <section id="overview">
+          <ScriptHead slug="flake_blackmarkets" text="Black markets with their own peds and currencies. Items are handed over directly or picked up at a location. Works with ESX and QB-Core." works={['ESX', 'QB-Core', 'ox_lib', 'Lua 5.4']} />
+            {/* ── Overview ─────────────────────────────────────────────── */}
+            <section>
             <SectionH2 id="overview">Overview</SectionH2>
-            <p className="text-neutral-400 text-sm leading-relaxed mb-3">
+            <p className="text-neutral-300 text-[15px] leading-7 mb-3">
               Create multiple black market locations across the map, each with its own inventory, prices, accepted currencies, and delivery method.
             </p>
 
             <SectionH3>Features</SectionH3>
-            <ul className="space-y-2 text-sm text-neutral-400 mb-4 list-disc pl-5">
-              <li><strong className="text-white">Dual Framework</strong> — Auto-detects ESX or QB-Core.</li>
-              <li><strong className="text-white">Multiple Markets</strong> — Define as many black markets as you want in config.</li>
-              <li><strong className="text-white">Direct or Pickup</strong> — Per-market choice: instant delivery or delayed pickup.</li>
-              <li><strong className="text-white">Custom Currencies</strong> — Accept cash, bank, black money, or any item as currency.</li>
-              <li><strong className="text-white">Shop Peds</strong> — Optional NPCs at market locations with scenarios.</li>
-              <li><strong className="text-white">Map Blips</strong> — Configurable blips per market.</li>
-              <li><strong className="text-white">Server-Side Validation</strong> — Prices, items, and funds are validated on the server.</li>
-              <li><strong className="text-white">Discord Logging</strong> — Optional webhook logging for purchases.</li>
+            <ul className="space-y-2 text-[15px] leading-7 text-neutral-300 mb-4 list-disc pl-5">
+              <li><strong className="text-white">Dual Framework</strong>: Auto-detects ESX or QB-Core.</li>
+              <li><strong className="text-white">Multiple Markets</strong>: Define as many black markets as you want in config.</li>
+              <li><strong className="text-white">Direct or Pickup</strong>: Per-market choice: instant delivery or delayed pickup.</li>
+              <li><strong className="text-white">Custom Currencies</strong>: Accept cash, bank, black money, or any item as currency.</li>
+              <li><strong className="text-white">Shop Peds</strong>: Optional NPCs at market locations with scenarios.</li>
+              <li><strong className="text-white">Map Blips</strong>: Configurable blips per market.</li>
+              <li><strong className="text-white">Server-Side Validation</strong>: Prices, items, and funds are validated on the server.</li>
+              <li><strong className="text-white">Discord Logging</strong>: Optional webhook logging for purchases.</li>
             </ul>
 
             <SectionH3>Requirements</SectionH3>
@@ -160,39 +56,37 @@ export default function FlakeBlackmarketsDocsPage() {
           </section>
 
           {/* ── Installation ─────────────────────────────────────────── */}
-          <section id="installation">
+          <section>
             <SectionH2 id="installation">Installation</SectionH2>
-            <p className="text-neutral-400 text-sm leading-relaxed mb-3">
+            <p className="text-neutral-300 text-[15px] leading-7 mb-3">
               Place the <Inline>flake_blackmarkets</Inline> folder into your server&apos;s <Inline>resources</Inline> directory and add to <Inline>server.cfg</Inline>:
             </p>
-            <div className="bg-neutral-900 border border-neutral-700/60 rounded-xl px-4 py-3 font-mono text-sm text-green-400 mb-4">
-              ensure flake_blackmarkets
-            </div>
+            <CodeBlock code="ensure flake_blackmarkets" filename="server.cfg" whitespace py="py-4" my="my-4" />
             <Callout type="success" title="Done">
               Restart your server and black market blips will appear on the map.
             </Callout>
 
             <SectionH3>File Structure</SectionH3>
-            <div className="rounded-xl border border-neutral-700/60 bg-neutral-800/50 px-4 py-4 my-4 overflow-x-auto">
+            <div className="rounded-lg border border-neutral-800 bg-[#131316] px-4 py-4 my-4 overflow-x-auto">
               <pre className="text-sm font-mono leading-6">
-                <span className="text-blue-400 font-medium">{'flake_blackmarkets/\n'}</span>
-                <span className="text-neutral-600">{'├── '}</span><span className="text-blue-400 font-medium">{'client/\n'}</span>
-                <span className="text-neutral-600">{'│   └── '}</span><span className="text-neutral-300">{'client.lua'}</span><span className="text-neutral-600">{'       -- Shop UI, peds, blips, pickup logic\n'}</span>
-                <span className="text-neutral-600">{'├── '}</span><span className="text-blue-400 font-medium">{'server/\n'}</span>
-                <span className="text-neutral-600">{'│   └── '}</span><span className="text-neutral-300">{'server.lua'}</span><span className="text-neutral-600">{'       -- Purchase validation, money, items\n'}</span>
-                <span className="text-neutral-600">{'├── '}</span><span className="text-blue-400 font-medium">{'config/\n'}</span>
-                <span className="text-neutral-600">{'│   ├── '}</span><span className="text-neutral-300">{'config.lua'}</span><span className="text-neutral-600">{'       -- Framework, settings, notifications (escrow-ignored)\n'}</span>
-                <span className="text-neutral-600">{'│   ├── '}</span><span className="text-neutral-300">{'edits.lua'}</span><span className="text-neutral-600">{'        -- Notification overrides (escrow-ignored)\n'}</span>
-                <span className="text-neutral-600">{'│   └── '}</span><span className="text-neutral-300">{'sv_config.lua'}</span><span className="text-neutral-600">{'    -- Markets, items, prices, pickups (escrow-ignored)\n'}</span>
-                <span className="text-neutral-600">{'├── '}</span><span className="text-blue-400 font-medium">{'html/\n'}</span>
-                <span className="text-neutral-600">{'│   └── '}</span><span className="text-blue-400 font-medium">{'build/'}</span><span className="text-neutral-600">{'           -- Shop UI files\n'}</span>
-                <span className="text-neutral-600">{'└── '}</span><span className="text-neutral-300">{'fxmanifest.lua'}</span><span className="text-neutral-600">{'   -- Resource manifest\n'}</span>
+                <span className="text-white">{'flake_blackmarkets/\n'}</span>
+                <span className="text-neutral-500">{'├── '}</span><span className="text-white">{'client/\n'}</span>
+                <span className="text-neutral-500">{'│   └── '}</span><span className="text-neutral-300">{'client.lua'}</span><span className="text-neutral-500">{'       -- Shop UI, peds, blips, pickup logic\n'}</span>
+                <span className="text-neutral-500">{'├── '}</span><span className="text-white">{'server/\n'}</span>
+                <span className="text-neutral-500">{'│   └── '}</span><span className="text-neutral-300">{'server.lua'}</span><span className="text-neutral-500">{'       -- Purchase validation, money, items\n'}</span>
+                <span className="text-neutral-500">{'├── '}</span><span className="text-white">{'config/\n'}</span>
+                <span className="text-neutral-500">{'│   ├── '}</span><span className="text-neutral-300">{'config.lua'}</span><span className="text-neutral-500">{'       -- Framework, settings, notifications (escrow-ignored)\n'}</span>
+                <span className="text-neutral-500">{'│   ├── '}</span><span className="text-neutral-300">{'edits.lua'}</span><span className="text-neutral-500">{'        -- Notification overrides (escrow-ignored)\n'}</span>
+                <span className="text-neutral-500">{'│   └── '}</span><span className="text-neutral-300">{'sv_config.lua'}</span><span className="text-neutral-500">{'    -- Markets, items, prices, pickups (escrow-ignored)\n'}</span>
+                <span className="text-neutral-500">{'├── '}</span><span className="text-white">{'html/\n'}</span>
+                <span className="text-neutral-500">{'│   └── '}</span><span className="text-white">{'build/'}</span><span className="text-neutral-500">{'           -- Shop UI files\n'}</span>
+                <span className="text-neutral-500">{'└── '}</span><span className="text-neutral-300">{'fxmanifest.lua'}</span><span className="text-neutral-500">{'   -- Resource manifest\n'}</span>
               </pre>
             </div>
           </section>
 
           {/* ── Configuration ────────────────────────────────────────── */}
-          <section id="configuration">
+          <section>
             <SectionH2 id="configuration">Configuration</SectionH2>
 
             <SectionH3>Main Settings</SectionH3>
@@ -209,10 +103,10 @@ export default function FlakeBlackmarketsDocsPage() {
             />
 
             <SectionH3>Market Configuration</SectionH3>
-            <p className="text-neutral-400 text-sm leading-relaxed mb-3">
+            <p className="text-neutral-300 text-[15px] leading-7 mb-3">
               Markets are defined in <Inline>config/sv_config.lua</Inline>:
             </p>
-            <pre className="bg-neutral-900 border border-neutral-700/60 rounded-xl px-5 py-4 text-sm font-mono text-neutral-300 overflow-x-auto mb-4 whitespace-pre-wrap">{`Config.BlackMarkets = {
+            <CodeBlock code={`Config.BlackMarkets = {
     MyMarket = {
         Label    = "Black Market",
         SaleType = "direct",   -- "direct" or "pickup"
@@ -246,7 +140,7 @@ export default function FlakeBlackmarketsDocsPage() {
         },
         ShopLogo = "blackmarket.png",
     },
-}`}</pre>
+}`} whitespace py="py-4" my="my-4" />
 
             <SectionH3>Schema Reference</SectionH3>
             <DocTable
@@ -266,14 +160,14 @@ export default function FlakeBlackmarketsDocsPage() {
             />
 
             <SectionH3>Pickup Locations</SectionH3>
-            <pre className="bg-neutral-900 border border-neutral-700/60 rounded-xl px-5 py-4 text-sm font-mono text-neutral-300 overflow-x-auto mb-4 whitespace-pre-wrap">{`Config.PickUpLocations = {
+            <CodeBlock code={`Config.PickUpLocations = {
     [1] = {
         coords   = vector4(950.5, -203.6, 73.2, 296.1),
         pedModel = "g_m_y_mexgang_01",
         waitTime = 30,  -- seconds
         label    = "BROKEN MOTELS"
     },
-}`}</pre>
+}`} whitespace py="py-4" my="my-4" />
 
             <SectionH3>Accepted Currencies</SectionH3>
             <DocTable
@@ -288,11 +182,11 @@ export default function FlakeBlackmarketsDocsPage() {
           </section>
 
           {/* ── Usage ────────────────────────────────────────────────── */}
-          <section id="usage">
+          <section>
             <SectionH2 id="usage">Usage</SectionH2>
 
             <SectionH3>Shopping Flow</SectionH3>
-            <ol className="space-y-1 text-sm text-neutral-400 mb-4 list-decimal pl-5">
+            <ol className="space-y-1 text-[15px] leading-7 text-neutral-300 mb-4 list-decimal pl-5">
               <li>Approach the market marker or ped.</li>
               <li>Press <kbd className="bg-neutral-800 border border-neutral-700 rounded px-1.5 py-0.5 text-xs text-neutral-300">E</kbd> to open the shop UI.</li>
               <li>Add items to your cart.</li>
@@ -302,8 +196,8 @@ export default function FlakeBlackmarketsDocsPage() {
             </ol>
 
             <SectionH3>Server-Side Validation</SectionH3>
-            <ul className="space-y-1 text-sm text-neutral-400 mb-4 list-disc pl-5">
-              <li>Item prices are checked against the server config — client cannot modify them.</li>
+            <ul className="space-y-1 text-[15px] leading-7 text-neutral-300 mb-4 list-disc pl-5">
+              <li>Item prices are checked against the server config. Client cannot modify them.</li>
               <li>Payment method must be in the market&apos;s accepted currency list.</li>
               <li>Player funds are verified before deducting.</li>
               <li>Invalid items are rejected and logged as potential cheating.</li>
@@ -311,14 +205,14 @@ export default function FlakeBlackmarketsDocsPage() {
           </section>
 
           {/* ── Pickup System ────────────────────────────────────────── */}
-          <section id="pickup">
+          <section>
             <SectionH2 id="pickup">Pickup System</SectionH2>
-            <p className="text-neutral-400 text-sm leading-relaxed mb-3">
+            <p className="text-neutral-300 text-[15px] leading-7 mb-3">
               When <Inline>UsePickup = true</Inline> on a market, purchased items are not given immediately. Instead, the player receives a blip to a random pickup location.
             </p>
 
             <SectionH3>How It Works</SectionH3>
-            <ol className="space-y-1 text-sm text-neutral-400 mb-4 list-decimal pl-5">
+            <ol className="space-y-1 text-[15px] leading-7 text-neutral-300 mb-4 list-decimal pl-5">
               <li>Player completes purchase.</li>
               <li>A random pickup location is selected from <Inline>Config.PickUpLocations</Inline>.</li>
               <li>A blip is created on the player&apos;s map.</li>
@@ -331,7 +225,7 @@ export default function FlakeBlackmarketsDocsPage() {
           </section>
 
           {/* ── Troubleshooting ──────────────────────────────────────── */}
-          <section id="troubleshooting">
+          <section>
             <SectionH2 id="troubleshooting">Troubleshooting</SectionH2>
             <DocTable
               headers={['Issue', 'Fix']}
@@ -347,13 +241,10 @@ export default function FlakeBlackmarketsDocsPage() {
             />
           </section>
 
-          <div className="mt-12 pt-6 border-t border-neutral-800 text-xs text-neutral-600">
-            Developed by <strong className="text-neutral-500">Flake Development</strong>. For support, open a ticket in our Discord.
-          </div>
-        </div>
-      </main>
 
-      {/* Right sidebar */}
+            <ScriptFoot slug="flake_blackmarkets" />
+          </div>
+        </main>
       <DocsOnThisPage items={ON_THIS_PAGE} />
     </div>
   );

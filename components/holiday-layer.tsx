@@ -1,9 +1,10 @@
 'use client';
 
-import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, Check, Copy, X } from 'lucide-react';
 import Link from 'next/link';
+import { ScriptPopup, scriptPopupResting } from '@/components/script-popup';
 import { HolidayScene } from '@/components/holiday-art';
 import { endMoment, Falling, findHoliday, HolidayPublic, nextOccurrence } from '@/lib/holidays';
 
@@ -131,19 +132,23 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
   const [holiday, setHoliday] = useState<HolidayPublic | null>(null);
   const [showOffer, setShowOffer] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [offerDue, setOfferDue] = useState(false); // there is an offer, and this visitor hasn't closed it
+  const [scriptIn, setScriptIn] = useState<number | null>(null);
+  const justClosed = useRef(false);
   const hidden = pathname.startsWith('/admin') || pathname.startsWith('/venym'); // Venym has its own look
 
   useEffect(() => {
     if (hidden) return;
-    let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
     const showNormal = () => fetch('/api/holiday').then(r => r.json()).then((h: HolidayPublic | null) => {
       if (stopped) return;
       setHoliday(h);
       let seen = false;
       try { seen = !!h?.offer && localStorage.getItem('holiday_offer_closed') === h.offer.key + h.offer.percent; } catch { /* storage blocked */ }
-      if (h?.offer && !seen) timer = setTimeout(() => setShowOffer(true), 2500);
-    }).catch(() => {});
+      setOfferDue(!!h?.offer && !seen);
+      setLoaded(true);
+    }).catch(() => { if (!stopped) setLoaded(true); });
 
     // ?holiday=halloween previews a holiday. It only works for the logged-in owner: for anyone
     // else the server refuses, and they see the normal website.
@@ -158,16 +163,33 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
       const next = nextOccurrence(theme);
       setPreview(true);
       setHoliday({ id: theme.id, message: p.message || theme.message, decorations: true, offer: { key: 'preview', code: next.code, percent: p.percent || 20, ends: endMoment(next).toISOString() } });
-      timer = setTimeout(() => setShowOffer(true), 500);
+      setOfferDue(true);
+      setLoaded(true);
     }).catch(showNormal);
-    return () => { stopped = true; clearTimeout(timer); };
+    return () => { stopped = true; };
   }, [hidden]);
+
+  // The holiday offer and the script popup take turns, one per page, so they are never open together.
+  useEffect(() => {
+    setShowOffer(false);
+    setScriptIn(null);
+    if (hidden || !loaded) return;
+    let page = 0;
+    if (offerDue && pathname !== '/cart') try { page = Number(sessionStorage.getItem('popup_turn')) || 0; sessionStorage.setItem('popup_turn', String(page + 1)); } catch { /* storage blocked */ }
+    if (offerDue && pathname !== '/cart' && (preview || page % 2 === 0 || scriptPopupResting())) {
+      const timer = setTimeout(() => setShowOffer(true), preview ? 500 : 2500);
+      return () => clearTimeout(timer);
+    }
+    setScriptIn(justClosed.current ? 20_000 : 5_000);
+    justClosed.current = false;
+  }, [pathname, hidden, loaded, offerDue, preview]);
 
   const shown = hidden ? null : holiday;
   const theme = shown ? findHoliday(shown.id) : undefined;
 
   const close = () => {
-    setShowOffer(false);
+    justClosed.current = true;
+    setOfferDue(false);
     if (!preview) try { localStorage.setItem('holiday_offer_closed', holiday!.offer!.key + holiday!.offer!.percent); } catch { /* storage blocked */ }
   };
   return (
@@ -178,6 +200,7 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
         <div aria-hidden="true" className="fixed inset-0 z-30 pointer-events-none"><FallingItems type={theme.falling} colors={theme.colors} /></div>
       )}
       {showOffer && shown?.offer && pathname !== '/cart' && <Offer holiday={shown} preview={preview} onClose={close} />}
+      <ScriptPopup wait={scriptIn} />
     </HolidayContext.Provider>
   );
 }
