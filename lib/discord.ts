@@ -67,9 +67,9 @@ export async function findGuild(wanted?: string | null): Promise<{ guild: Guild 
   return { guild, guilds: guilds.map(({ id, name }) => ({ id, name })) };
 }
 
-/** Adds the bot with: view, send, embed, attach files, read history, add reactions, manage messages, manage roles */
+/** Adds the bot with: view, send, embed, attach files, read history, add reactions, manage messages, manage roles, mention everyone */
 export const inviteLink = (appId: string) =>
-  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268561472`;
+  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268692544`;
 
 // ── Request signature ─────────────────────────────────────────────────────────
 
@@ -270,6 +270,20 @@ const COMMANDS = [
     options: [{ type: 3, name: 'customer', description: 'FiveM username or email', required: true, max_length: 100 }],
   },
   {
+    name: 'scripts', description: '[Admin] Send the message with every script', default_member_permissions: '8',
+    options: [{ type: 7, name: 'channel', description: 'Where to send it (default: this channel)', required: false, channel_types: [0, 5] }],
+  },
+  {
+    name: 'launch', description: '[Admin] Announce a script. You see it first, then press Post', default_member_permissions: '8',
+    options: [
+      { type: 3, name: 'script', description: 'Start typing its name', required: true, autocomplete: true },
+      { type: 7, name: 'channel', description: 'Where to post it (default: this channel)', required: false, channel_types: [0, 5] },
+      { type: 3, name: 'video', description: 'YouTube link. Its picture is used in the post', required: false, max_length: 200 },
+      { type: 7, name: 'script_channel', description: 'The channel you made for this script', required: false, channel_types: [0, 5, 15] },
+      { type: 5, name: 'ping', description: 'Notify everyone (default: yes)', required: false },
+    ],
+  },
+  {
     name: 'setup', description: '[Admin] Post the Leave a Review embed', default_member_permissions: '8',
     options: [
       { type: 7, name: 'review_channel', description: 'Channel for the Leave a Review embed', required: true, channel_types: [0] },
@@ -291,6 +305,13 @@ export async function connectBot(origin: string, guildId: string): Promise<void>
   const app = await discord<{ id: string }>('GET', '/applications/@me');
   await discord('PATCH', '/applications/@me', { interactions_endpoint_url: `${origin}/api/discord/interactions` });
   await discord('PUT', `/applications/${app.id}/guilds/${guildId}/commands`, COMMANDS);
+}
+
+/** After an update to the website, new commands are added the next time the admin panel is opened. */
+export async function addNewCommands(appId: string, guildId: string): Promise<void> {
+  const path = `/applications/${appId}/guilds/${guildId}/commands`;
+  const have = (await discord<{ name: string }[]>('GET', path)).map(c => c.name);
+  if (COMMANDS.some(c => !have.includes(c.name))) await discord('PUT', path, COMMANDS);
 }
 
 const REACT = 1n << 6n, VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n;

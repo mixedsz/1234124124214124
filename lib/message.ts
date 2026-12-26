@@ -8,13 +8,13 @@ export interface EmbedDraft {
   thumbnail: string; image: string; footer: string; footerIcon: string; timestamp: boolean;
 }
 export interface LinkButton { label: string; url: string }
-export interface MessageDraft { content: string; embeds: EmbedDraft[]; buttons: LinkButton[]; ping: boolean }
+export interface MessageDraft { content: string; embeds: EmbedDraft[]; buttons: LinkButton[]; ping: boolean; video: string } // video = YouTube link sent right after, so it plays inside Discord
 export interface Emoji { id: string; name: string; animated: boolean }
 
 export const LIMITS = { content: 2000, embeds: 10, total: 6000, title: 256, description: 4096, fields: 25, fieldName: 256, fieldValue: 1024, footer: 2048, author: 256, buttons: 5, button: 80 };
 
 export const newEmbed = (): EmbedDraft => ({ color: '#3b82f6', author: '', authorIcon: '', authorUrl: '', title: '', url: '', description: '', fields: [], thumbnail: '', image: '', footer: '', footerIcon: '', timestamp: false });
-export const newMessage = (): MessageDraft => ({ content: '', embeds: [newEmbed()], buttons: [], ping: false });
+export const newMessage = (): MessageDraft => ({ content: '', embeds: [newEmbed()], buttons: [], ping: false, video: '' });
 
 const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : '');
 const list = (v: unknown) => (Array.isArray(v) ? v : []);
@@ -26,6 +26,7 @@ export function cleanMessage(input: unknown): MessageDraft {
   return {
     content: str(m.content),
     ping: m.ping === true,
+    video: str(m.video).trim(),
     buttons: list(m.buttons).slice(0, LIMITS.buttons).map(b => ({ label: str(b?.label), url: str(b?.url).trim() })),
     embeds: list(m.embeds).slice(0, LIMITS.embeds).map(e => ({
       color: color(e?.color),
@@ -46,6 +47,9 @@ export function fillEmojis(text: string, emojis: Emoji[]): string {
     return e ? `<${e.animated ? 'a' : ''}:${e.name}:${e.id}>` : all;
   });
 }
+
+/** The video's ID, from any kind of YouTube link. */
+export const youtubeId = (url: string) => url.match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:\S*&)?v=|shorts\/|live\/|embed\/))([\w-]{11})(?![\w-])/i)?.[1] ?? null;
 
 const isUrl = (s: string) => /^https?:\/\/[^\s]+\.[^\s]+$/i.test(s);
 const isEmpty = (e: EmbedDraft) => ![e.author, e.title, e.description, e.footer, e.image, e.thumbnail].some(x => x.trim()) && e.fields.length === 0;
@@ -84,6 +88,9 @@ export function messageProblems(draft: MessageDraft, emojis: Emoji[] = []): stri
     over(`Button ${i + 1}`, b.label, LIMITS.button);
     if (!isUrl(b.url)) out.push(`Button ${i + 1} needs a full link starting with https://`);
   });
+  if (d.video && !youtubeId(d.video)) out.push('The video needs to be a YouTube link.');
+  const blank = JSON.stringify(draft).match(/\{\{([^{}"]+)\}\}/);
+  if (blank) out.push(`Fill in the part that says {{${blank[1]}}}.`);
   const total = messageLength(d);
   if (total > LIMITS.total) out.push(`All embeds together are ${total - LIMITS.total} characters too long. Discord allows ${LIMITS.total} per message, so send some of them separately.`);
   return out.map(s => s[0].toUpperCase() + s.slice(1));

@@ -1,12 +1,13 @@
 'use client';
 
 import { ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ImagePlus, Link2, Loader2, Plus, ScanText, Send, Smile, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ImagePlus, LayoutTemplate, Link2, Loader2, Plus, ScanText, Send, Smile, Trash2, Upload, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   cleanMessage, copyPrompt, LIMITS, messageLength, messageProblems, newEmbed, newMessage, readCopy,
   type EmbedDraft, type Emoji, type MessageDraft,
 } from '@/lib/message';
+import { TEMPLATES, type TemplateInfo } from '@/lib/templates';
 import { channelOptions, type BotData } from './discord-tab';
 import { emojiUrl, MessagePreview, type Names, type Role } from './discord-message';
 import { pictureData, uploadPicture } from './picture';
@@ -30,7 +31,7 @@ export function EmbedSender() {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
-  const [tool, setTool] = useState<'' | 'copy' | 'open'>('');
+  const [tool, setTool] = useState<'' | 'template' | 'copy' | 'open'>('');
 
   // A half-written message survives closing the tab
   useEffect(() => {
@@ -59,9 +60,9 @@ export function EmbedSender() {
   const send = async () => {
     setBusy(true); setNote(null);
     try {
-      const r = await api<{ messageId: string; link: string }>('/api/admin/message', editing ? { action: 'edit', ...editing, draft } : { action: 'send', channelId: channel, draft });
+      const r = await api<{ messageId: string; link: string; warning?: string }>('/api/admin/message', editing ? { action: 'edit', ...editing, draft } : { action: 'send', channelId: channel, draft });
       setEditing({ channelId: channel, messageId: r.messageId });
-      setNote({ kind: 'ok', text: <>{editing ? 'Updated' : 'Sent'} in #{channelName}. <a href={r.link} target="_blank" rel="noopener noreferrer" className="underline">Open it in Discord</a></> });
+      setNote({ kind: r.warning ? 'info' : 'ok', text: <>{editing ? 'Updated' : 'Sent'} in #{channelName}. <a href={r.link} target="_blank" rel="noopener noreferrer" className="underline">Open it in Discord</a>{r.warning && <span className="block mt-1.5">{r.warning}</span>}</> });
     } catch (e) { setNote({ kind: 'error', text: (e as Error).message }); }
     setBusy(false); setAsking(false);
   };
@@ -71,10 +72,12 @@ export function EmbedSender() {
       <div className="space-y-6 min-w-0">
         <Card>
           <div className="flex flex-wrap gap-3">
+            <Button kind="primary" aria-expanded={tool === 'template'} onClick={() => setTool(t => (t === 'template' ? '' : 'template'))}><LayoutTemplate className="w-4 h-4" /> Start from a template</Button>
             <Button aria-expanded={tool === 'copy'} onClick={() => setTool(t => (t === 'copy' ? '' : 'copy'))}><ScanText className="w-4 h-4" /> Copy from a screenshot</Button>
             <Button aria-expanded={tool === 'open'} onClick={() => setTool(t => (t === 'open' ? '' : 'open'))}><Link2 className="w-4 h-4" /> Open a sent message</Button>
             <Button onClick={() => { change(newMessage()); setEditing(null); }}>Start over</Button>
           </div>
+          {tool === 'template' && <Templates channels={names.channels ?? []} channelGroups={channelOptions(bot.groups)} onDone={(d, name) => fill(d, `${name} is filled in. ${JSON.stringify(d).includes('{{') ? 'Replace the parts in {{ }}, then send it.' : 'Check the preview, then pick a channel and send it.'}`)} />}
           {tool === 'copy' && (extras ? <CopyScreenshot ai={extras.ai} emojis={emojis} onDone={(d, pictures) => fill(d, `Copied from your screenshot. Check it against the original${pictures.length ? `, and add the pictures yourself: ${pictures.join(', ')}` : ''}.`)} /> : <Loading />)}
           {tool === 'open' && <OpenMessage onDone={(d, target) => fill(d, target ? 'Opened. Sending now changes that message.' : 'Copied from that message. Sending posts a new one from your bot.', target)} />}
         </Card>
@@ -97,6 +100,11 @@ export function EmbedSender() {
           <Button disabled={draft.embeds.length >= LIMITS.embeds} onClick={() => set({ embeds: [...draft.embeds, newEmbed()] })}><Plus className="w-4 h-4" /> Add embed</Button>
           <span className="text-xs text-neutral-500">{draft.embeds.length} of {LIMITS.embeds} embeds, {messageLength(draft).toLocaleString()} of {LIMITS.total.toLocaleString()} characters</span>
         </div>
+
+        <Card title="Video under the message">
+          <input aria-label="YouTube link" className={inputClass} placeholder="YouTube link (optional)" value={draft.video} onChange={e => set({ video: e.target.value.trim() })} />
+          <p className="text-xs text-neutral-500 mt-1.5">Sent as its own message right after this one, so people can play it inside Discord.</p>
+        </Card>
 
         <Card title="Link buttons">
           <div className="space-y-3">
@@ -297,6 +305,66 @@ function PictureInput({ label, hint, value, onChange }: { label: string; hint?: 
       </div>
       <input ref={picker} type="file" accept="image/*" aria-label={`${label} file`} className="hidden" onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} />
       {error ? <p className="text-xs text-red-300 mt-1.5">{error}</p> : hint && <p className="text-xs text-neutral-500 mt-1.5">{hint}. For a moving GIF, paste its link.</p>}
+    </div>
+  );
+}
+
+// ── Templates ─────────────────────────────────────────────────────────────────
+
+const LOOK_NAMES = [
+  { value: '0', label: 'Full', hint: 'Picture, features and price' },
+  { value: '1', label: 'Video', hint: 'Short text, with the video playing under it' },
+  { value: '2', label: 'Short', hint: 'One line and a big picture' },
+];
+
+interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { items: { id: number; name: string; price: string }[] }
+
+function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo['channels']; channelGroups: ReturnType<typeof channelOptions>; onDone: (draft: MessageDraft, name: string) => void }) {
+  const { data, error } = useLoad<Scripts>('/api/admin/launch');
+  const [kind, setKind] = useState<'' | 'new' | 'update'>('');
+  const [script, setScript] = useState('');
+  const [look, setLook] = useState('');
+  const [video, setVideo] = useState('');
+  const [channel, setChannel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  if (!data && !error) return <Loading />;
+
+  const make = async () => {
+    setBusy(true); setProblem('');
+    try {
+      const q = new URLSearchParams({ id: script, look, video, channel, update: kind === 'update' ? '1' : '' });
+      const r = await api<{ draft: MessageDraft; name: string }>(`/api/admin/launch?${q}`);
+      onDone(cleanMessage(r.draft), r.name);
+    } catch (e) { setProblem((e as Error).message); setBusy(false); }
+  };
+  const tile = (key: string, name: string, hint: string, onClick: () => void, on = false) => (
+    <button key={key} type="button" aria-pressed={on} onClick={onClick} className={`text-left rounded-xl border px-4 py-3 transition ${on ? 'border-blue-500 bg-blue-500/10' : 'border-neutral-800 hover:border-neutral-600'}`}>
+      <span className="block text-sm font-semibold text-white">{name}</span><span className="block text-xs text-neutral-500 mt-0.5">{hint}</span>
+    </button>
+  );
+  return (
+    <div className="mt-5 space-y-5">
+      {error && <Notice kind="error">{error}</Notice>}
+      <div className="grid sm:grid-cols-2 gap-3">
+        {data && tile('new', 'New script', 'Written from your store', () => setKind('new'), kind === 'new')}
+        {data && tile('update', 'Script update', 'Tell buyers what changed', () => setKind('update'), kind === 'update')}
+        {TEMPLATES.map(t => tile(t.key, t.name, t.hint, () => onDone(cleanMessage(t.make({ channels, tickets: data?.tickets, offer: data?.offer })), t.name)))}
+      </div>
+      {kind && data && (
+        <div className="space-y-4 border-t border-neutral-800 pt-5">
+          <Select label="Script" value={script} onChange={setScript} placeholder="Choose the script" groups={[{ options: data.items.map(i => ({ value: String(i.id), label: i.name, hint: i.price })) }]} />
+          <input aria-label="Video link" className={inputClass} placeholder="YouTube link of the video" value={video} onChange={e => setVideo(e.target.value.trim())} />
+          {kind === 'new' && (
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Select label="Look" value={look} onChange={setLook} placeholder="Look: a different one each time" groups={[{ options: [{ value: '', label: 'A different one each time' }, ...LOOK_NAMES] }]} />
+              <Select label="Channel of this script" value={channel} onChange={setChannel} placeholder="Its own channel (optional)" groups={[{ options: [{ value: '', label: 'No channel' }] }, ...channelGroups]} />
+            </div>
+          )}
+          {problem && <Notice kind="error">{problem}</Notice>}
+          <Button kind="primary" busy={busy} disabled={!script} onClick={make}>Write the post</Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -193,13 +193,13 @@ async function putNote(channelId: string, note: string, tickets: string | undefi
 }
 
 /** From the admin panel: saves the list, then posts the message or updates the one that is there. */
-export async function publishShop(channelId: string, edits: ShopEdits, note = DEFAULT_NOTE, tickets?: string): Promise<{ posted: boolean; warning?: string }> {
+export async function publishShop(channelId: string, edits: ShopEdits, note = DEFAULT_NOTE, tickets?: string, again = false): Promise<{ posted: boolean; warning?: string }> {
   const old = await freshConfig();
   const shop = await readShop(edits, true);
   if (shop.sections.length === 0) throw new DiscordError(0, 0, 'Tick at least one script first.');
   const emojis = old.emojis ?? await buttonEmojis().catch(err => { console.error('[Shop] Button icons:', err); return undefined; });
 
-  let messageId = old.channelId === channelId ? old.messageId : undefined;
+  let messageId = old.channelId === channelId && !again ? old.messageId : undefined;
   let posted = false;
   if (messageId) {
     // A FormData can only be sent once, so it is made again for each try
@@ -237,10 +237,17 @@ export async function publishShop(channelId: string, edits: ShopEdits, note = DE
     throw err;
   }
   if (posted) {
-    if (old.channelId !== channelId) await drop(old.channelId, old.messageId)?.catch(err => console.error('[Shop] Old message:', err));
+    if (old.messageId !== messageId) await drop(old.channelId, old.messageId)?.catch(err => console.error('[Shop] Old message:', err));
     await drop(old.channelId, old.noteId)?.catch(err => console.error('[Shop] Old text:', err));
   }
   return { posted, warning };
+}
+
+/** /scripts in Discord: sends it fresh, with everything as it was saved in the admin panel. The one before it is removed. */
+export async function sendShop(channelId: string): Promise<string> {
+  const old = await freshConfig();
+  const { warning } = await publishShop(channelId, old.edits, old.note ?? DEFAULT_NOTE, old.tickets, true);
+  return `✅ The scripts are in <#${channelId}>.${old.messageId ? ` The old message${old.channelId !== channelId ? ` in <#${old.channelId}>` : ''} was removed, so there is only one to keep up to date.` : ''}${warning ? `\n⚠️ ${warning}` : ''}`;
 }
 
 export async function removeShop(): Promise<void> {
@@ -287,17 +294,17 @@ async function updateIfChanged(): Promise<boolean> {
 // ── The private card ──────────────────────────────────────────────────────────
 
 const YOUTUBE = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^"'\s<]*?(?:&|&amp;))?v=|shorts\/|embed\/))([\w-]{11})/i;
-const videoOf = (pkg: TebexPackage) => {
+export const videoOf = (pkg: TebexPackage) => {
   const id = [...(pkg.media ?? []).filter(m => m.type !== 'image').map(m => m.url), pkg.description ?? ''].map(s => s.match(YOUTUBE)?.[1]).find(Boolean);
   return id ? `https://www.youtube.com/watch?v=${id}` : null;
 };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const safe = (s: string) => s.replace(/([\\*_~`|<>[\]])/g, '\\$1');
+export const safe = (s: string) => s.replace(/([\\*_~`|<>[\]])/g, '\\$1');
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[,;:.\s]+$/, '')}…`);
 
 /** The first sentences and three features of the product's own description. Nothing is made up when it has none. */
-export function summary(raw: string): { intro: string; features: string[]; needs: string[] } {
+export function summary(raw: string, post = false): { intro: string; features: string[]; needs: string[] } {
   const { boxes, text: body } = readBoxes(raw ?? '');
   const lines = body
     .replace(/<\/?(strong|b)>/gi, '**').replace(/<li\b[^>]*>/gi, '\n• ').replace(/<br\s*\/?>|<\/(p|div|li|ul|ol|h[1-6])>|<hr\s*\/?>/gi, '\n')
@@ -311,7 +318,9 @@ export function summary(raw: string): { intro: string; features: string[]; needs
     if (!plain || /https?:|youtu/i.test(plain) || /^preview\b/i.test(plain)) continue;
     if (!bullet) {
       if (plain.length < 50) { skip = /compat|depend|require|framework|optional|install/i.test(plain); continue; }
-      if (!intro && !skip) intro = cut((plain.match(/^.*?[.!?](?:\s+.*?[.!?])?(?=\s|$)/)?.[0] ?? plain), 280);
+      // "A complete drug system for serious servers." says little, so a post starts with the sentence after it
+      const start = post ? plain.replace(/^(?:an?|the|our)\s+(?:complete|advanced|full|fully|realistic|custom|premium|unique|immersive)\b[^.!?]*[.!?]\s+(?=\S.{40})/i, '') : plain;
+      if (!intro && !skip) intro = cut((start.match(/^.*?[.!?](?:\s+.*?[.!?])?(?=\s|$)/)?.[0] ?? start), 280);
       continue;
     }
     if (!skip && features.length < 3) {

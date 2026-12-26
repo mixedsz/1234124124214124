@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
-import { connectBot, discord, DiscordError, findGuild, inviteLink, botConfig, setupReviews, sweepChannel, updateEmbed } from '@/lib/discord';
+import { addNewCommands, connectBot, discord, DiscordError, findGuild, inviteLink, botConfig, setupReviews, sweepChannel, updateEmbed } from '@/lib/discord';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -20,12 +20,14 @@ export async function GET(req: NextRequest) {
     const text = channels.filter(c => c.type === 0 || c.type === 5).sort(order);
     const inside = (parent: string | null) => text.filter(c => (c.parent_id ?? null) === parent).map(c => ({ id: c.id, name: c.name, news: c.type === 5 }));
     const groups = [{ name: '', channels: inside(null) }, ...channels.filter(c => c.type === 4).sort(order).map(c => ({ name: c.name, channels: inside(c.id) }))];
+    const connected = app.interactions_endpoint_url === `${req.nextUrl.origin}/api/discord/interactions`;
+    if (connected && guild) after(() => addNewCommands(app.id, guild.id).catch(err => console.error('[Bot commands]', err)));
     return NextResponse.json({
       name: app.name,
       invite: inviteLink(app.id),
       guild: guild && { id: guild.id, name: guild.name },
       guilds,
-      connected: app.interactions_endpoint_url === `${req.nextUrl.origin}/api/discord/interactions`,
+      connected,
       groups: groups.filter(g => g.channels.length > 0),
       config,
     });

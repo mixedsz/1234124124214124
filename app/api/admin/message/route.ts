@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
 import { discord, DiscordError, findGuild } from '@/lib/discord';
+import { NO_PING, sendVideo } from '@/lib/launch';
 import { cleanMessage, fromDiscord, messageProblems, toDiscord, type Emoji } from '@/lib/message';
 
 export const dynamic = 'force-dynamic';
@@ -70,9 +71,15 @@ export async function POST(req: NextRequest) {
     if (problems.length) return bad(problems[0]);
     const body = toDiscord(draft, emojis);
     const sent = b.action === 'send'
-      ? await discord<{ id: string }>('POST', `/channels/${b.channelId}/messages`, body)
-      : await discord<{ id: string }>('PATCH', `/channels/${b.channelId}/messages/${b.messageId}`, body);
-    return NextResponse.json({ messageId: sent.id, link: `https://discord.com/channels/${guild_id}/${b.channelId}/${sent.id}` });
+      ? await discord<{ id: string; mention_everyone?: boolean }>('POST', `/channels/${b.channelId}/messages`, body)
+      : await discord<{ id: string; mention_everyone?: boolean }>('PATCH', `/channels/${b.channelId}/messages/${b.messageId}`, body);
+    // The message is up at this point, so anything below is only a note
+    const wantsPing = b.action === 'send' && draft.ping && /@(everyone|here)\b/.test(draft.content);
+    const notes = [
+      wantsPing && !sent.mention_everyone && NO_PING,
+      b.action === 'send' && draft.video && !(await sendVideo(b.channelId, draft.video)) && 'The video could not be sent under it.',
+    ].filter(Boolean);
+    return NextResponse.json({ warning: notes.join(' ') || undefined, messageId: sent.id, link: `https://discord.com/channels/${guild_id}/${b.channelId}/${sent.id}` });
   } catch (err) {
     return NextResponse.json({ error: explain(err) }, { status: 502 });
   }
