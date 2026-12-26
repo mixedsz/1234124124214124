@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SiteMenu } from '@/components/site-menu';
 import { HolidayLights } from '@/components/holiday-layer';
 
 const DiscordIcon = () => (
@@ -38,6 +39,7 @@ export function DocsTopbar() {
         >
           Store
         </Link>
+        {process.env.NEXT_PUBLIC_VENYM_URL && <SiteMenu align="right" />}
       </div>
       <HolidayLights />
     </header>
