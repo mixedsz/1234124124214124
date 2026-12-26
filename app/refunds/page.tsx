@@ -1,7 +1,14 @@
+import type { Metadata } from 'next'
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import Link from 'next/link';
 
+
+export const metadata: Metadata = {
+  title: 'Refund Policy',
+  description: 'When and how you can get a refund on a Flake Development FiveM script.',
+  alternates: { canonical: '/refunds' },
+};
 export default function RefundsPage() {
   return (
     <div className="min-h-screen bg-neutral-900 flex flex-col">

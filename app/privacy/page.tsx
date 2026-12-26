@@ -1,6 +1,13 @@
+import type { Metadata } from 'next'
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 
+
+export const metadata: Metadata = {
+  title: 'Privacy Policy',
+  description: 'What information flakedev.com collects, why, and how to contact us about it.',
+  alternates: { canonical: '/privacy' },
+};
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-neutral-900 flex flex-col">

@@ -1,0 +1,65 @@
+/* Venym after dark: black street, one venom green, and the city skyline. Everything is under .venym, so the rest of the site keeps its own look. */
+.venym { --paint: #43ee12; --soft: #b1adac; --line: #2c2c31; min-height: 100vh; background: #0a0a0b; color: #f4f2f1; font: 500 18px/1.55 var(--font-venym), sans-serif; }
+.venym .v-wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
+.venym :is(h1, h2, h3) { font-weight: 700; line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; }
+.venym a:not(.v-button):hover { color: #fff; }
+.venym :focus-visible { outline: 3px solid var(--paint); outline-offset: 4px; border-radius: 4px; }
+.v-top { display: flex; justify-content: space-between; align-items: center; padding-top: 20px; padding-bottom: 20px; position: relative; z-index: 2; }
+.v-brand { display: flex; align-items: center; gap: 12px; font-size: 25px; font-weight: 700; }
+.v-hero { position: relative; margin-top: -96px; padding-top: 96px; }
+/* The logo's own artwork, dark behind the words and fading out before the panel ends */
+.v-hero::before { content: ""; position: absolute; inset: 0 0 auto; height: min(100%, 880px); background: linear-gradient(90deg, rgb(10 10 11 / .82) 22%, transparent 75%), url(/venym/hero.webp) top center / cover no-repeat; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+.v-hero > * { position: relative; }
+.v-first { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; align-items: center; padding-top: 48px; }
+.v-mark { width: min(100%, 440px); height: auto; justify-self: center; filter: drop-shadow(0 0 60px rgb(40 220 10 / .35)); }
+.venym h1 { font-size: clamp(42px, 6.6vw, 82px); max-width: 13ch; }
+.v-words > p { max-width: 54ch; margin: 22px 0 0; font-size: 20px; color: #d9d6d4; }
+.v-go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.v-button { display: inline-flex; align-items: center; min-height: 54px; padding: 0 26px; border-radius: 6px; font-size: 19px; font-weight: 700; transition: background .15s, border-color .15s; }
+.v-main { background: var(--paint); color: #0a0a0b; } .v-main:hover { background: #79ff4d; }
+.v-second { border: 2px solid #6a6870; } .v-second:hover { border-color: #fff; }
+.v-soon { background: #26262b; color: #d9d6d4; }
+.venym .v-words .v-small { font-size: 16px; color: #c3c9bd; margin-top: 16px; } .v-small a { text-decoration: underline; color: #f4f2f1; }
+.venym .v-words .v-problem { background: #43201f; border-radius: 6px; padding: 12px 16px; margin: 0 0 24px; font-size: 17px; color: #ffd9d6; }
+.v-section { padding-top: 96px; }
+.venym h2 { font-size: clamp(32px, 4.2vw, 50px); margin-bottom: 34px; }
+.v-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 38px 48px; }
+.venym h3 { font-size: 24px; margin-bottom: 6px; } .v-list p, .v-steps p { color: var(--soft); max-width: 42ch; }
+.venym .v-also { margin: 54px 0 14px; }
+.v-more { display: flex; flex-wrap: wrap; gap: 6px 0; font-size: 19px; color: #d9d6d4; } .v-more li:not(:last-child)::after { content: "/"; color: var(--paint); margin: 0 12px; }
+.v-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 34px 48px; }
+.v-steps li { display: flex; gap: 18px; } .v-steps li > span { font-size: 64px; font-weight: 700; line-height: .8; color: var(--paint); }
+.v-end { padding-top: 104px; padding-bottom: 40px; text-align: center; }
+.v-end img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.v-end .v-go { justify-content: center; }
+.v-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 40px; padding-top: 28px; padding-bottom: 34px; color: var(--soft); font-size: 15px; }
+.v-foot a { text-decoration: underline; } .v-foot nav { display: flex; gap: 22px; }
+@media (max-width: 820px) {
+  .venym .v-wrap { padding-left: 20px; padding-right: 20px; }
+  .v-first { grid-template-columns: 1fr; padding-top: 24px; }
+  .v-mark { width: 170px; order: -1; justify-self: start; }
+  .v-section { padding-top: 72px; }
+  .v-end { padding-top: 72px; }
+}
+.v-top nav { display: flex; align-items: center; gap: 26px; font-weight: 600; } .v-top nav a { padding: 8px 0; } .venym .v-top nav .v-login { padding: 8px 18px; border: 2px solid #6a6870; border-radius: 6px; } .v-top nav .v-login:hover { border-color: #fff; }
+.v-try { padding-top: 88px; scroll-margin-top: 0; } .venym .v-try h2 { margin-bottom: 12px; } .v-lead { max-width: 64ch; margin-bottom: 26px; font-size: 20px; color: #d9d6d4; } .v-after { margin: 40px 0 0; } .v-after a { text-decoration: underline; text-underline-offset: 4px; }
+.v-list h3 a:hover, .v-more a:hover { text-decoration: underline; }
+@media (max-width: 820px) { .v-try { padding-top: 60px; } .v-top nav { gap: 16px; font-size: 16px; } .venym .v-top nav .v-login { padding: 7px 13px; } }
+
+.v-keys { min-height: 62vh; padding-top: 56px; padding-bottom: 90px; } .venym .v-keys h1 { margin-bottom: 16px; font-size: clamp(36px, 5vw, 58px); max-width: none; } .venym .v-keys h2 { margin: 46px 0 14px; font-size: 28px; }
+.v-keys ul { display: grid; gap: 12px; } .v-keys li p { display: flex; flex-direction: column; } .v-keys ul li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 22px 26px; border-radius: 12px; background: #14290d; } .v-keys ul code { font-size: clamp(19px, 3vw, 30px); font-weight: 700; color: #fff; overflow-wrap: anywhere; } .v-keys ul span { color: #b9d6ae; }
+.v-keys .v-button { border: 0; font-family: inherit; cursor: pointer; } .v-keys ol { display: grid; gap: 12px; max-width: 70ch; padding-left: 24px; list-style: decimal; } .v-keys :is(ol, .v-note) a { color: var(--paint); text-decoration: underline; } .v-note { margin-top: 34px; font-size: 17px; color: #c3c9bd; }
+.v-keys label { display: block; margin-bottom: 8px; font-weight: 600; } .v-keys form div { display: flex; flex-wrap: wrap; gap: 12px; } .v-keys input { flex: 1 1 280px; max-width: 460px; min-height: 54px; padding: 0 18px; border: 2px solid #6a6870; border-radius: 6px; background: #151517; color: #fff; font: inherit; } .v-keys .v-problem { margin-top: 20px; padding: 13px 18px; border-radius: 8px; background: #3a1315; color: #ffd9d7; max-width: 62ch; }
+.venym .v-top nav .v-free-top { padding: 10px 18px; border-radius: 6px; background: var(--paint); color: #0a0a0b; font-weight: 700; } .venym .v-top nav .v-free-top:hover { background: #79ff4d; color: #0a0a0b; }
+@media (max-width: 820px) { .venym .v-top nav .v-free-top { display: none; } }
+.v-head { position: sticky; top: 0; z-index: 20; background: rgb(10 10 11 / .94); border-bottom: 1px solid #23271f; } .venym .v-top { padding-top: 14px; padding-bottom: 14px; } .venym .v-hero { margin-top: 0; padding-top: 34px; } #license { scroll-margin-top: 20px; } html:has(.venym) { scroll-padding-top: 82px; } .v-short { display: none; }
+@media (max-width: 820px) { .v-long { display: none; } .v-short { display: inline; } .venym .v-top { padding-top: 10px; padding-bottom: 10px; } .venym .v-hero { padding-top: 12px; } } @media (max-width: 400px) { .v-brand { gap: 8px; font-size: 21px; } .v-brand img { width: 30px; height: 30px; } .venym .v-top nav { gap: 13px; } }
+.v-faq > div { max-width: 860px; } .v-faq details { border-bottom: 1px solid var(--line); } .v-faq summary { padding: 18px 40px 18px 0; font-size: 21px; font-weight: 600; cursor: pointer; list-style: none; position: relative; } .v-faq summary::-webkit-details-marker { display: none; } .v-faq summary::after { content: "+"; position: absolute; right: 6px; top: 12px; font-size: 28px; font-weight: 500; color: var(--paint); } .v-faq details[open] summary::after { content: "–"; } .v-faq details p { max-width: 68ch; padding-bottom: 22px; color: #cfcac8; }
+.v-foot nav { flex-wrap: wrap; gap: 8px 22px; }
+/* Short pages: the footers stay at the bottom of the screen instead of leaving a gap under them */
+.venym { display: flex; flex-direction: column; } .venym > * { flex: none; min-width: 0; } .venym > :is(main, .g) { flex: 1 0 auto; }
+/* The way back to the script store */
+.v-left { display: flex; align-items: center; gap: 34px; min-width: 0; }
+.v-store { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px; border: 1px solid #3a3a40; border-radius: 6px; background: #141416; color: #d9d6d4; font-size: 16px; font-weight: 600; white-space: nowrap; transition: border-color .15s, background .15s; } .v-store:hover { border-color: #6a6870; background: #1c1c20; } .v-store img { width: auto; height: 17px; }
+@media (max-width: 820px) { .v-left { gap: 20px; } .v-store { padding: 0 10px; gap: 7px; } } @media (max-width: 400px) { .v-left { gap: 14px; } .v-store { padding: 0 8px; min-height: 36px; } .v-store img { height: 14px; } }
+.venym .v-top nav a { white-space: nowrap; } @media (max-width: 480px) { .v-brand { font-size: 0; gap: 0; } }

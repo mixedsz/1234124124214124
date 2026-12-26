@@ -3,13 +3,15 @@
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { getAuthUrl, createBasket } from '@/lib/tebex';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Loader2, LogIn } from 'lucide-react';
 
 const BASKET_KEY = 'tebex_basket_ident';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
+  useEffect(() => { document.title = 'Login | Flake Development | QBCore, Qbox & ESX FiveM Scripts'; }, []);
+
   const [error, setError] = useState<string | null>(null);
 
   const handleFiveMLogin = async () => {
@@ -29,7 +31,7 @@ export default function LoginPage() {
         localStorage.setItem(BASKET_KEY, ident);
       }
       
-      const returnUrl = `${window.location.origin}/store?success=true`;
+      const returnUrl = `${window.location.origin}/scripts?success=true`;
       const authUrl = await getAuthUrl(ident, returnUrl);
 
       if (!authUrl) {
@@ -97,7 +99,7 @@ export default function LoginPage() {
 
           <p className="mt-6 text-center text-xs text-neutral-600">
             Need help?{' '}
-            <a href="https://discord.gg/flakedev" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 transition underline">
+            <a href="/discord" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 transition underline">
               Join our Discord
             </a>
           </p>

@@ -1,0 +1,12 @@
+{
+  "name": "flake-review-bot",
+  "version": "1.0.0",
+  "description": "Optional always-on helper for the review bot",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.15.3"
+  }
+}

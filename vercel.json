@@ -1,0 +1,20 @@
+{
+  "installCommand": "pnpm install --no-frozen-lockfile",
+  "schedules": {
+    "clean-reviews-channel": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/discord/sweep",
+      "requestMethod": "GET"
+    },
+    "holiday": {
+      "schedule": "10 5 * * *",
+      "path": "/api/holiday/sync",
+      "requestMethod": "GET"
+    }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "docs-content": false
+    }
+  }
+}
