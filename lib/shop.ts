@@ -322,6 +322,13 @@ export function shortText(raw: string): string {
   return [intro, features.map(f => `- ${f}`).join('\n')].filter(Boolean).join('\n\n');
 }
 
+/** One sentence and two features, for a post with more than one script. */
+export function miniText(raw: string): string {
+  const { intro, features } = summary(raw, true, 2);
+  const first = intro.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? intro;
+  return [first, ...features.map(f => `- ${f}`)].filter(Boolean).join('\n');
+}
+
 /** The first sentences and three features of the product's own description. Nothing is made up when it has none. */
 export function summary(raw: string, post = false, most = 3): { intro: string; features: string[]; needs: string[] } {
   const { boxes, text: body } = readBoxes(raw ?? '');

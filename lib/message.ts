@@ -49,6 +49,9 @@ export function fillEmojis(text: string, emojis: Emoji[]): string {
   });
 }
 
+/** Every video in the box: two or three links can stand next to each other. */
+export const videoIds = (links: string) => links.split(/[\s,]+/).filter(Boolean).map(youtubeId);
+
 /** The video's ID, from any kind of YouTube link. */
 export const youtubeId = (url: string) => url.match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:\S*&)?v=|shorts\/|live\/|embed\/))([\w-]{11})(?![\w-])/i)?.[1] ?? null;
 
@@ -89,7 +92,7 @@ export function messageProblems(draft: MessageDraft, emojis: Emoji[] = []): stri
     over(`Button ${i + 1}`, b.label, LIMITS.button);
     if (!isUrl(b.url)) out.push(`Button ${i + 1} needs a full link starting with https://`);
   });
-  if (d.video && !youtubeId(d.video)) out.push('The video needs to be a YouTube link.');
+  if (videoIds(d.video).includes(null)) out.push('The video needs to be a YouTube link.');
   if (d.video) over('The text above the video', d.videoText, 1500);
   const blank = JSON.stringify(draft).match(/\{\{([^{}"]+)\}\}/);
   if (blank) out.push(`Fill in the part that says {{${blank[1]}}}.`);

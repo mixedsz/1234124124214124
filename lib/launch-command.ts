@@ -8,19 +8,19 @@ import { LIMITS, toDiscord, type MessageDraft } from '@/lib/message';
 // itself, so nothing has to be saved in between.
 
 const ID = /^\d{17,20}$/;
-export interface Launch { id: number; look?: number; channel: string; details: string; ping: boolean; video: string }
+export interface Launch { ids: number[]; look?: number; channel: string; details: string; ping: boolean; video: string }
 
-const pack = (l: Launch) => [l.id, l.look ?? '', l.channel, l.details, l.ping ? 1 : 0, l.video].join(':');
+const pack = (l: Launch) => [l.ids.join('-'), l.look ?? '', l.channel, l.details, l.ping ? 1 : 0, l.video].join(':');
 export function unpack(parts: string[]): Launch | null {
   const [id, look, channel, details, ping, video] = parts;
-  if (!/^\d{1,12}$/.test(id ?? '') || !ID.test(channel ?? '')) return null;
-  return { id: Number(id), look: /^[0-2]$/.test(look) ? Number(look) : undefined, channel, details: ID.test(details) ? details : '', ping: ping === '1', video: /^[\w-]{11}$/.test(video ?? '') ? video : '' };
+  if (!/^\d{1,12}(-\d{1,12}){0,2}$/.test(id ?? '') || !ID.test(channel ?? '')) return null;
+  return { ids: id.split('-').map(Number), look: /^[0-2]$/.test(look) ? Number(look) : undefined, channel, details: ID.test(details) ? details : '', ping: ping === '1', video: /^[\w-]{11}$/.test(video ?? '') ? video : '' };
 }
 
 export interface ShownEmbed { url?: string; title?: string; description?: string }
 
 async function build(l: Launch, text?: ShownEmbed): Promise<{ draft: MessageDraft; look: number } | null> {
-  const made = await launchDraft(l.id, { look: l.look, video: l.video && `https://youtu.be/${l.video}`, channel: l.details || undefined, ping: l.ping });
+  const made = await launchDraft(l.ids, { look: l.look, video: l.video && `https://youtu.be/${l.video}`, channel: l.details || undefined, ping: l.ping });
   if (!made) return null;
   if (!l.ping) made.draft.content = '';
   const embed = textOf(made.draft.embeds);
@@ -29,7 +29,7 @@ async function build(l: Launch, text?: ShownEmbed): Promise<{ draft: MessageDraf
   return made;
 }
 
-const MISSING = { content: "❌ I can't find that script in the store. Pick one from the list that shows up while you type.", embeds: [], components: [] };
+const MISSING = { content: "❌ I can't find that in the store. Pick each script from the list that shows up while you type, and don't pick the same one twice.", embeds: [], components: [] };
 
 /** The private preview. `mayPing` is what Discord says about the bot's own permission. */
 export async function launchPreview(l: Launch, mayPing: boolean, text?: ShownEmbed) {
@@ -39,7 +39,7 @@ export async function launchPreview(l: Launch, mayPing: boolean, text?: ShownEmb
   const { embeds, components } = toDiscord(made.draft, await botIcons());
   const lines = [
     `**Only you can see this.** It goes to <#${l.channel}> ${l.ping ? 'and notifies everyone' : 'without notifying anyone'}.`,
-    made.draft.video ? `The video is sent right under it: <${made.draft.video}>` : 'No video was found for this script. Use the video option to add one.',
+    made.draft.video ? `The video is sent right under it: ${made.draft.video.split(' ').map(v => `<${v}>`).join(' ')}` : 'No video was found for this script. Use the video option to add one.',
     l.ping && !mayPing && `⚠️ ${NO_PING.replace('Nobody was notified', 'Nobody will be notified')}`,
   ];
   return {

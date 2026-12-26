@@ -155,3 +155,46 @@ export async function drawLaunch(p: LaunchPicture): Promise<Buffer> {
       </div>
     </div>, w, h, fonts);
 }
+
+export interface DropPicture { look: number; headline: string; video: boolean; items: { name: string; icon: IconName; color: string; price: string }[] }
+
+/** The same, for two or three scripts next to each other. */
+export async function drawDrop(p: DropPicture): Promise<Buffer> {
+  const { fonts, sky, logo } = await loadAssets();
+  const w = 1200, h = 560, bar = 92, top = h - bar, n = p.items.length, col = w / n, lean = 55, dark = '#0a0e1a';
+  // Every other part has the script's color, so two of the same kind still look apart
+  const filled = (i: number) => (p.look === 1 ? i % 2 === 0 : i % 2 === 1);
+  const parts = p.items.map((x, i) => `<path d="M${i ? i * col + lean : 0} 0H${i === n - 1 ? w : (i + 1) * col + lean}L${i === n - 1 ? w : (i + 1) * col - lean} ${top}H${i ? i * col - lean : 0}Z" fill="${filled(i) ? x.color : dark}" fill-opacity="${p.look === 2 && !filled(i) ? 0 : 1}"/>`).join('');
+  const back = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${top}">${parts}</svg>`;
+  const room = col - 145;
+  // One size for all of them: the biggest where every name fits on its lines
+  const wrap = (name: string, s: number) => name.split(' ').reduce((l: string[], x) => { const last = l[l.length - 1]; const next = `${last} ${x}`; if (last !== undefined && widthOf(next) * 1.24 * s <= room) l[l.length - 1] = next; else l.push(x); return l; }, []);
+  const fits = (s: number) => p.items.every(x => { const l = wrap(x.name, s); return l.length <= (n === 2 ? 2 : 3) && l.every(t => widthOf(t) * 1.24 * s <= room); });
+  let size = n === 2 ? 66 : 46;
+  while (size > 26 && !fits(size)) size -= 2;
+  const Step = ({ icon, text }: { icon: IconName; text: string }) => (
+    <div style={{ display: 'flex', alignItems: 'center' }}><Icon name={icon} size={42} color="#1f57f5" /><div style={{ display: 'flex', marginLeft: 16, fontWeight: 600, fontSize: 34, color: dark }}>{text}</div></div>
+  );
+  return draw(
+    <div style={{ width: w, height: h, display: 'flex', position: 'relative', fontFamily: 'Archivo', color: '#fff', backgroundColor: dark }}>
+      {p.look === 2 && <img src={sky} width={w} height={500} style={{ position: 'absolute', left: 0, top: 0, opacity: 0.75 }} />}
+      <img src={`data:image/svg+xml;base64,${Buffer.from(back).toString('base64')}`} width={w} height={top} style={{ position: 'absolute', left: 0, top: 0 }} />
+      {p.items.map((x, i) => (
+        <div key={i} style={{ position: 'absolute', left: i * col + (i ? 72 : 56), top: 116, width: room + 20, height: top - 130, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <Icon name={x.icon} size={n === 2 ? 92 : 76} />
+          <div style={{ display: 'flex', flexDirection: 'column', marginTop: 18 }}>
+            {wrap(x.name, size).map((l, k) => <div key={k} style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, letterSpacing: -1, fontSize: size, lineHeight: 1.04, whiteSpace: 'nowrap' }}>{l}</div>)}
+          </div>
+          {x.price && <div style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, fontSize: n === 2 ? 46 : 38, marginTop: 12 }}>{x.price}</div>}
+        </div>
+      ))}
+      <div style={{ position: 'absolute', left: 56, top: 38, display: 'flex', alignItems: 'center', height: 60, padding: '0 22px 0 16px', borderRadius: 10, backgroundColor: '#fff', color: dark, fontWeight: 600, fontSize: 32 }}>
+        <img src={logo} width={49} height={36} style={{ marginRight: 14 }} />{p.headline}
+      </div>
+      <div style={{ position: 'absolute', left: 0, top, width: w, height: bar, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 60px', backgroundColor: '#fff' }}>
+        {p.video && <Step icon="player-play" text={n > 1 ? 'Watch the videos below' : 'Watch the video below'} />}
+        <Step icon="shopping-cart" text="Buy them below" />
+        {!p.video && <div style={{ display: 'flex', fontWeight: 600, fontSize: 32, color: dark }}>flakedev.com</div>}
+      </div>
+    </div>, w, h, fonts);
+}

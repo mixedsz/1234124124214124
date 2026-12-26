@@ -283,7 +283,9 @@ const COMMANDS = [
     options: [
       { type: 3, name: 'script', description: 'Start typing its name', required: true, autocomplete: true },
       { type: 7, name: 'channel', description: 'Where to post it (default: this channel)', required: false, channel_types: [0, 5] },
-      { type: 3, name: 'video', description: 'YouTube link. Its picture is used in the post', required: false, max_length: 200 },
+      { type: 3, name: 'script2', description: 'Dropping two? Pick the second one, it goes in the same post', required: false, autocomplete: true },
+      { type: 3, name: 'script3', description: 'And a third one', required: false, autocomplete: true },
+      { type: 3, name: 'video', description: 'YouTube link, if it is not found by itself', required: false, max_length: 200 },
       { type: 7, name: 'script_channel', description: 'The channel you made for this script', required: false, channel_types: [0, 5, 15] },
       { type: 5, name: 'ping', description: 'Notify everyone (default: yes)', required: false },
     ],
@@ -315,8 +317,8 @@ export async function connectBot(origin: string, guildId: string): Promise<void>
 /** After an update to the website, new commands are added the next time the admin panel is opened. */
 export async function addNewCommands(appId: string, guildId: string): Promise<void> {
   const path = `/applications/${appId}/guilds/${guildId}/commands`;
-  const have = (await discord<{ name: string }[]>('GET', path)).map(c => c.name);
-  if (COMMANDS.some(c => !have.includes(c.name))) await discord('PUT', path, COMMANDS);
+  const have = await discord<{ name: string; options?: unknown[] }[]>('GET', path);
+  if (COMMANDS.some(c => !have.some(h => h.name === c.name && (h.options?.length ?? 0) === (c.options?.length ?? 0)))) await discord('PUT', path, COMMANDS);
 }
 
 const REACT = 1n << 6n, VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n;

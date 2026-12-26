@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
       const video = youtubeId(link);
       if (link && !video) return say("❌ That doesn't look like a YouTube link.");
       return later(i, () => launchPreview({
-        id: Number(option('script')) || 0, channel: option('channel') || (i.channel_id ?? ''), details: option('script_channel'),
+        ids: ['script', 'script2', 'script3'].map(option).filter(Boolean).map(v => Number(v) || 0), channel: option('channel') || (i.channel_id ?? ''), details: option('script_channel'),
         ping: option('ping') !== 'false', video: video ?? '',
       }, mayPing(i)));
     }
