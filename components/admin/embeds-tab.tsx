@@ -312,25 +312,23 @@ function PictureInput({ label, hint, value, onChange }: { label: string; hint?: 
 
 // ── Templates ─────────────────────────────────────────────────────────────────
 
-const LOOK_NAMES = [
-  { value: '0', label: 'Just dropped', hint: 'Dark, with a colored corner' },
-  { value: '1', label: 'Out now', hint: 'Filled with color' },
-  { value: '2', label: 'New script', hint: 'With the city behind it' },
-];
+const BANNERS = ['Just dropped', 'Out now', 'New script'];
 
-interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { items: { id: number; name: string; price: string; video: string; short: string }[] }
+interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { look: number; items: { id: number; name: string; price: string; video: string; short: string }[] }
 
 function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo['channels']; channelGroups: ReturnType<typeof channelOptions>; onDone: (draft: MessageDraft, name: string) => void }) {
   const { data, error } = useLoad<Scripts>('/api/admin/launch');
   const [kind, setKind] = useState<'' | 'new' | 'update'>('');
   const [script, setScript] = useState('');
-  const [look, setLook] = useState('');
+  const [picked, setLook] = useState('');
   const [video, setVideo] = useState('');
   const [text, setText] = useState('');
   const [channel, setChannel] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   if (!data && !error) return <Loading />;
+  // Starts on the next design in line, so launches don't all look the same
+  const look = picked || String(data?.look ?? 0);
 
   const make = async () => {
     setBusy(true); setProblem('');
@@ -363,10 +361,25 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
           <input aria-label="Video link" className={inputClass} placeholder="YouTube link of the video" value={video} onChange={e => setVideo(e.target.value.trim())} />
           {script && <p className="text-xs text-neutral-500 !mt-1.5">{video ? 'Found on your YouTube channel. Paste another link to change it.' : 'No video with this name on your channel yet. Paste the link.'}</p>}
           {kind === 'new' && script && <TextBox label="Short description" lines={9} max={1500} value={text} onChange={setText} hint="The main things from the script's page on your store. Change it if you want." />}
+          {kind === 'new' && script && (
+            <div role="radiogroup" aria-label="Banner">
+              <p className="text-sm font-medium text-neutral-300 mb-1.5">Banner</p>
+              <div className="grid grid-cols-3 gap-3">
+                {BANNERS.map((name, i) => (
+                  <button key={name} type="button" role="radio" aria-checked={look === String(i)} aria-label={name} onClick={() => setLook(String(i))}
+                    className={`rounded-lg overflow-hidden border-2 transition ${look === String(i) ? 'border-blue-500' : 'border-transparent opacity-60 hover:opacity-100'}`}>
+                    <img src={`/api/launch-picture/${script}?look=${i}&video=${video ? 1 : 0}&v=${encodeURIComponent(data.items.find(x => String(x.id) === script)?.price ?? '')}`} alt="" className="block w-full aspect-[15/7] bg-neutral-800" />
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-neutral-500 mt-1.5">Click the one you want on top of the post.</p>
+            </div>
+          )}
           {kind === 'new' && (
-            <div className="grid sm:grid-cols-2 gap-4">
-              <Select label="Look" value={look} onChange={setLook} placeholder="Picture: a different one each time" groups={[{ options: [{ value: '', label: 'A different one each time' }, ...LOOK_NAMES] }]} />
-              <Select label="Channel of this script" value={channel} onChange={setChannel} placeholder="Its own channel (optional)" groups={[{ options: [{ value: '', label: 'No channel' }] }, ...channelGroups]} />
+            <div>
+              <p className="text-sm font-medium text-neutral-300 mb-1.5">Does this script have its own channel? (optional)</p>
+              <Select label="Channel of this script" value={channel} onChange={setChannel} placeholder="No channel" groups={[{ options: [{ value: '', label: 'No channel' }] }, ...channelGroups]} />
+              <p className="text-xs text-neutral-500 mt-1.5">Adds a line that sends people there. This is not where the post goes.</p>
             </div>
           )}
           {problem && <Notice kind="error">{problem}</Notice>}
