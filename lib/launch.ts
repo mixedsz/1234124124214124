@@ -4,7 +4,10 @@ import { botIcons } from '@/lib/bot-emojis';
 import { discord } from '@/lib/discord';
 import { cleanMessage, fillEmojis, newEmbed, newMessage, videoIds, youtubeId, type MessageDraft } from '@/lib/message';
 import { SITE_URL } from '@/lib/seo';
-import { dropText, LINE_MAX, MOST_SCRIPTS } from '@/lib/drop';
+import { dropText, LINE_MAX, MOST_SCRIPTS, newCount, whereLine } from '@/lib/drop';
+import { mapPicture } from '@/lib/mlo/picture';
+import { soldMlos, soundsLikeMlo } from '@/lib/mlo/store';
+import type { MloSpot } from '@/lib/mlo/types';
 import { bannerLine, miniText, money, safe, shopConfig, shopItems, shortText, videoOf, type ShopItem } from '@/lib/shop';
 import type { GroupKey } from '@/lib/shop-list';
 import { drawDrop, drawLaunch } from '@/lib/shop-pictures';
@@ -14,6 +17,7 @@ import { channelVideos, videoFor } from '@/lib/youtube';
 // a picture on top, the product's own description, the ways to pay, and the video under it.
 
 export const LOOKS = ['Just dropped', 'Out now', 'New script'] as const;
+const MLO_LOOK = 2; // the one with the MLO's own picture
 const UPDATE = LOOKS.length;
 /** Which embed holds the title and description: the only one with a link on its title. */
 export const textOf = <T extends { url?: string }>(embeds: T[] = []): T | undefined => embeds.find(e => e.url);
@@ -25,14 +29,22 @@ const COLORS: Record<GroupKey, string> = { drugs: '#16a34a', crime: '#dc2626', w
 /** `video`: links in the same order as the scripts, split by commas. Empty ones are looked up. */
 export interface LaunchOptions { look?: number; video?: string; channel?: string; ping?: boolean; update?: boolean; lines?: string[] }
 
-export async function launchItems(fresh = false): Promise<ShopItem[]> {
-  const { items } = await shopItems((await shopConfig()).edits, fresh);
+/** `mlo` is set for a map. Its spots are empty until it is linked to the product on the MLO map. */
+export interface LaunchItem extends ShopItem { mlo?: { id: string; spots: MloSpot[]; onMap: boolean; image?: string } }
+
+export async function launchItems(fresh = false): Promise<LaunchItem[]> {
+  const [{ items: all }, mlos] = await Promise.all([shopItems((await shopConfig()).edits, fresh), soldMlos()]);
+  const items = all.map((i): LaunchItem => {
+    const m = mlos.get(i.id);
+    return m ? { ...i, icon: 'home', mlo: { id: m.id, spots: m.spots, onMap: !m.hidden, image: m.image } }
+      : soundsLikeMlo(i.fullName, i.pkg.category?.name) ? { ...i, icon: 'home', mlo: { id: '', spots: [], onMap: false } } : i;
+  });
   // The newest product first: that is nearly always the one being announced
   return [...items].sort((a, b) => b.id - a.id);
 }
 
 /** Null when one of them isn't in the store. */
-async function findItems(ids: number[]): Promise<{ items: ShopItem[]; count: number } | null> {
+async function findItems(ids: number[]): Promise<{ items: LaunchItem[]; count: number } | null> {
   if (ids.length < 1 || ids.length > MOST_SCRIPTS || new Set(ids).size !== ids.length) return null;
   let all = await launchItems();
   if (!ids.every(id => all.some(i => i.id === id))) all = await launchItems(true);
@@ -58,6 +70,19 @@ async function still(id: string | null): Promise<string | null> {
   return null;
 }
 
+/** The MLO's own picture. The banner can't hold WebP, which is what the admin panel uploads, so then it's the one from Tebex. */
+async function photoOf(item: LaunchItem): Promise<string | null> {
+  for (const url of [item.mlo?.image, item.pkg.image]) {
+    if (!url || /\.webp(\?|$)/i.test(url)) continue;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) }).catch(() => null);
+    const bytes = res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
+    const type = bytes?.[0] === 0xff ? 'jpeg' : bytes?.[0] === 0x89 ? 'png' : '';
+    if (type && bytes!.length < 8_000_000) return `data:image/${type};base64,${bytes!.toString('base64')}`;
+  }
+  return null;
+}
+const colorOf = (i: LaunchItem) => (i.mlo ? '#1f66ff' : COLORS[i.group]);
+
 /** What was typed for a banner. It travels in the picture's address, signed, so nobody else can put words on Flake's banner. */
 export interface Art { videos: (string | null)[]; lines: string[] }
 function sign(text: string): string {
@@ -80,9 +105,9 @@ export async function launchPicture(wanted: number[], look: number, video: boole
   if (items.length > 1) {
     const own = await launchVideos(items);
     const ids = items.map((i, n) => art?.videos[n] ?? youtubeId(own[i.id]));
-    const photos = await Promise.all(ids.map(still));
-    const png = await drawDrop(items.map((i, n) => ({
-      name: i.name, icon: i.icon, color: COLORS[i.group], price: money(i.amount, i.currency),
+    const photos = await Promise.all(items.map(async (i, n) => (i.mlo && await photoOf(i)) || still(ids[n])));
+    const png = await drawDrop(newCount(items.map(i => !!i.mlo)), items.map((i, n) => ({
+      name: i.name, icon: i.icon, color: colorOf(i), price: money(i.amount, i.currency),
       line: (art?.lines[n] ?? bannerLine(i.pkg.description, LINE_MAX)).slice(0, LINE_MAX),
       photo: photos[n],
     })));
@@ -90,18 +115,20 @@ export async function launchPicture(wanted: number[], look: number, video: boole
     return { png, done: ids.every((id, n) => !id || !!photos[n]) };
   }
   const [item] = items;
+  const photo = item.mlo && look === MLO_LOOK ? await photoOf(item) : null;
   const png = await drawLaunch({
-    look, headline: look === UPDATE ? 'New update' : LOOKS[look], name: item.name, icon: item.icon, color: COLORS[item.group],
+    look, headline: look === UPDATE ? 'New update' : item.mlo && look === MLO_LOOK ? 'New MLO' : LOOKS[look], name: item.name, icon: item.icon, color: colorOf(item), photo,
+    map: item.mlo?.spots.length ? (w, h, x, width, shape) => mapPicture(item.mlo!.spots, w, h, x, width, shape).catch(err => { console.error('[Launch map]', err); return null; }) : undefined,
     price: look === UPDATE ? '' : money(item.amount, item.currency), before: look !== UPDATE && item.amount < item.before ? money(item.before, item.currency) : '', video,
   });
-  return { png, done: true };
+  return { png, done: !item.mlo || look !== MLO_LOOK || !!photo };
 }
 
 /** What stands above the video. The emoji is the bot's own play button. */
-const showcaseText = (item: ShopItem) => `### :flake_youtube: Watch the ${item.fullName.replace(/\s*\([^)]*\)/g, '').trim()} showcase`;
+const showcaseText = (item: LaunchItem) => `### :flake_youtube: Watch the ${item.fullName.replace(/\s*\([^)]*\)/g, '').trim()} showcase`;
 
 /** Null when the script isn't in the store. */
-export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise<{ draft: MessageDraft; look: number; name: string } | null> {
+export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise<{ draft: MessageDraft; look: number; name: string; unplaced: string[] } | null> {
   const found = await findItems(ids);
   if (!found) return null;
   const { items, count } = found;
@@ -112,26 +139,29 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
   const links = items.map((i, n) => watch(youtubeId(given[n]?.trim() ?? '')) || videos[i.id]);
   const video = links[0];
   // Moves on by itself with every script that is added
-  const look = o.look ?? count % LOOKS.length;
+  const look = o.look ?? (item.mlo ? MLO_LOOK : count % LOOKS.length);
+  // MLOs without coordinates, because they aren't linked on the MLO map
+  const unplaced = items.flatMap(i => (i.mlo && !i.mlo.spots.length ? [i.fullName] : []));
   const price = money(item.amount, item.currency);
   const page = `${SITE_URL}/product/${item.id}`;
-  const color = COLORS[item.group];
+  const color = colorOf(item);
   const pageOf = (i: ShopItem) => `${SITE_URL}/product/${i.id}`;
   const icon = (name: string) => (icons.some(e => e.name === name) ? `:${name}: ` : '');
   const fill = (s: string) => fillEmojis(s, icons);
 
   // The end of the address changes with what is on the picture, so an old copy is never shown
-  const stamp = encodeURIComponent(items.map(i => `${i.name} ${i.amount} ${i.before}`).join(' ').replace(/[^\w.]+/g, '-'));
+  const stamp = encodeURIComponent(items.map(i => `${i.name} ${i.amount} ${i.before}${i.mlo ? ` mlo ${i.mlo.spots[0]?.x ?? ''} ${i.mlo.spots.length}` : ''}`).join(' ').replace(/[^\w.]+/g, '-'));
   const banner = { ...newEmbed(), color, image: `${SITE_URL}/api/launch-picture/${ids.join('-')}?look=${o.update ? UPDATE : look}&video=${links.some(Boolean) ? 1 : 0}&v=${stamp}` };
 
   const details = o.channel ? `\n\nMore pictures and details in <#${o.channel}>` : '';
   const text = {
     ...newEmbed(), color, url: page, title: item.fullName,
     description: o.update
-      ? `### What changed\n- {{What is new}}\n- {{What was fixed}}\n\nAlready own it? The update is free. Download it again from your [Cfx.re portal](https://portal.cfx.re/) and restart the script.${details}`
-      : [shortText(item.pkg.description), `[See everything it does](${page})${details && `\n${details.trim()}`}`].filter(Boolean).join('\n\n'),
+      ? `### What changed\n- {{What is new}}\n- {{What was fixed}}\n\nAlready own it? The update is free. Download it again from your [Cfx.re portal](https://portal.cfx.re/) and ${item.mlo ? 'replace the old map' : 'restart the script'}.${details}`
+      : [shortText(item.pkg.description), `[${item.mlo ? 'See all the pictures and details' : 'See everything it does'}](${page})${details && `\n${details.trim()}`}`, item.mlo?.spots.length && whereLine(item.mlo.spots, 5)].filter(Boolean).join('\n\n'),
   };
 
+  const mapUrl = (i: LaunchItem) => (i.mlo?.onMap && i.mlo.spots.length ? `${SITE_URL}/map#${i.mlo.id}` : '');
   const total = items.reduce((n, i) => n + i.amount, 0);
   const several = items.length > 1;
   const pay = {
@@ -143,6 +173,11 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
     ],
   };
 
+  const payLine = {
+    ...newEmbed(), color: '',
+    description: fill(`**Pay with** ${icon('flake_card')}Card  ${icon('flake_cash')}Cash App  ${icon('flake_phonepay')}Apple Pay  ${icon('flake_crypto')}Crypto`) + (tickets ? `\n-# For Apple Pay and crypto, open a ticket in <#${tickets}>` : ''),
+  };
+
   if (several) {
     // One message with one frame: the banner, a line about each script, how to pay, and the videos behind a button
     const clean = (i: ShopItem) => i.fullName.replace(/\s*\([^)]*\)/g, '').trim();
@@ -151,34 +186,33 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
       videos: links.map(youtubeId), lines: items.map((i, n) => (o.lines?.[n]?.trim() || bannerLine(i.pkg.description, LINE_MAX)).slice(0, LINE_MAX)),
     } satisfies Art)).toString('base64url');
     const key = ids.join('-');
+    const allButton = items.some(mapUrl) && items.every(i => i.mlo) ? { label: 'See the map', url: `${SITE_URL}/map` } : { label: items.some(i => i.mlo) ? 'Whole store' : 'All scripts', url: `${SITE_URL}/scripts` };
     return {
-      look, name: items.map(i => i.fullName).join(' and '),
+      look, unplaced, name: items.map(i => i.fullName).join(' and '),
       draft: cleanMessage({
         ...newMessage(), box: true, content: '||@everyone||', ping: o.ping !== false,
         embeds: [
-          { ...newEmbed(), color: '#1f66ff', image: `${SITE_URL}/api/launch-picture/${key}?a=${art}&k=${sign(`${key}:${art}`)}&v=2-${stamp}`, description: dropText(items.map(i => ({ name: clean(i), page: pageOf(i), price: money(i.amount, i.currency), mini: miniText(i.pkg.description) }))) },
-          ...(total > 0 ? [{
-            ...newEmbed(), color: '',
-            description: fill(`**Pay with** ${icon('flake_card')}Card  ${icon('flake_cash')}Cash App  ${icon('flake_phonepay')}Apple Pay  ${icon('flake_crypto')}Crypto`) + (tickets ? `\n-# For Apple Pay and crypto, open a ticket in <#${tickets}>` : ''),
-          }] : []),
+          { ...newEmbed(), color: '#1f66ff', image: `${SITE_URL}/api/launch-picture/${key}?a=${art}&k=${sign(`${key}:${art}`)}&v=2-${stamp}`, description: dropText(items.map(i => ({ name: clean(i), page: pageOf(i), price: money(i.amount, i.currency), mini: miniText(i.pkg.description), where: i.mlo?.spots.length ? whereLine(i.mlo.spots) : undefined }))) },
+          ...(total > 0 ? [payLine] : []),
         ],
-        buttons: [...items.map(i => ({ label: i.amount > 0 ? `Buy ${i.name}` : `Get ${i.name} free`, url: pageOf(i) })), { label: 'All scripts', url: `${SITE_URL}/scripts` }],
+        buttons: [...items.map(i => ({ label: i.amount > 0 ? `Buy ${i.name}` : `Get ${i.name} free`, url: pageOf(i) })), allButton],
         video: found.join(' '), videoText: found.length > 1 ? 'Watch the showcases' : 'Watch the showcase',
       }),
     };
   }
 
   return {
-    look, name: item.fullName,
+    look, unplaced, name: item.fullName,
     draft: cleanMessage({
       ...newMessage(),
       content: o.update ? '' : '||@everyone||',
       ping: !o.update && o.ping !== false,
       embeds: [banner, text, ...(!o.update && item.amount > 0 ? [pay] : [])],
       buttons: [
-        { label: o.update ? 'See the script' : item.amount <= 0 ? 'Get it free' : `Buy for ${price}`, url: page },
+        { label: o.update ? (item.mlo ? 'See the MLO' : 'See the script') : item.amount <= 0 ? 'Get it free' : `Buy for ${price}`, url: page },
         ...(video ? [{ label: 'Watch the video', url: video }] : []),
-        ...(o.update ? [] : [{ label: 'All scripts', url: `${SITE_URL}/scripts` }]),
+        ...(mapUrl(item) ? [{ label: 'See it on the map', url: mapUrl(item) }] : []),
+        ...(o.update || item.mlo ? [] : [{ label: 'All scripts', url: `${SITE_URL}/scripts` }]),
       ],
       video,
       videoText: video ? showcaseText(item) : '',
@@ -210,5 +244,5 @@ export async function scriptChoices(typed: string) {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   return (await launchItems())
     .filter(i => words.every(w => `${i.fullName} ${i.name}`.toLowerCase().includes(w))).slice(0, 25)
-    .map(i => ({ name: safe(i.fullName).replace(/\\/g, '').slice(0, 80) + ` (${money(i.amount, i.currency)})`, value: String(i.id) }));
+    .map(i => ({ name: `${i.mlo ? 'MLO: ' : ''}${i.fullName}`.slice(0, 80) + ` (${money(i.amount, i.currency)})`, value: String(i.id) }));
 }

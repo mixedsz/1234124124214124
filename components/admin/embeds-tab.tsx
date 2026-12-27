@@ -7,7 +7,7 @@ import {
   cleanMessage, copyPrompt, LIMITS, messageLength, messageProblems, newEmbed, newMessage, readCopy,
   type EmbedDraft, type Emoji, type MessageDraft,
 } from '@/lib/message';
-import { dropText, LINE_MAX, MOST_SCRIPTS } from '@/lib/drop';
+import { dropText, LINE_MAX, MOST_SCRIPTS, whereLine, type Place } from '@/lib/drop';
 import { TEMPLATES, type TemplateInfo } from '@/lib/templates';
 import { channelOptions, type BotData } from './discord-tab';
 import { emojiUrl, MessagePreview, type Names, type Role } from './discord-message';
@@ -314,12 +314,13 @@ function PictureInput({ label, hint, value, onChange }: { label: string; hint?: 
 // ── Templates ─────────────────────────────────────────────────────────────────
 
 const BANNERS = ['Just dropped', 'Out now', 'New script'];
+const MLO_LOOK = '2';
 
-interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { look: number; items: { id: number; name: string; price: string; video: string; short: string; mini: string; line: string }[] }
+interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { look: number; items: { id: number; name: string; price: string; mlo: { spots: Place[] } | null; video: string; short: string; mini: string; line: string }[] }
 
 function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo['channels']; channelGroups: ReturnType<typeof channelOptions>; onDone: (draft: MessageDraft, name: string) => void }) {
   const { data, error } = useLoad<Scripts>('/api/admin/launch');
-  const [kind, setKind] = useState<'' | 'new' | 'update'>('');
+  const [kind, setKind] = useState<'' | 'new' | 'mlo' | 'update'>('');
   const [scripts, setScripts] = useState<string[]>(['']);
   const [picked, setLook] = useState('');
   const [lines, setLines] = useState<Record<string, string>>({});
@@ -330,15 +331,20 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
   const [problem, setProblem] = useState('');
   if (!data && !error) return <Loading />;
   // Starts on the next design in line, so launches don't all look the same
-  const look = picked || String(data?.look ?? 0);
+  const look = picked || (kind === 'mlo' ? MLO_LOOK : String(data?.look ?? 0));
+  const isNew = kind === 'new' || kind === 'mlo';
+  const word = kind === 'mlo' ? 'MLO' : 'script', Word = kind === 'mlo' ? 'MLO' : 'Script';
+  // An MLO post starts with an MLO, and a second one can be anything
+  const options = (n: number) => (data?.items ?? []).filter(i => (!isNew || n > 0 || !!i.mlo === (kind === 'mlo')));
 
   const chosen = (list: string[]) => list.flatMap(id => data?.items.find(i => String(i.id) === id) ?? []);
   const write = (list: string[]) => {
     const items = chosen(list);
-    return items.length > 1 ? dropText(items.map(i => ({ name: i.name.replace(/\s*\([^)]*\)/g, '').trim(), page: `https://flakedev.com/product/${i.id}`, price: i.price, mini: i.mini }))) : items[0]?.short ?? '';
+    return items.length > 1 ? dropText(items.map(i => ({ name: i.name.replace(/\s*\([^)]*\)/g, '').trim(), page: `https://flakedev.com/product/${i.id}`, price: i.price, mini: i.mini, where: i.mlo?.spots.length ? whereLine(i.mlo.spots) : undefined }))) : items[0]?.short ?? '';
   };
   // Changing the scripts writes the text again, and finds the videos of the new ones
   const change = (list: string[]) => { setVideos(list.map(id => videos[scripts.indexOf(id)] ?? data?.items.find(i => String(i.id) === id)?.video ?? '')); setScripts(list); setText(write(list)); };
+  const start = (next: typeof kind) => { if (next === kind) return; setKind(next); setLook(''); setProblem(''); setScripts(['']); setVideos(['']); setText(''); };
   const ids = scripts.filter(Boolean);
   const script = ids.join('-');
   const several = ids.length > 1;
@@ -352,7 +358,11 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
       const draft = cleanMessage(r.draft);
       const short = write(ids);
       // The text may have been changed here before writing the post
-      if (kind === 'new' && text !== short) draft.embeds = draft.embeds.map(e => (e.url ? { ...e, description: short && e.description.startsWith(short) ? `${text}${e.description.slice(short.length)}`.trim() : `${text}\n\n${e.description}`.trim() } : e));
+      if (isNew && text !== short) draft.embeds = draft.embeds.map((e, i) => {
+        if (several) return i ? e : { ...e, description: text };
+        if (!e.url) return e;
+        return { ...e, description: (short && e.description.startsWith(short) ? `${text}${e.description.slice(short.length)}` : `${text}\n\n${e.description}`).trim() };
+      });
       onDone(draft, r.name);
     } catch (e) { setProblem((e as Error).message); setBusy(false); }
   };
@@ -365,30 +375,37 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
     <div className="mt-5 space-y-5">
       {error && <Notice kind="error">{error}</Notice>}
       <div className="grid sm:grid-cols-2 gap-3">
-        {data && tile('new', 'New script', 'Written from your store', () => setKind('new'), kind === 'new')}
-        {data && tile('update', 'Script update', 'Tell buyers what changed', () => { setKind('update'); change(scripts.slice(0, 1)); }, kind === 'update')}
+        {data && tile('new', 'New script', 'Written from your store', () => start('new'), kind === 'new')}
+        {data && tile('mlo', 'New MLO', 'With its coordinates and the map', () => start('mlo'), kind === 'mlo')}
+        {data && tile('update', 'Script or MLO update', 'Tell buyers what changed', () => start('update'), kind === 'update')}
         {TEMPLATES.map(t => tile(t.key, t.name, t.hint, () => onDone(cleanMessage(t.make({ channels, tickets: data?.tickets, offer: data?.offer })), t.name)))}
       </div>
-      {kind && data && (
+      {kind === 'mlo' && data && !data.items.some(i => i.mlo) && (
+        <Notice kind="info">None of your store products is linked to an MLO yet. Open <a href="#mlos" className="underline">MLO map</a>, open the MLO and pick it under &quot;Product in your store&quot;. A product with MLO in its name shows up here by itself.</Notice>
+      )}
+      {kind && data && (kind !== 'mlo' || data.items.some(i => i.mlo)) && (
         <div className="space-y-4 border-t border-neutral-800 pt-5">
           {(kind === 'update' ? scripts.slice(0, 1) : scripts).map((id, n) => (
             <div key={n} className="space-y-1.5">
               <div className="flex gap-2 items-center">
-                <Select label={n ? `Script ${n + 1}` : 'Script'} value={id} onChange={v => change(scripts.map((x, i) => (i === n ? v : x)))} placeholder="Choose the script" groups={[{ options: data.items.filter(i => String(i.id) === id || !scripts.includes(String(i.id))).map(i => ({ value: String(i.id), label: i.name, hint: i.price })) }]} />
-                {n > 0 && <IconButton label={`Remove script ${n + 1}`} onClick={() => change(scripts.filter((_, i) => i !== n))}><X className="w-4 h-4" /></IconButton>}
+                <Select label={n ? `${Word} ${n + 1}` : Word} value={id} onChange={v => change(scripts.map((x, i) => (i === n ? v : x)))} placeholder={`Choose the ${word}`} groups={[{ options: options(n).filter(i => String(i.id) === id || !scripts.includes(String(i.id))).map(i => ({ value: String(i.id), label: i.name, hint: i.price })) }]} />
+                {n > 0 && <IconButton label={`Remove ${word} ${n + 1}`} onClick={() => change(scripts.filter((_, i) => i !== n))}><X className="w-4 h-4" /></IconButton>}
               </div>
               {id && <input aria-label={n ? `Video link ${n + 1}` : 'Video link'} className={inputClass} placeholder="YouTube link of the video" value={videos[n] ?? ''} onChange={e => setVideos(scripts.map((_, i) => (i === n ? e.target.value.trim() : videos[i] ?? '')))} />}
-              {id && several && kind === 'new' && <input aria-label={`Line on the banner ${n + 1}`} className={inputClass} maxLength={LINE_MAX} placeholder="A few words for the banner" value={lines[id] ?? chosen([id])[0]?.line ?? ''} onChange={e => setLines({ ...lines, [id]: e.target.value })} />}
+              {id && several && isNew && <input aria-label={`Line on the banner ${n + 1}`} className={inputClass} maxLength={LINE_MAX} placeholder="A few words for the banner" value={lines[id] ?? chosen([id])[0]?.line ?? ''} onChange={e => setLines({ ...lines, [id]: e.target.value })} />}
               {id && !videos[n] && <p className="text-xs text-neutral-500">No video with this name on your channel yet. Paste the link.</p>}
+              {id && chosen([id])[0]?.mlo && isNew && (chosen([id])[0].mlo!.spots.length
+                ? <p className="text-xs text-green-300/90 whitespace-pre-line">{whereLine(chosen([id])[0].mlo!.spots).replace(/`|-# /g, '')}</p>
+                : <p className="text-xs text-yellow-200/90">No coordinates yet. Open this MLO under <a href="#mlos" className="underline">MLO map</a> and pick it as &quot;Product in your store&quot;, then come back.</p>)}
             </div>
           ))}
-          {kind === 'new' && ids.length === scripts.length && scripts.length < MOST_SCRIPTS && <Button onClick={() => { setVideos([...videos, '']); setScripts([...scripts, '']); }}><Plus className="w-4 h-4" /> Add another script to this post</Button>}
-          {kind === 'new' && script && <TextBox label="Short description" lines={9} max={3500} value={text} onChange={setText} hint="The main things from your store. Change it if you want." />}
-          {kind === 'new' && script && !several && (
+          {isNew && ids.length === scripts.length && scripts.length < MOST_SCRIPTS && <Button onClick={() => { setVideos([...videos, '']); setScripts([...scripts, '']); }}><Plus className="w-4 h-4" /> Add another {word} to this post</Button>}
+          {isNew && script && <TextBox label="Short description" lines={9} max={3500} value={text} onChange={setText} hint="The main things from your store. Change it if you want." />}
+          {isNew && script && !several && (
             <div role="radiogroup" aria-label="Banner">
               <p className="text-sm font-medium text-neutral-300 mb-1.5">Banner</p>
               <div className="grid grid-cols-3 gap-3">
-                {BANNERS.map((name, i) => (
+                {BANNERS.map((b, i) => (kind === 'mlo' && String(i) === MLO_LOOK ? 'New MLO' : b)).map((name, i) => (
                   <button key={name} type="button" role="radio" aria-checked={look === String(i)} aria-label={name} onClick={() => setLook(String(i))}
                     className={`rounded-lg overflow-hidden border-2 transition ${look === String(i) ? 'border-blue-500' : 'border-transparent opacity-60 hover:opacity-100'}`}>
                     <img src={`/api/launch-picture/${script}?look=${i}&video=${video.length ? 1 : 0}&v=${encodeURIComponent(chosen(ids).map(x => x.price).join())}`} alt="" className="block w-full aspect-[15/7] bg-neutral-800" />
@@ -398,10 +415,10 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
               <p className="text-xs text-neutral-500 mt-1.5">Click the one you want on top of the post.</p>
             </div>
           )}
-          {kind === 'new' && !several && (
+          {isNew && !several && (
             <div>
-              <p className="text-sm font-medium text-neutral-300 mb-1.5">Does this script have its own channel? (optional)</p>
-              <Select label="Channel of this script" value={channel} onChange={setChannel} placeholder="No channel" groups={[{ options: [{ value: '', label: 'No channel' }] }, ...channelGroups]} />
+              <p className="text-sm font-medium text-neutral-300 mb-1.5">Does this {word} have its own channel? (optional)</p>
+              <Select label={`Channel of this ${word}`} value={channel} onChange={setChannel} placeholder="No channel" groups={[{ options: [{ value: '', label: 'No channel' }] }, ...channelGroups]} />
               <p className="text-xs text-neutral-500 mt-1.5">Adds a line that sends people there. This is not where the post goes.</p>
             </div>
           )}

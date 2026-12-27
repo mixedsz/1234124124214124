@@ -29,7 +29,7 @@ export function shownText(message?: { embeds?: ShownEmbed[]; components?: { type
 
 export interface ShownEmbed { url?: string; title?: string; description?: string }
 
-async function build(l: Launch, text?: ShownEmbed): Promise<{ draft: MessageDraft; look: number } | null> {
+async function build(l: Launch, text?: ShownEmbed): Promise<{ draft: MessageDraft; look: number; unplaced: string[] } | null> {
   const made = await launchDraft(l.ids, { look: l.look, video: l.video && `https://youtu.be/${l.video}`, channel: l.details || undefined, ping: l.ping });
   if (!made) return null;
   if (!l.ping) made.draft.content = '';
@@ -39,7 +39,7 @@ async function build(l: Launch, text?: ShownEmbed): Promise<{ draft: MessageDraf
   return made;
 }
 
-const MISSING = { content: "❌ I can't find that in the store. Pick each script from the list that shows up while you type, and don't pick the same one twice.", embeds: [], components: [] };
+const MISSING = { content: "❌ I can't find that in the store. Pick each one from the list that shows up while you type, and don't pick the same one twice.", embeds: [], components: [] };
 
 /** The private preview. `mayPing` is what Discord says about the bot's own permission. */
 export async function launchPreview(l: Launch, mayPing: boolean, text?: ShownEmbed) {
@@ -50,7 +50,8 @@ export async function launchPreview(l: Launch, mayPing: boolean, text?: ShownEmb
   const lines = [
     `**Only you can see this.** It goes to <#${l.channel}> ${l.ping ? 'and notifies everyone' : 'without notifying anyone'}.`,
     isBox(l) ? (made.draft.video ? 'People watch the videos with the button, and only they see them.' : 'No video was found, so there is no showcase button.')
-      : made.draft.video ? `The video is sent right under it: ${made.draft.video.split(' ').map(v => `<${v}>`).join(' ')}` : 'No video was found for this script. Use the video option to add one.',
+      : made.draft.video ? `The video is sent right under it: ${made.draft.video.split(' ').map(v => `<${v}>`).join(' ')}` : 'No video was found for it. Use the video option to add one.',
+    made.unplaced.length > 0 && `⚠️ No coordinates for ${made.unplaced.join(' and ')}. In the admin panel, open MLO map, open that MLO and pick it under "Product in your store".`,
     l.ping && !mayPing && `⚠️ ${NO_PING.replace('Nobody was notified', 'Nobody will be notified')}`,
   ];
   const controls = {

@@ -109,7 +109,7 @@ export async function drawGroup({ title, count, items }: PictureGroup): Promise<
 /** A white line icon on nothing, for the buttons. */
 export const drawIcon = (name: IconName) => draw(<div style={{ width: 96, height: 96, display: 'flex' }}><Icon name={name} size={96} /></div>, 96, 96);
 
-export interface LaunchPicture { look: number; headline: string; name: string; icon: IconName; color: string; price: string; before: string; video: boolean }
+export interface LaunchPicture { look: number; headline: string; name: string; icon: IconName; color: string; price: string; before: string; video: boolean; photo?: string | null; map?: (w: number, h: number, x: number, width: number, shape: string) => Promise<string | null> }
 
 /** The picture on top of a launch post. Three designs, and a fourth for updates. */
 export async function drawLaunch(p: LaunchPicture): Promise<Buffer> {
@@ -123,15 +123,20 @@ export async function drawLaunch(p: LaunchPicture): Promise<Buffer> {
   const lines = (s: number) => words.reduce((l: string[], x) => { const last = l[l.length - 1]; const next = last ? `${last} ${x}` : x; if (last !== undefined && widthOf(next) * 1.22 * s <= 700) l[l.length - 1] = next; else l.push(x); return l; }, []);
   let fit = Math.floor(size);
   while (fit > 44 && lines(fit).length > 2) fit -= 2;
-  const panel = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${top}"><path d="M880 0H${w}V${top}H720Z" fill="${flip ? '#0a0e1a' : p.color}"/></svg>`;
+  const shape = `M880 0H${w}V${top}H720Z`;
+  // An MLO shows where it stands instead of an icon
+  const map = p.map && await p.map(w, top, 800, 400, shape);
+  const panel = map || `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${top}"><path d="${shape}" fill="${flip ? '#0a0e1a' : p.color}"/></svg>`).toString('base64')}`;
   const Step = ({ icon, text }: { icon: IconName; text: string }) => (
     <div style={{ display: 'flex', alignItems: 'center' }}><Icon name={icon} size={42} color="#1f57f5" /><div style={{ display: 'flex', marginLeft: 16, fontWeight: 600, fontSize: 34, color: '#0a0e1a' }}>{text}</div></div>
   );
   return draw(
     <div style={{ width: w, height: h, display: 'flex', position: 'relative', fontFamily: 'Archivo', color: '#fff', backgroundColor: flip ? p.color : '#0a0e1a' }}>
-      {p.look === 2 && <img src={sky} width={w} height={500} style={{ position: 'absolute', left: 0, top: 0, opacity: 0.75 }} />}
-      <img src={`data:image/svg+xml;base64,${Buffer.from(panel).toString('base64')}`} width={w} height={top} style={{ position: 'absolute', left: 0, top: 0 }} />
-      <div style={{ position: 'absolute', left: 835, top: 80, display: 'flex' }}><Icon name={p.icon} size={310} /></div>
+      {p.photo && <img src={p.photo} width={880} height={top} style={{ position: 'absolute', left: 0, top: 0, objectFit: 'cover' }} />}
+      {p.photo && <div style={{ position: 'absolute', left: 0, top: 0, width: 880, height: top, display: 'flex', backgroundImage: 'linear-gradient(90deg, rgba(6,10,22,0.86) 0%, rgba(6,10,22,0.66) 60%, rgba(6,10,22,0.3) 100%)' }} />}
+      {p.look === 2 && !p.photo && <img src={sky} width={w} height={500} style={{ position: 'absolute', left: 0, top: 0, opacity: 0.75 }} />}
+      <img src={panel} width={w} height={top} style={{ position: 'absolute', left: 0, top: 0 }} />
+      {!map && <div style={{ position: 'absolute', left: 835, top: 80, display: 'flex' }}><Icon name={p.icon} size={310} /></div>}
       <div style={{ position: 'absolute', left: 60, top: 0, width: 760, height: top, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', height: 60, padding: '0 22px 0 16px', borderRadius: 10, backgroundColor: '#fff', color: '#0a0e1a', fontWeight: 600, fontSize: 32 }}>
@@ -159,7 +164,7 @@ export async function drawLaunch(p: LaunchPicture): Promise<Buffer> {
 export interface DropPicture { name: string; line: string; icon: IconName; color: string; price: string; photo: string | null }
 
 /** Two or three scripts under each other, each fading into its own gameplay. */
-export async function drawDrop(items: DropPicture[]): Promise<Buffer> {
+export async function drawDrop(title: string, items: DropPicture[]): Promise<Buffer> {
   const { fonts, logo } = await loadAssets();
   const w = 1200, gap = 8, head = 116, row = items.length === 2 ? 264 : 212, h = head + items.length * (row + gap), dark = '#0a0e1a';
   const size = Math.min(items.length === 2 ? 62 : 54, ...items.map(i => 640 / (widthOf(i.name) * 1.24)));
@@ -168,7 +173,7 @@ export async function drawDrop(items: DropPicture[]): Promise<Buffer> {
     <div style={{ width: w, height: h, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: 'Archivo', color: '#fff', backgroundColor: '#fff' }}>
       <div style={{ width: w, height: head, display: 'flex', alignItems: 'center', padding: '0 44px', backgroundColor: '#1f5cff' }}>
         <div style={{ width: 84, height: 68, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}><img src={logo} width={60} height={44} /></div>
-        <div style={{ display: 'flex', marginLeft: 24, fontFamily: 'Wide', fontWeight: 800, letterSpacing: -1.5, fontSize: 56 }}>{items.length} new scripts</div>
+        <div style={{ display: 'flex', marginLeft: 24, fontFamily: 'Wide', fontWeight: 800, letterSpacing: -1.5, fontSize: 56 }}>{title}</div>
         <div style={{ display: 'flex', marginLeft: 'auto', fontWeight: 600, fontSize: 36 }}>Out now</div>
       </div>
       {items.map((x, i) => (

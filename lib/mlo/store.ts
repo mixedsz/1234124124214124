@@ -16,6 +16,13 @@ export async function writeMlos(mlos: Mlo[]): Promise<void> {
 const visible = (m: Mlo) => !m.hidden && m.spots.length > 0;
 export const hasMlos = async (): Promise<boolean> => (await savedMlos()).some(visible);
 
+/** Said in the product's name or category, or picked as the store product on the MLO map. */
+export const soundsLikeMlo = (name: string, category = '') => /\bmlos?\b/i.test(`${name} ${category}`);
+/** The MLOs by the store product they are sold as. */
+export async function soldMlos(): Promise<Map<number, Mlo>> {
+  return new Map((await savedMlos()).flatMap(m => (m.productId && m.spots.length ? [[m.productId, m] as const] : [])));
+}
+
 export async function mapMlos(): Promise<MapMlo[]> {
   const mlos = (await savedMlos()).filter(visible);
   const packages = mlos.some(m => m.productId) ? await getPackages().catch(() => []) : [];

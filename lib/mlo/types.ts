@@ -16,4 +16,4 @@ export const NAME_MAX = 80;
 export const TEXT_MAX = 1200;
 export const SPOTS_MAX = 20;
 
-export const vector = (s: { x: number; y: number; z: number }) => `vector3(${s.x.toFixed(2)}, ${s.y.toFixed(2)}, ${s.z.toFixed(2)})`;
+export { coords as vector } from '@/lib/drop';

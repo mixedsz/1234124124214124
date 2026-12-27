@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { useCurrency } from '@/contexts/currency-context';
 
-interface Script { id: number; name: string; image: string; amount: number; before: number; currency: string; isNew: boolean; text: string }
+interface Script { id: number; name: string; image: string; amount: number; before: number; currency: string; isNew: boolean; mlo?: boolean; text: string }
 
 const CLOSED = 'script_popup_closed', REST = 30 * 60_000;
 export const scriptPopupResting = () => { try { return Date.now() - Number(localStorage.getItem(CLOSED)) < REST; } catch { return false; } };
@@ -52,8 +52,8 @@ export function ScriptPopup({ wait }: { wait: number | null }) {
   const close = () => { try { localStorage.setItem(CLOSED, String(Date.now())); } catch { /* storage blocked */ } setScript(null); };
   const sale = script.amount < script.before;
   const price = script.amount <= 0 ? 'Free' : formatPrice(script.amount);
-  const tag = sale ? `${Math.round((1 - script.amount / script.before) * 100)}% off` : script.isNew ? 'New script' : 'Featured script';
-  const text = script.text || 'Works with QBCore, Qbox and ESX. You get it in your Cfx.re account within minutes.';
+  const tag = sale ? `${Math.round((1 - script.amount / script.before) * 100)}% off` : `${script.isNew ? 'New' : 'Featured'} ${script.mlo ? 'MLO' : 'script'}`;
+  const text = script.text || `${script.mlo ? '' : 'Works with QBCore, Qbox and ESX. '}You get it in your Cfx.re account within minutes.`;
   // Product pages have a buy bar along the bottom
   return (
     <aside aria-label="Featured script" className={`sp-in fixed left-3 right-3 z-40 drop-shadow-[0_18px_40px_rgba(0,0,0,.75)] sm:left-auto sm:right-5 sm:w-[350px] ${path.startsWith('/product/') ? 'bottom-24' : 'bottom-3 sm:bottom-5'}`}>
@@ -76,7 +76,7 @@ export function ScriptPopup({ wait }: { wait: number | null }) {
               </span>
             </Link>
             <Link href={`/product/${script.id}`} className="group mt-3.5 flex h-11 items-center bg-[#1257ff] text-[15px] font-bold text-white transition hover:bg-[#2f6dff] sm:mt-4 sm:h-12" style={{ clipPath: BUTTON }}>
-              <span className="flex flex-1 items-center justify-center gap-2">View script<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span>
+              <span className="flex flex-1 items-center justify-center gap-2">View {script.mlo ? 'MLO' : 'script'}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span>
               <span className="flex h-full items-center gap-2 bg-black/20 px-5 max-sm:hidden">{sale && <s className="text-sm font-normal text-blue-200">{formatPrice(script.before)}</s>}{price}</span>
             </Link>
           </div>

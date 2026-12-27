@@ -279,14 +279,14 @@ const COMMANDS = [
     options: [{ type: 7, name: 'channel', description: 'Where to send it (default: this channel)', required: false, channel_types: [0, 5] }],
   },
   {
-    name: 'launch', description: '[Admin] Announce a script. You see it first, then press Post', default_member_permissions: '8',
+    name: 'launch', description: '[Admin] Announce a script or MLO. You see it first, then press Post', default_member_permissions: '8',
     options: [
       { type: 3, name: 'script', description: 'Start typing its name', required: true, autocomplete: true },
       { type: 7, name: 'channel', description: 'Where to post it (default: this channel)', required: false, channel_types: [0, 5] },
       { type: 3, name: 'script2', description: 'Dropping two? Pick the second one, it goes in the same post', required: false, autocomplete: true },
       { type: 3, name: 'script3', description: 'And a third one', required: false, autocomplete: true },
       { type: 3, name: 'video', description: 'YouTube link, if it is not found by itself', required: false, max_length: 200 },
-      { type: 7, name: 'script_channel', description: 'The channel you made for this script', required: false, channel_types: [0, 5, 15] },
+      { type: 7, name: 'script_channel', description: 'The channel you made for this script or MLO', required: false, channel_types: [0, 5, 15] },
       { type: 5, name: 'ping', description: 'Notify everyone (default: yes)', required: false },
     ],
   },

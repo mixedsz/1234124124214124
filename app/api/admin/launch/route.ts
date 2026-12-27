@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     if (!q.has('id')) {
       const [items, offer, config] = await Promise.all([launchItems(true), activeOffer(), shopConfig()]);
       const videos = await launchVideos(items);
-      return NextResponse.json({ look: items.length % LOOKS.length, items: items.map(i => ({ video: videos[i.id], short: shortText(i.pkg.description), mini: miniText(i.pkg.description), line: bannerLine(i.pkg.description, LINE_MAX), id: i.id, name: i.fullName, price: money(i.amount, i.currency) })), offer, tickets: config.tickets ?? '' });
+      return NextResponse.json({ look: items.length % LOOKS.length, items: items.map(i => ({ video: videos[i.id], short: shortText(i.pkg.description), mini: miniText(i.pkg.description), line: bannerLine(i.pkg.description, LINE_MAX), id: i.id, name: i.fullName, mlo: i.mlo ? { spots: i.mlo.spots } : null, price: money(i.amount, i.currency) })), offer, tickets: config.tickets ?? '' });
     }
     const channel = q.get('channel') ?? '';
     const look = q.get('look') ?? '';
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       look: /^[0-2]$/.test(look) ? Number(look) : undefined, video: q.get('video') ?? '', lines: q.getAll('line'), update: q.get('update') === '1',
       channel: /^\d{17,20}$/.test(channel) ? channel : undefined,
     });
-    return made ? NextResponse.json(made) : NextResponse.json({ error: 'That script isn\'t in the store anymore.' }, { status: 404 });
+    return made ? NextResponse.json(made) : NextResponse.json({ error: 'That isn\'t in the store anymore.' }, { status: 404 });
   } catch (err) {
     console.error('[Launch]', err);
     return NextResponse.json({ error: 'Could not read the store. Try again in a minute.' }, { status: 502 });
