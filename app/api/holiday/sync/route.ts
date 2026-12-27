@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { HOLIDAY_FILES, syncHoliday } from '@/lib/holiday-sync';
 import { SHOP_FILE, syncShop } from '@/lib/shop';
+import { MLO_FILE } from '@/lib/mlo/store';
 import { tidyStore } from '@/lib/store';
 import { endRefunded } from '@/lib/venym-orders';
 
@@ -20,7 +21,7 @@ export async function GET() {
   try {
     await syncHoliday();
     await syncShop().catch(err => console.error('[Discord shop]', err));
-    await tidyStore([...HOLIDAY_FILES, 'reviews.json', 'showcase-video.json', 'config/discord-bot.json', SHOP_FILE, 'config/docs-pages.json', 'config/featured-servers.json', 'config/products.json', 'config/site.json']);
+    await tidyStore([...HOLIDAY_FILES, 'reviews.json', 'showcase-video.json', 'config/discord-bot.json', SHOP_FILE, 'config/docs-pages.json', 'config/featured-servers.json', 'config/products.json', MLO_FILE, 'config/site.json']);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[Holiday]', err);

@@ -6,6 +6,7 @@ import { Menu, X, ShoppingCart, ChevronDown, LogOut, User, Loader2, Package, Lay
 import { HolidayLights } from '@/components/holiday-layer';
 import { useBasket } from '@/contexts/basket-context';
 import { useCurrency } from '@/contexts/currency-context';
+import { useSite } from '@/contexts/site-context';
 import { createBasket, getAuthUrl } from '@/lib/tebex';
 
 const BASKET_KEY = 'tebex_basket_ident';
@@ -62,6 +63,7 @@ export function Header() {
 
   const { itemCount, isAuthenticated, username, loading } = useBasket();
   const { currency, setCurrency } = useCurrency();
+  const { hasMap } = useSite();
 
   const activeCurrency = CURRENCIES.find(c => c.code === currency) ?? CURRENCIES[0];
 
@@ -204,6 +206,7 @@ export function Header() {
           <nav className="hidden lg:flex items-center gap-8">
             <Link href="/subscription" className="text-sm font-medium text-neutral-300 hover:text-white transition">Subscription</Link>
             <Link href="/scripts" className="text-sm font-medium text-neutral-300 hover:text-white transition">Scripts</Link>
+            {hasMap && <Link href="/map" className="text-sm font-medium text-neutral-300 hover:text-white transition">MLO Map</Link>}
             <Link href="/docs" className="text-sm font-medium text-neutral-300 hover:text-white transition">Docs</Link>
             {process.env.NEXT_PUBLIC_VENYM_URL && <Link href="/venym" className="text-sm font-medium text-neutral-300 hover:text-white transition">Discord Bot</Link>}
             <Link href="/support" className="text-sm font-medium text-neutral-300 hover:text-white transition">Support</Link>
@@ -371,6 +374,7 @@ export function Header() {
             <nav className="flex flex-col gap-4">
               <Link href="/subscription" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Subscription</Link>
               <Link href="/scripts" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Scripts</Link>
+              {hasMap && <Link href="/map" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>MLO Map</Link>}
               <Link href="/docs" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Docs</Link>
               {process.env.NEXT_PUBLIC_VENYM_URL && <Link href="/venym" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Discord Bot</Link>}
               <Link href="/support" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Support</Link>

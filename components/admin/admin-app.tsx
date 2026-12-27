@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Bot, ExternalLink, Globe, KeyRound, PartyPopper, Send, Tag, LayoutDashboard, LogOut, Package, Receipt, Star } from 'lucide-react';
+import { BookOpen, Bot, ExternalLink, Globe, KeyRound, Map, PartyPopper, Send, Tag, LayoutDashboard, LogOut, Package, Receipt, Star } from 'lucide-react';
 import { api } from './ui';
 import { Overview, Orders } from './store-tabs';
 import { Products } from './products-tab';
@@ -13,11 +13,13 @@ import { DiscordBot } from './discord-tab';
 import { EmbedSender } from './embeds-tab';
 import { Docs } from './docs-tab';
 import { Venym } from './venym-tab';
+import { Mlos } from './mlos-tab';
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, view: Overview },
   { id: 'orders', label: 'Orders', icon: Receipt, view: Orders },
   { id: 'products', label: 'Products', icon: Package, view: Products },
+  { id: 'mlos', label: 'MLO map', icon: Map, view: Mlos },
   { id: 'discounts', label: 'Discounts', icon: Tag, view: Discounts },
   { id: 'holidays', label: 'Holidays', icon: PartyPopper, view: Holidays },
   { id: 'docs', label: 'Documentation', icon: BookOpen, view: Docs },

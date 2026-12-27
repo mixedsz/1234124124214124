@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { Providers } from '@/components/providers'
 import { JsonLd } from '@/components/json-ld'
+import { hasMlos } from '@/lib/mlo/store'
 import { SiteAnalytics } from '@/components/site-analytics'
 import Script from 'next/script'
 import './globals.css'
@@ -49,7 +50,7 @@ export const viewport: Viewport = {
   maximumScale: 5,
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
@@ -111,7 +112,7 @@ export default function RootLayout({
           },
         ]} />
         <div id="google_translate_element" style={{ position: 'fixed', top: 0, left: '-9999px', height: 0, overflow: 'hidden' }} />
-        <Providers>
+        <Providers hasMap={await hasMlos()}>
           {children}
         </Providers>
         <SiteAnalytics />

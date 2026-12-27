@@ -3,6 +3,7 @@
 import { BasketProvider } from '@/contexts/basket-context';
 import { CurrencyProvider } from '@/contexts/currency-context';
 import { HolidayProvider } from '@/components/holiday-layer';
+import { SiteProvider } from '@/contexts/site-context';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 
@@ -37,13 +38,13 @@ function GoogleTranslateApplier() {
   return null;
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ hasMap, children }: { hasMap: boolean; children: React.ReactNode }) {
   return (
-    <CurrencyProvider>
+    <SiteProvider hasMap={hasMap}><CurrencyProvider>
       <BasketProvider>
         <GoogleTranslateApplier />
         <HolidayProvider>{children}</HolidayProvider>
       </BasketProvider>
-    </CurrencyProvider>
+    </CurrencyProvider></SiteProvider>
   );
 }

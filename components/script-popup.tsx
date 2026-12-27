@@ -30,7 +30,7 @@ export function ScriptPopup({ wait }: { wait: number | null }) {
   const path = usePathname();
   const { formatPrice } = useCurrency();
   const [script, setScript] = useState<Script | null>(null);
-  const hidden = /^\/(admin|venym|cart)(\/|$)/.test(path);
+  const hidden = /^\/(admin|venym|cart|map)(\/|$)/.test(path);
 
   useEffect(() => {
     setScript(null);

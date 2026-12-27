@@ -3,6 +3,7 @@ import { getCategories } from '@/lib/products';
 import { getPublishedDocs } from '@/lib/docs/store';
 import { BUILT_IN_DOCS } from '@/lib/docs/types';
 import { DOCS as VENYM_DOCS } from './venym/docs/content';
+import { hasMlos } from '@/lib/mlo/store';
 import { SITE_URL } from '@/lib/seo';
 
 export const revalidate = 3600;
@@ -13,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const docs = new Set([...BUILT_IN_DOCS, ...(await getPublishedDocs()).map(d => d.slug)]);
   const products = (await getCategories().catch(() => [])).flatMap(c => c.packages ?? []);
   return [
-    ...PAGES.map(path => ({ url: SITE_URL + path })),
+    ...[...PAGES, ...((await hasMlos()) ? ['/map'] : [])].map(path => ({ url: SITE_URL + path })),
     ...[...docs].map(slug => ({ url: `${SITE_URL}/docs/${slug}` })),
     // The date is only given when Tebex knows it. A made-up "changed today" teaches Google to ignore dates.
     ...[...new Map(products.map(p => [p.id, p])).values()].map(p => ({
