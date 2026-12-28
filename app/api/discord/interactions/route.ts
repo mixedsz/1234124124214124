@@ -3,6 +3,7 @@ import {
   discord, DiscordError, DiscordUser, removeReviewMessage, reviewModal, setupReviews, signatureIsValid, submitReview, sweepChannel,
 } from '@/lib/discord';
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
+import { answerAutoLaunch } from '@/lib/auto-launch';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
 import { scriptChoices, showcases } from '@/lib/launch';
@@ -102,6 +103,11 @@ export async function POST(req: NextRequest) {
       const links = videos.map(v => `https://www.youtube.com/watch?v=${v}`).join('\n');
       const text = await Promise.race([showcases(videos).catch(() => links), new Promise<string>(done => setTimeout(done, 1800, links))]);
       return say(text || 'That video is gone.');
+    }
+    // "Should I post this?" in the owner's DMs
+    if (kind === 'auto_send' || kind === 'auto_skip') {
+      if (user.id !== OWNER_DISCORD_ID) return say('❌ Only the owner can use this.');
+      return later(i, () => answerAutoLaunch(kind === 'auto_send', (i.data?.custom_id ?? '').split(':').slice(1).join(':')), 'box');
     }
     if (kind.startsWith('launch_')) {
       const launch = unpack((i.data?.custom_id ?? '').split(':').slice(1));

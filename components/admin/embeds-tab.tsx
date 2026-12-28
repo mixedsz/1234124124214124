@@ -155,13 +155,13 @@ function NewVideos({ groups }: { groups: ReturnType<typeof channelOptions> }) {
   const [note, setNote] = useState<Note>(null);
   const save = async (on: boolean, channelId: string) => {
     setBusy(true); setNote(null);
-    try { await api('/api/admin/auto-launch', { on, channelId }); await reload(); setNote({ kind: 'ok', text: on ? 'Saved.' : 'Turned off. Nothing is posted by itself anymore.' }); }
+    try { await api('/api/admin/auto-launch', { on, channelId }); await reload(); setNote({ kind: 'ok', text: on ? 'Saved.' : 'Turned off. The bot stops asking about new videos.' }); }
     catch (e) { setNote({ kind: 'error', text: (e as Error).message }); }
     setBusy(false);
   };
   return (
     <Card title="New videos">
-      <p className="text-sm text-neutral-400">Every day at 7 PM New York time the bot looks at your YouTube channel. A new video of a script or MLO is posted with its price, docs and a buy button, and notifies everyone. Never more than one post a day: several videos share one.</p>
+      <p className="text-sm text-neutral-400">Every day at 7 PM New York time the bot looks for new videos on your YouTube channel. If one isn&apos;t in the channel below yet, you get the finished post in a DM and choose if it is sent. Never more than one a day: several videos share one post.</p>
       {error ? <div className="mt-4"><Notice kind="error">{error}</Notice></div> : !data ? <Loading /> : (
         <div className="mt-4 space-y-4">
           <Select label="Channel for new videos" value={data.channelId} onChange={v => { if (!busy) save(data.on, v); }} placeholder="Choose a channel" groups={groups} />
