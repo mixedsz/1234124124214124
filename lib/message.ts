@@ -8,13 +8,16 @@ export interface EmbedDraft {
   thumbnail: string; image: string; footer: string; footerIcon: string; timestamp: boolean;
 }
 export interface LinkButton { label: string; url: string }
-export interface MessageDraft { content: string; embeds: EmbedDraft[]; buttons: LinkButton[]; ping: boolean; video: string; videoText: string; box: boolean } // video = YouTube link sent right after with this text, so it plays inside Discord
+export interface MessageDraft { content: string; embeds: EmbedDraft[]; buttons: LinkButton[]; ping: boolean; video: string; videoText: string; box: boolean; under: boolean } // video = YouTube link sent right after with this text, so it plays inside Discord
 export interface Emoji { id: string; name: string; animated: boolean }
 
 export const LIMITS = { content: 2000, embeds: 10, total: 6000, title: 256, description: 4096, fields: 25, fieldName: 256, fieldValue: 1024, footer: 2048, author: 256, buttons: 5, button: 80 };
 
 export const newEmbed = (): EmbedDraft => ({ color: '#3b82f6', author: '', authorIcon: '', authorUrl: '', title: '', url: '', description: '', fields: [], thumbnail: '', image: '', footer: '', footerIcon: '', timestamp: false });
-export const newMessage = (): MessageDraft => ({ content: '', embeds: [newEmbed()], buttons: [], ping: false, video: '', videoText: '', box: false }); // box = everything in one frame, and the video behind a button that answers privately
+export const newMessage = (): MessageDraft => ({ content: '', embeds: [newEmbed()], buttons: [], ping: false, video: '', videoText: '', box: false, under: false }); // box = everything in one frame, and the video behind a button that answers privately. under = the box with the video as its own message below it instead
+
+/** Only the person who presses the button sees the video. */
+export const hidesVideo = (d: MessageDraft) => d.box && !d.under;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : '');
 const list = (v: unknown) => (Array.isArray(v) ? v : []);
@@ -29,6 +32,7 @@ export function cleanMessage(input: unknown): MessageDraft {
     video: str(m.video).trim(),
     videoText: str(m.videoText),
     box: m.box === true,
+    under: m.under === true,
     buttons: list(m.buttons).slice(0, LIMITS.buttons).map(b => ({ label: str(b?.label), url: str(b?.url).trim() })),
     embeds: list(m.embeds).slice(0, LIMITS.embeds).map(e => ({
       color: color(e?.color),
@@ -98,7 +102,7 @@ export function messageProblems(draft: MessageDraft, emojis: Emoji[] = []): stri
   const blank = JSON.stringify(draft).match(/\{\{([^{}"]+)\}\}/);
   if (blank) out.push(`Fill in the part that says {{${blank[1]}}}.`);
   if (d.box && boxLength(d) > 3900) out.push(`This post is ${boxLength(d) - 3900} characters too long.`);
-  if (d.box && d.video && d.buttons.length >= LIMITS.buttons) out.push('The video needs a button too, so remove one of the link buttons.');
+  if (hidesVideo(d) && d.video && d.buttons.length >= LIMITS.buttons) out.push('The video needs a button too, so remove one of the link buttons.');
   const total = messageLength(d);
   if (total > LIMITS.total) out.push(`All embeds together are ${total - LIMITS.total} characters too long. Discord allows ${LIMITS.total} per message, so send some of them separately.`);
   return out.map(s => s[0].toUpperCase() + s.slice(1));
@@ -106,7 +110,7 @@ export function messageProblems(draft: MessageDraft, emojis: Emoji[] = []): stri
 
 /** Link buttons get the bot's own icon: play for videos, a cart for products, the F for the rest of the website. */
 export const buttonIcon = (url: string, emojis: Emoji[]) => {
-  const name = youtubeId(url) || /youtube\.com/i.test(url) ? 'flake_youtube' : /flakedev\.com\/product\//i.test(url) ? 'flake_buy' : /flakedev\.com/i.test(url) ? 'flake_site' : 'flake_web';
+  const name = youtubeId(url) || /youtube\.com/i.test(url) ? 'flake_youtube' : /flakedev\.com\/product\//i.test(url) ? 'flake_buy' : /flakedev\.com\/docs\b/i.test(url) ? 'flake_docs' : /flakedev\.com/i.test(url) ? 'flake_site' : 'flake_web';
   return emojis.find(e => e.name === name);
 };
 
@@ -120,7 +124,7 @@ export const V2 = 1 << 15;
 /** One frame with the picture on top, the texts under it, and the video behind a button only the person who presses it sees. */
 function toBox(d: MessageDraft, emojis: Emoji[], icon: (url: string) => object | undefined) {
   const text = (content: string) => ({ type: 10, content });
-  const videos = videoIds(d.video).flatMap(id => id ?? []);
+  const videos = d.under ? [] : videoIds(d.video).flatMap(id => id ?? []);
   const buttons: object[] = d.buttons.map(b => ({ type: 2, style: 5, label: b.label, url: b.url, ...icon(b.url) }));
   if (videos.length) buttons.push({ type: 2, style: 2, label: d.videoText.trim().slice(0, LIMITS.button) || 'Watch the showcase', custom_id: `showcase:${videos.join(',')}`, ...icon('https://youtu.be/' + videos[0]) });
   const color = d.embeds.find(e => e.color)?.color;
@@ -131,13 +135,13 @@ function toBox(d: MessageDraft, emojis: Emoji[], icon: (url: string) => object |
       ...(d.content.trim() ? [text(d.content.trim())] : []),
       {
         type: 17, ...(color && { accent_color: parseInt(color.slice(1), 16) }),
-        components: d.embeds.flatMap((e, i) => [
+        components: [...d.embeds.flatMap((e, i) => [
           ...(i > 0 && blockText(d.embeds[i - 1]) ? [{ type: 14 }] : []),
           ...(e.image ? [{ type: 12, items: [{ media: { url: e.image } }] }] : []),
           ...(blockText(e) ? [text(blockText(e))] : []),
-        ]),
+        ]), ...(d.under && buttons.length ? [{ type: 1, components: buttons }] : [])],
       },
-      ...(buttons.length ? [{ type: 1, components: buttons }] : []),
+      ...(!d.under && buttons.length ? [{ type: 1, components: buttons }] : []),
     ],
   };
 }
@@ -178,10 +182,11 @@ export function fromDiscord(message: any): MessageDraft {
       if (c?.type === 10) last.description = [last.description, c.content].filter(Boolean).join('\n');
     }
     if (typeof frame?.accent_color === 'number') embeds[0].color = `#${frame.accent_color.toString(16).padStart(6, '0')}`;
-    const buttons = parts.filter((c: any) => c?.type === 1).flatMap((r: any) => list(r.components));
+    const inside = list(frame?.components).some((c: any) => c?.type === 1);
+    const buttons = [...parts, ...list(frame?.components)].filter((c: any) => c?.type === 1).flatMap((r: any) => list(r.components));
     const videos = buttons.find((b: any) => String(b?.custom_id).startsWith('showcase:'));
     return cleanMessage({
-      box: true, content: list(parts.filter((c: any) => c?.type === 10)).map((c: any) => c.content).join('\n'), embeds,
+      box: true, under: inside, content: list(parts.filter((c: any) => c?.type === 10)).map((c: any) => c.content).join('\n'), embeds,
       buttons: buttons.filter((b: any) => b?.style === 5),
       video: videos ? videos.custom_id.slice(9).split(',').map((id: string) => `https://youtu.be/${id}`).join(' ') : '', videoText: videos?.label,
     });

@@ -322,6 +322,9 @@ export function shortText(raw: string): string {
   return [intro, features.map(f => `- ${f}`).join('\n')].filter(Boolean).join('\n\n');
 }
 
+/** Only the first sentences, for a post with one script. */
+export const introText = (raw: string) => summary(raw, true, 0).intro;
+
 /** One sentence, for a post with more than one script. */
 export function miniText(raw: string): string {
   const { intro } = summary(raw, true, 0);

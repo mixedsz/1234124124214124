@@ -3,12 +3,14 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { botIcons } from '@/lib/bot-emojis';
 import { discord } from '@/lib/discord';
 import { cleanMessage, fillEmojis, newEmbed, newMessage, videoIds, youtubeId, type MessageDraft } from '@/lib/message';
+import { SCRIPT_DOCS, docName } from '@/data/docs-scripts';
+import { getPublishedDocs } from '@/lib/docs/store';
 import { SITE_URL } from '@/lib/seo';
 import { dropText, LINE_MAX, MOST_SCRIPTS, newCount, whereLine } from '@/lib/drop';
 import { mapPicture } from '@/lib/mlo/picture';
 import { soldMlos, soundsLikeMlo } from '@/lib/mlo/store';
 import type { MloSpot } from '@/lib/mlo/types';
-import { bannerLine, miniText, money, safe, shopConfig, shopItems, shortText, videoOf, type ShopItem } from '@/lib/shop';
+import { bannerLine, introText, miniText, money, safe, shopConfig, shopItems, videoOf, type ShopItem } from '@/lib/shop';
 import type { GroupKey } from '@/lib/shop-list';
 import { drawDrop, drawLaunch } from '@/lib/shop-pictures';
 import { channelVideos, videoFor } from '@/lib/youtube';
@@ -19,8 +21,6 @@ import { channelVideos, videoFor } from '@/lib/youtube';
 export const LOOKS = ['Just dropped', 'Out now', 'New script'] as const;
 const MLO_LOOK = 2; // the one with the MLO's own picture
 const UPDATE = LOOKS.length;
-/** Which embed holds the title and description: the only one with a link on its title. */
-export const textOf = <T extends { url?: string }>(embeds: T[] = []): T | undefined => embeds.find(e => e.url);
 export const NO_PING = 'Nobody was notified, because the bot may not mention @everyone. In Discord, open Server Settings, Roles, the bot\'s role, and turn on "Mention @everyone, @here, and All Roles".';
 
 // Each kind of script has its own color, so two launches in a row don't look the same
@@ -124,6 +124,15 @@ export async function launchPicture(wanted: number[], look: number, video: boole
   return { png, done: !item.mlo || look !== MLO_LOOK || !!photo };
 }
 
+const bare = (s: string) => docName(s).toLowerCase().replace(/\b(script|system|mlo)\b|\([^)]*\)|[^a-z0-9]/g, '');
+/** The documentation page of a product, or '' when there is none. */
+async function docsOf(item: LaunchItem): Promise<string> {
+  const pages = await getPublishedDocs().catch(() => []);
+  const slug = pages.find(d => d.productId === String(item.id))?.slug ?? SCRIPT_DOCS.find(d => d.product === item.id)?.slug
+    ?? pages.find(d => !d.productId && [bare(item.fullName), bare(item.name)].includes(bare(d.title)))?.slug;
+  return slug ? `${SITE_URL}/docs/${slug}` : '';
+}
+
 /** What stands above the video. The emoji is the bot's own play button. */
 const showcaseText = (item: LaunchItem) => `### :flake_youtube: Watch the ${item.fullName.replace(/\s*\([^)]*\)/g, '').trim()} showcase`;
 
@@ -151,28 +160,17 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
 
   // The end of the address changes with what is on the picture, so an old copy is never shown
   const stamp = encodeURIComponent(items.map(i => `${i.name} ${i.amount} ${i.before}${i.mlo ? ` mlo ${i.mlo.spots[0]?.x ?? ''} ${i.mlo.spots.length}` : ''}`).join(' ').replace(/[^\w.]+/g, '-'));
-  const banner = { ...newEmbed(), color, image: `${SITE_URL}/api/launch-picture/${ids.join('-')}?look=${o.update ? UPDATE : look}&video=${links.some(Boolean) ? 1 : 0}&v=${stamp}` };
+  const banner = { ...newEmbed(), color, image: `${SITE_URL}/api/launch-picture/${ids.join('-')}?look=${o.update ? UPDATE : look}&video=${links.some(Boolean) ? 1 : 0}&v=3-${stamp}` };
 
   const details = o.channel ? `\n\nMore pictures and details in <#${o.channel}>` : '';
   const text = {
     ...newEmbed(), color, url: page, title: item.fullName,
-    description: o.update
-      ? `### What changed\n- {{What is new}}\n- {{What was fixed}}\n\nAlready own it? The update is free. Download it again from your [Cfx.re portal](https://portal.cfx.re/) and ${item.mlo ? 'replace the old map' : 'restart the script'}.${details}`
-      : [shortText(item.pkg.description), `[${item.mlo ? 'See all the pictures and details' : 'See everything it does'}](${page})${details && `\n${details.trim()}`}`, item.mlo?.spots.length && whereLine(item.mlo.spots, 5)].filter(Boolean).join('\n\n'),
+    description: `### What changed\n- {{What is new}}\n- {{What was fixed}}\n\nAlready own it? The update is free. Download it again from your [Cfx.re portal](https://portal.cfx.re/) and ${item.mlo ? 'replace the old map' : 'restart the script'}.${details}`,
   };
 
   const mapUrl = (i: LaunchItem) => (i.mlo?.onMap && i.mlo.spots.length ? `${SITE_URL}/map#${i.mlo.id}` : '');
   const total = items.reduce((n, i) => n + i.amount, 0);
   const several = items.length > 1;
-  const pay = {
-    ...newEmbed(), color: '#0fc75a', title: `Get it for ${price}`,
-    fields: [
-      { name: 'On the website', value: fill(`${icon('flake_card')}Card\n${icon('flake_cash')}Cash App`), inline: true },
-      { name: 'In a ticket', value: fill(`${icon('flake_cash')}Cash App\n${icon('flake_phonepay')}Apple Pay\n${icon('flake_crypto')}Crypto`), inline: true },
-      { name: 'How to buy', value: `Press **Buy for ${price}** below and it's in your Cfx.re account within minutes.${tickets ? `\nPaying in a ticket? Open one in <#${tickets}>` : ''}`, inline: false },
-    ],
-  };
-
   const payLine = {
     ...newEmbed(), color: '',
     description: fill(`**Pay with** ${icon('flake_card')}Card  ${icon('flake_cash')}Cash App  ${icon('flake_phonepay')}Apple Pay  ${icon('flake_crypto')}Crypto`) + (tickets ? `\n-# For Apple Pay and crypto, open a ticket in <#${tickets}>` : ''),
@@ -201,21 +199,37 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
     };
   }
 
+  if (!o.update) {
+    // One frame as well: the picture, what it is, how to pay and the buttons. The video plays in its own message under it
+    const docs = await docsOf(item);
+    return {
+      look, unplaced, name: item.fullName,
+      draft: cleanMessage({
+        ...newMessage(), box: true, under: true, content: '||@everyone||', ping: o.ping !== false,
+        embeds: [
+          { ...banner, description: [`### [${safe(item.fullName)}](${page})\n${introText(item.pkg.description)}`.trim(), item.mlo?.spots.length && whereLine(item.mlo.spots, 5), details.trim()].filter(Boolean).join('\n\n') },
+          ...(item.amount > 0 ? [payLine] : []),
+        ],
+        buttons: [
+          { label: item.amount > 0 ? `Buy for ${price}` : 'Get it free', url: page },
+          ...(docs ? [{ label: 'Read the docs', url: docs }] : []),
+          ...(mapUrl(item) ? [{ label: 'See it on the map', url: mapUrl(item) }] : []),
+        ],
+        video, videoText: video ? showcaseText(item) : '',
+      }),
+    };
+  }
+
   return {
     look, unplaced, name: item.fullName,
     draft: cleanMessage({
-      ...newMessage(),
-      content: o.update ? '' : '||@everyone||',
-      ping: !o.update && o.ping !== false,
-      embeds: [banner, text, ...(!o.update && item.amount > 0 ? [pay] : [])],
+      ...newMessage(), embeds: [banner, text],
       buttons: [
-        { label: o.update ? (item.mlo ? 'See the MLO' : 'See the script') : item.amount <= 0 ? 'Get it free' : `Buy for ${price}`, url: page },
+        { label: item.mlo ? 'See the MLO' : 'See the script', url: page },
         ...(video ? [{ label: 'Watch the video', url: video }] : []),
         ...(mapUrl(item) ? [{ label: 'See it on the map', url: mapUrl(item) }] : []),
-        ...(o.update || item.mlo ? [] : [{ label: 'All scripts', url: `${SITE_URL}/scripts` }]),
       ],
-      video,
-      videoText: video ? showcaseText(item) : '',
+      video, videoText: video ? showcaseText(item) : '',
     }),
   };
 }
@@ -231,11 +245,11 @@ export async function showcases(ids: string[]): Promise<string> {
 }
 
 /** Sent as its own message, because Discord only plays a video from a plain link. */
-export async function sendVideo(channelId: string, link: string, text = ''): Promise<boolean> {
+export async function sendVideo(channelId: string, link: string, text = '', nonce = ''): Promise<boolean> {
   const found = videoIds(link).flatMap(id => id ?? []);
   // Without the icon the text still reads well
   const above = fillEmojis(text, await botIcons()).replace(/(?<!<):flake_\w+: ?/g, '').trim();
-  return found.length > 0 && discord('POST', `/channels/${channelId}/messages`, { content: [above, ...found.map(watch)].filter(Boolean).join('\n'), allowed_mentions: { parse: [] } })
+  return found.length > 0 && discord('POST', `/channels/${channelId}/messages`, { content: [above, ...found.map(watch)].filter(Boolean).join('\n'), allowed_mentions: { parse: [] }, ...(nonce && { nonce, enforce_nonce: true }) })
     .then(() => true, err => { console.error('[Launch] Video:', err); return false; });
 }
 

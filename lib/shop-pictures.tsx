@@ -154,9 +154,11 @@ export async function drawLaunch(p: LaunchPicture): Promise<Buffer> {
         )}
       </div>
       <div style={{ position: 'absolute', left: 0, top, width: w, height: bar, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 60px', backgroundColor: '#fff' }}>
-        {p.video && <Step icon="player-play" text="Watch the video below" />}
-        <Step icon="shopping-cart" text={!p.price ? 'Free for everyone who owns it' : p.price === 'Free' ? 'Get it free below' : 'Buy it below'} />
-        {!p.video && <div style={{ display: 'flex', fontWeight: 600, fontSize: 32, color: '#0a0e1a' }}>flakedev.com</div>}
+        {!p.price && p.video && <Step icon="player-play" text="Watch the video below" />}
+        <Step icon="shopping-cart" text={!p.price ? 'Free for everyone who owns it' : p.price === 'Free' ? 'Read below to get it free' : 'Read below to purchase'} />
+        {p.price ? (
+          <svg width={50} height={50} viewBox="0 0 24 24" fill="none" stroke="#1f57f5" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14" /><path d="M18 13l-6 6" /><path d="M6 13l6 6" /></svg>
+        ) : !p.video && <div style={{ display: 'flex', fontWeight: 600, fontSize: 32, color: '#0a0e1a' }}>flakedev.com</div>}
       </div>
     </div>, w, h, fonts);
 }

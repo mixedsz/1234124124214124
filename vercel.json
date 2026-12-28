@@ -10,6 +10,12 @@
       "schedule": "10 5 * * *",
       "path": "/api/holiday/sync",
       "requestMethod": "GET"
+    },
+    "new-videos": {
+      "schedule": "0 19 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/launch/daily",
+      "requestMethod": "GET"
     }
   },
   "git": {

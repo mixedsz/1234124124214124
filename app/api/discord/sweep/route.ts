@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { startAutoLaunch } from '@/lib/auto-launch';
 import { sweepChannel } from '@/lib/discord';
 import { syncShop } from '@/lib/shop';
 
@@ -16,6 +17,7 @@ export async function GET() {
   lastRun = Date.now();
   // On its own, so a problem with one never stops the other
   await syncShop().catch(err => console.error('[Discord shop]', err));
+  await startAutoLaunch().catch(err => console.error('[Auto launch]', err));
   try {
     await sweepChannel();
     return NextResponse.json({ ok: true });

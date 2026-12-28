@@ -6,7 +6,7 @@ import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
 import { scriptChoices, showcases } from '@/lib/launch';
-import { boxed, isBox, launchPreview, launchTextForm, nextLook, postLaunch, shownText, unpack } from '@/lib/launch-command';
+import { boxed, launchPreview, launchTextForm, nextLook, postLaunch, shownText, unpack } from '@/lib/launch-command';
 import { youtubeId } from '@/lib/message';
 import { sendShop, shopCard, syncShopSoon } from '@/lib/shop';
 import { extractVideoId, writeShowcaseVideo } from '@/lib/showcase-video';
@@ -40,7 +40,7 @@ function readFields(components: Field[] = [], out: Record<string, string> = {}):
 }
 
 // Discord wants an answer within 3 seconds, so reply "thinking..." and finish afterwards.
-function later(i: Interaction, work: () => Promise<string | { content?: string; embeds?: unknown[]; components?: unknown[]; flags?: number }>, update: false | 'normal' | 'box' = false) {
+function later(i: Interaction, work: () => Promise<string | { content?: string; embeds?: unknown[]; components?: unknown[]; flags?: number }>, update: false | 'box' = false) {
   after(async () => {
     const answer = await work().catch(err => {
       console.error('[Discord interaction]', err);
@@ -55,7 +55,6 @@ function later(i: Interaction, work: () => Promise<string | { content?: string; 
   });
   // Changing the message that was clicked: take its buttons away at once, so nothing can be pressed twice
   if (update === 'box') return NextResponse.json({ type: 7, data: boxed('⏳ One moment…') });
-  if (update) return NextResponse.json({ type: 7, data: { content: '⏳ One moment…', embeds: [], components: [] } });
   return NextResponse.json({ type: 5, data: { flags: EPHEMERAL } });
 }
 
@@ -108,10 +107,9 @@ export async function POST(req: NextRequest) {
       const launch = unpack((i.data?.custom_id ?? '').split(':').slice(1));
       if (!isAdmin(i) || !launch) return say('❌ Only server administrators can use this.');
       const shown = shownText(i.message);
-      const how = isBox(launch) ? 'box' : 'normal';
-      if (kind === 'launch_text') return NextResponse.json(launchTextForm(launch, shown ?? {}));
-      if (kind === 'launch_look') return later(i, async () => launchPreview(nextLook(launch), mayPing(i), shown), how);
-      if (kind === 'launch_post') return later(i, () => postLaunch(launch, shown), how);
+      if (kind === 'launch_text') return NextResponse.json(launchTextForm(launch, shown));
+      if (kind === 'launch_look') return later(i, async () => launchPreview(nextLook(launch), mayPing(i), shown), 'box');
+      if (kind === 'launch_post') return later(i, () => postLaunch(launch, shown), 'box');
     }
   }
 
@@ -128,7 +126,7 @@ export async function POST(req: NextRequest) {
     const launch = unpack(i.data.custom_id.split(':').slice(1));
     if (!isAdmin(i) || !launch) return say('❌ Only server administrators can use this.');
     const f = readFields(i.data.components);
-    return later(i, () => launchPreview(launch, mayPing(i), { title: f.title?.trim(), description: f.text?.trim() }), isBox(launch) ? 'box' : 'normal');
+    return later(i, () => launchPreview(launch, mayPing(i), f.text?.trim()), 'box');
   }
 
   // Names that fit what is being typed in /launch

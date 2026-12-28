@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ImagePlus, LayoutTemplate, Link2, Loader2, Plus, ScanText, Send, Smile, Trash2, Upload, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  cleanMessage, copyPrompt, LIMITS, messageLength, messageProblems, newEmbed, newMessage, readCopy,
+  cleanMessage, copyPrompt, hidesVideo, LIMITS, messageLength, messageProblems, newEmbed, newMessage, readCopy,
   type EmbedDraft, type Emoji, type MessageDraft,
 } from '@/lib/message';
 import { dropText, LINE_MAX, MOST_SCRIPTS, whereLine, type Place } from '@/lib/drop';
@@ -82,6 +82,7 @@ export function EmbedSender() {
           {tool === 'copy' && (extras ? <CopyScreenshot ai={extras.ai} emojis={emojis} onDone={(d, pictures) => fill(d, `Copied from your screenshot. Check it against the original${pictures.length ? `, and add the pictures yourself: ${pictures.join(', ')}` : ''}.`)} /> : <Loading />)}
           {tool === 'open' && <OpenMessage onDone={(d, target) => fill(d, target ? 'Opened. Sending now changes that message.' : 'Copied from that message. Sending posts a new one from your bot.', target)} />}
         </Card>
+        <NewVideos groups={channelOptions(bot.groups)} />
         {extrasError && <Notice kind="info">Your server&apos;s emojis could not be loaded right now. Everything else works. Refresh the page in a minute to get them back.</Notice>}
 
         <Card title="Text above the embeds">
@@ -102,10 +103,10 @@ export function EmbedSender() {
           <span className="text-xs text-neutral-500">{draft.embeds.length} of {LIMITS.embeds} embeds, {messageLength(draft).toLocaleString()} of {LIMITS.total.toLocaleString()} characters</span>
         </div>
 
-        <Card title={draft.box ? 'Videos behind the button' : 'Video under the message'}>
+        <Card title={hidesVideo(draft) ? 'Videos behind the button' : 'Video under the message'}>
           <input aria-label="YouTube link" className={inputClass} placeholder="YouTube link (optional)" value={draft.video} onChange={e => set({ video: e.target.value.trimStart() })} />
-          {draft.video && <div className="mt-3"><TextBox label={draft.box ? 'Text on the button' : 'Text above the video'} max={draft.box ? LIMITS.button : 1500} value={draft.videoText} onChange={videoText => set({ videoText })} emojis={emojis} placeholder="Watch the showcase" /></div>}
-          <p className="text-xs text-neutral-500 mt-1.5">{draft.box ? 'Shown only to the person who presses the button. Put a space between two links.' : 'Sent as its own message right after this one, so people can play it inside Discord.'}</p>
+          {draft.video && <div className="mt-3"><TextBox label={hidesVideo(draft) ? 'Text on the button' : 'Text above the video'} max={hidesVideo(draft) ? LIMITS.button : 1500} value={draft.videoText} onChange={videoText => set({ videoText })} emojis={emojis} placeholder="Watch the showcase" /></div>}
+          <p className="text-xs text-neutral-500 mt-1.5">{hidesVideo(draft) ? 'Shown only to the person who presses the button. Put a space between two links.' : 'Sent as its own message right after this one, so people can play it inside Discord.'}</p>
         </Card>
 
         <Card title="Link buttons">
@@ -143,6 +144,33 @@ export function EmbedSender() {
         <MessagePreview draft={draft} name={bot.name} names={names} />
       </div>
     </div>
+  );
+}
+
+// ── The post that goes out by itself ──────────────────────────────────────────
+
+function NewVideos({ groups }: { groups: ReturnType<typeof channelOptions> }) {
+  const { data, error, reload } = useLoad<{ on: boolean; channelId: string }>('/api/admin/auto-launch');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(null);
+  const save = async (on: boolean, channelId: string) => {
+    setBusy(true); setNote(null);
+    try { await api('/api/admin/auto-launch', { on, channelId }); await reload(); setNote({ kind: 'ok', text: on ? 'Saved.' : 'Turned off. Nothing is posted by itself anymore.' }); }
+    catch (e) { setNote({ kind: 'error', text: (e as Error).message }); }
+    setBusy(false);
+  };
+  return (
+    <Card title="New videos">
+      <p className="text-sm text-neutral-400">Every day at 7 PM New York time the bot looks at your YouTube channel. A new video of a script or MLO is posted with its price, docs and a buy button, and notifies everyone. Never more than one post a day: several videos share one.</p>
+      {error ? <div className="mt-4"><Notice kind="error">{error}</Notice></div> : !data ? <Loading /> : (
+        <div className="mt-4 space-y-4">
+          <Select label="Channel for new videos" value={data.channelId} onChange={v => { if (!busy) save(data.on, v); }} placeholder="Choose a channel" groups={groups} />
+          {data.on && !data.channelId && <Notice kind="info">I couldn&apos;t find one channel called announcements. Choose the channel, or nothing can be posted.</Notice>}
+          <Button busy={busy} disabled={!data.on && !data.channelId} onClick={() => save(!data.on, data.channelId)}>{data.on ? 'Turn off' : 'Turn on'}</Button>
+        </div>
+      )}
+      {note && <div className="mt-4"><Notice kind={note.kind}>{note.text}</Notice></div>}
+    </Card>
   );
 }
 
@@ -359,9 +387,8 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
       const short = write(ids);
       // The text may have been changed here before writing the post
       if (isNew && text !== short) draft.embeds = draft.embeds.map((e, i) => {
-        if (several) return i ? e : { ...e, description: text };
-        if (!e.url) return e;
-        return { ...e, description: (short && e.description.startsWith(short) ? `${text}${e.description.slice(short.length)}` : `${text}\n\n${e.description}`).trim() };
+        if (i) return e;
+        return { ...e, description: several ? text : short && e.description.includes(short) ? e.description.replace(short, () => text) : `${e.description}\n${text}`.trim() };
       });
       onDone(draft, r.name);
     } catch (e) { setProblem((e as Error).message); setBusy(false); }

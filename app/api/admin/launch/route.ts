@@ -3,7 +3,7 @@ import { requireOwner } from '@/lib/admin-auth';
 import { activeOffer } from '@/lib/holiday-sync';
 import { launchDraft, launchItems, launchVideos, LOOKS } from '@/lib/launch';
 import { LINE_MAX } from '@/lib/drop';
-import { bannerLine, miniText, money, shopConfig, shortText } from '@/lib/shop';
+import { bannerLine, introText, miniText, money, shopConfig } from '@/lib/shop';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     if (!q.has('id')) {
       const [items, offer, config] = await Promise.all([launchItems(true), activeOffer(), shopConfig()]);
       const videos = await launchVideos(items);
-      return NextResponse.json({ look: items.length % LOOKS.length, items: items.map(i => ({ video: videos[i.id], short: shortText(i.pkg.description), mini: miniText(i.pkg.description), line: bannerLine(i.pkg.description, LINE_MAX), id: i.id, name: i.fullName, mlo: i.mlo ? { spots: i.mlo.spots } : null, price: money(i.amount, i.currency) })), offer, tickets: config.tickets ?? '' });
+      return NextResponse.json({ look: items.length % LOOKS.length, items: items.map(i => ({ video: videos[i.id], short: introText(i.pkg.description), mini: miniText(i.pkg.description), line: bannerLine(i.pkg.description, LINE_MAX), id: i.id, name: i.fullName, mlo: i.mlo ? { spots: i.mlo.spots } : null, price: money(i.amount, i.currency) })), offer, tickets: config.tickets ?? '' });
     }
     const channel = q.get('channel') ?? '';
     const look = q.get('look') ?? '';

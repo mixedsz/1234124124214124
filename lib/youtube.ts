@@ -4,7 +4,7 @@ import { unstable_cache } from 'next/cache';
 // Which trailer belongs to which script, found by the name in the video's title.
 
 export const CHANNEL_ID = 'UChl49qE7X_bOhdZmO6Hv4EA';
-interface Video { id: string; title: string }
+export interface Video { id: string; title: string }
 
 // YouTube's feed only has the newest 15, so the older ones are written down here (newest first)
 const OLDER: [string, string][] = [
@@ -35,6 +35,17 @@ export async function channelVideos(): Promise<Video[]> {
   return [...feed, ...OLDER.map(([id, title]) => ({ id, title }))];
 }
 
+export interface Upload extends Video { short: boolean }
+/** What is in the feed right now, newest first, without remembering an older answer. */
+export async function uploads(): Promise<Upload[]> {
+  const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`YouTube feed: HTTP ${res.status}`);
+  return [...(await res.text()).matchAll(/<entry>[\s\S]*?<\/entry>/g)].flatMap(([e]) => {
+    const id = e.match(/<yt:videoId>([\w-]{11})</)?.[1], title = e.match(/<title>([^<]*)</)?.[1];
+    return id && title ? [{ id, title: decode(title), short: /youtube\.com\/shorts\//.test(e) }] : [];
+  });
+}
+
 const words = (s: string) => s.toLowerCase().replace(/\bwc\b/g, 'windy city').match(/[a-z0-9]+/g) ?? [];
 const stem = (w: string) => (w.length > 3 ? w.replace(/s$/, '') : w);
 
@@ -45,4 +56,13 @@ export function videoFor(name: string, videos: Video[]): string | null {
   if (joined.length < 4) return null;
   const exact = videos.find(v => words(v.title).join('').includes(joined));
   return (exact ?? videos.find(v => { const has = new Set(words(v.title).map(stem)); return wanted.every(w => has.has(w)); }))?.id ?? null;
+}
+
+const FILLER = new Set(['fivem', 'script', 'system', 'mlo', 'map', 'interior', 'esx', 'qb', 'qbcore', 'qbox', 'qbx', 'ox', 'standalone', 'new', 'best', 'free', 'update', 'updated', 'showcase', 'trailer', 'preview', 'realistic', 'advanced', 'custom', 'flake', 'development', 'gta', 'rp', 'roleplay', 'server', 'the', 'a', 'an', 'and', 'or', 'for', 'with', 'of', 'in', 'to', 'your', 'you', 'on', 'by']);
+/** True when the title is mostly this name, so "Shops" isn't taken for a video about the Black Diamond Shop. */
+export function fitsTitle(name: string, title: string): boolean {
+  const mine = new Set(words(name).map(stem));
+  const all = [...new Set(words(title).map(stem))].filter(w => mine.has(w) || !FILLER.has(w));
+  const own = all.filter(w => mine.has(w) && !FILLER.has(w)).length;
+  return own > 0 && own * 2 > all.filter(w => !FILLER.has(w)).length;
 }
