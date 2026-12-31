@@ -21,16 +21,27 @@ export const TEMPLATES: Template[] = [
   {
     key: 'welcome', name: 'Welcome', hint: 'For your welcome channel',
     make: i => {
-      const rules = find(i, /rule/i), tickets = ticketOf(i);
+      const rules = find(i, /rule/i), tickets = ticketOf(i), links = find(i, /useful.?links?|^\W*links?\W*$/i);
+      const watch = [find(i, /announce|news|release/i), find(i, /sneak|snippet|preview|teaser/i)].filter(Boolean).map(id => `<#${id}>`).join(' and ');
       return message({
         title: 'Welcome to Flake Development',
-        description: `Thanks for joining. This is the place to see new scripts first, get help and talk to other server owners.
-### 🚀 Start here
-${numbered(rules && `Read the rules in <#${rules}>.`, `Look through the scripts in the [store](${SITE}/scripts).`, `Setting one up? The steps are in the [docs](${SITE}/docs).`)}
-### 🎫 Need help?
-Open a ticket${tickets ? ` in <#${tickets}>` : ''} and tell us which script it is. A screenshot of the error helps a lot.`,
-        image: banner('welcome'),
-      }, { buttons: [{ label: 'Store', url: `${SITE}/scripts` }, { label: 'Docs', url: `${SITE}/docs` }, { label: 'YouTube', url: YOUTUBE }] });
+        description: `You are in the official **Flake Development** community. We make scripts and MLOs for QBCore, Qbox and ESX servers, and we help you get them set up.
+
+**🚀 Start Here**
+${numbered(rules && `Read the rules in <#${rules}>.`, `Browse our scripts and MLOs in the [store](${SITE}/scripts).`, `Find setup guides in the [docs](${SITE}/docs).`, watch && `Watch for new releases in ${watch}.`)}
+
+**🗺️ MLO Map**
+See where our MLOs are before you buy one on the [interactive map](${SITE}/map).
+
+**🎫 Need Help?**
+Open a ticket${tickets ? ` in <#${tickets}>` : ''} and tell us which script it is. A screenshot of the error helps a lot. Please do not DM staff.
+
+**🔗 Official Links**
+[Store](${SITE}) • [Docs](${SITE}/docs) • [YouTube](${YOUTUBE})${links ? ` • all other links in <#${links}>` : ''}
+
+For your safety, only trust links posted by staff.`,
+        image: banner('welcome-2'), footer: 'We are glad to have you here.',
+      });
     },
   },
   {
