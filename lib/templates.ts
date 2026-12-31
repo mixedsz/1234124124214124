@@ -87,4 +87,28 @@ Look in your [Cfx.re portal](https://portal.cfx.re/) with the account you logged
       }, { buttons: [{ label: 'Open the docs', url: `${SITE}/docs` }] });
     },
   },
+  {
+    key: 'updates', name: 'Script updates', hint: 'To pin in your updates channel',
+    make: i => {
+      const tickets = ticketOf(i), links = find(i, /useful.?links?|^\W*links?\W*$/i);
+      return message({
+        title: 'Script Updates',
+        description: `Every update to a Flake Development script or MLO is posted here.
+
+**📦 What You Will See**
+• New features and changes
+• Bug fixes
+• Any config or database changes you need to make
+
+**🔄 How to Update**
+Updates are free. Download the script again from your [Cfx.re portal](https://portal.cfx.re/), then follow the notes in the update. Setup guides are in the [docs](${SITE}/docs)${links ? `, and all our links are in <#${links}>` : ''}.
+
+**🔔 Stay Notified**
+Turn on notifications for this channel to know when a script you own is updated.
+
+Found a bug after updating? Open a ticket${tickets ? ` in <#${tickets}>` : ''} and tell us which script it is.`,
+        footer: 'Flake Development',
+      });
+    },
+  },
 ];
