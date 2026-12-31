@@ -8,6 +8,7 @@ import { FeaturedServers } from '@/components/featured-servers';
 import { AchievementsSection } from '@/components/achievements-section';
 import { ReviewsPaginated } from '@/components/reviews-paginated';
 import { HolidayHat, HolidayProps } from '@/components/holiday-layer';
+import { Newsletter } from '@/components/home/newsletter';
 import { LatestVideo } from '@/components/home/latest-video';
 import { BestSellers, HospitalSet, LatestDrops, SubscribeCard, Subscription } from '@/components/home/shop';
 import { getCategories } from '@/lib/products';
@@ -120,9 +121,8 @@ export default async function HomePage() {
               <div className="top"><img src="/home/desk.webp" alt="" width={860} height={540} loading="lazy" style={{ objectPosition: '50% 30%' }} /></div>
               <div className="low">
                 <h2>10% off your first purchase</h2>
-                <p style={{ color: '#c5cede', marginTop: 12 }}>Subscribe to our newsletter to get product announcements, news, exclusive discounts, 10% off your first purchase and more right to your inbox.</p>
-                <form className="mail"><input type="email" placeholder="handle@example.info" aria-label="Email address" /><button type="submit" className="btn white">Subscribe</button></form>
-                <p className="mut" style={{ fontSize: 14, marginTop: 12 }}>By clicking subscribe you accept our <Link href="/privacy" className="underline">privacy statement</Link>. Discount code is for new subscribers only.</p>
+                <p style={{ color: '#c5cede', marginTop: 12 }}>Sign up for our newsletter and get a 10% off code, plus product announcements, news and exclusive discounts.</p>
+                <Newsletter />
               </div>
             </div>
           </div>

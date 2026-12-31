@@ -11,7 +11,7 @@ const yes = (v: unknown) => v === true || v === 'true';
 const EMPTY = { code: '', type: 'percentage', value: '', expires: '', uses: '', perCustomer: '1', subscriptions: false };
 
 export function Discounts() {
-  return <div className="grid xl:grid-cols-2 gap-6 items-start"><Coupons /><GiftCards /></div>;
+  return <div className="grid xl:grid-cols-2 gap-6 items-start"><Coupons /><div className="grid gap-6"><GiftCards /><Newsletter /></div></div>;
 }
 
 function Coupons() {
@@ -117,6 +117,43 @@ function GiftCards() {
           </ul>
         )}
       </div>
+    </Card>
+  );
+}
+
+interface Signups { signups: { email: string; at: string }[]; unreadable: number; code: string; emails: boolean }
+function Newsletter() {
+  const { data, error, reload } = useLoad<Signups>('/api/admin/newsletter');
+  const [busy, setBusy] = useState('');
+  const [problem, setProblem] = useState('');
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([['email,signed_up', ...data!.signups.map(s => `${/^[=+\-@]/.test(s.email) ? "'" : ''}${s.email},${s.at}`)].join('\n')], { type: 'text/csv' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'flake-newsletter.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+  const remove = async (email: string) => {
+    if (!window.confirm(`Take ${email} off the newsletter list?`)) return;
+    setBusy(email); setProblem('');
+    try { await api('/api/admin/newsletter', { email }, 'DELETE'); await reload(); } catch (err) { setProblem((err as Error).message); }
+    setBusy('');
+  };
+
+  return (
+    <Card title="Newsletter" action={!!data?.signups.length && <Button onClick={download}>Download list</Button>}>
+      {error ? <Notice kind="error">{error}</Notice> : !data ? <Loading /> : <>
+        <p className="text-sm text-neutral-400">{data.signups.length} {data.signups.length === 1 ? 'person' : 'people'} signed up. {data.emails ? <>The code <code className="text-white">{data.code}</code> is sent by email.</> : <>They see the code <code className="text-white">{data.code}</code> on the website right after signing up. To send it by email instead, add RESEND_API_KEY in Vercel.</>}</p>
+        {data.unreadable > 0 && <div className="mt-3"><Notice kind="info">{data.unreadable} older {data.unreadable === 1 ? 'signup' : 'signups'} can&apos;t be read, because the secret they were locked with has changed.</Notice></div>}
+        {problem && <div className="mt-3"><Notice kind="error">{problem}</Notice></div>}
+        <ul className="mt-4 divide-y divide-neutral-800 max-h-80 overflow-y-auto">
+          {data.signups.map(s => (
+            <li key={s.email} className="flex items-center gap-3 py-2.5 text-sm">
+              <span className="flex-1 min-w-0 truncate text-white">{s.email}</span>
+              <span className="text-xs text-neutral-500">{new Date(s.at).toLocaleDateString()}</span>
+              <button disabled={!!busy} onClick={() => remove(s.email)} className="text-neutral-500 hover:text-red-400 transition disabled:opacity-40">Remove</button>
+            </li>
+          ))}
+        </ul>
+      </>}
     </Card>
   );
 }

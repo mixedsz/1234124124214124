@@ -32,6 +32,7 @@ export default function PrivacyPage() {
                 <ul className="list-disc list-inside text-neutral-400 space-y-2">
                   <li>Account information (username, email address)</li>
                   <li>Payment information (processed securely by Tebex)</li>
+                  <li>Your email address when you sign up for our newsletter. You can ask us to remove it at any time</li>
                   <li>Communication data when you contact support</li>
                   <li>Usage data and preferences</li>
                 </ul>
