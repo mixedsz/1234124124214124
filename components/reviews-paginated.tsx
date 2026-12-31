@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
 
 interface Review {
+  id: string;
   text: string;
   author: string;
   avatar_url?: string;
-  discord_id?: string;
   created_at?: string;
 }
 
@@ -20,7 +20,16 @@ function fmtDate(s: string) {
   const d = new Date(s);
   return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
 }
-function isSnowflake(id?: string) { return !!id && /^\d{17,19}$/.test(id); }
+/** Our own lookup first, then the link saved with the review. The letter behind it shows when neither loads. */
+function Picture({ review }: { review: Review }) {
+  const sources = [`/api/review-avatar?r=${encodeURIComponent(review.id)}`, review.avatar_url].filter((s): s is string => !!s);
+  const [at, setAt] = useState(0);
+  const img = useRef<HTMLImageElement>(null);
+  // A picture can fail before the page is ready to notice
+  useEffect(() => { if (img.current?.complete && img.current.naturalWidth === 0) setAt(n => n + 1); }, []);
+  if (at >= sources.length) return null;
+  return <img key={at} ref={img} src={sources[at]} alt="" width={44} height={44} referrerPolicy="no-referrer" onError={() => setAt(n => n + 1)} />;
+}
 
 const PAGE_SIZE = 6;
 
@@ -34,11 +43,10 @@ export function ReviewsPaginated({ reviews }: { reviews: Review[] }) {
       <div className="three">
         {pageReviews.map((review, i) => {
           const name = review.author.replace(/^@/, '');
-          const avatar = review.avatar_url || (isSnowflake(review.discord_id) ? `/api/discord-avatar?id=${review.discord_id}` : null);
           return (
-            <div key={page * PAGE_SIZE + i} className="box rev">
+            <div key={review.id} className="box rev">
               <div className="row">
-                <span className={`face ${avatarBg(name)}`} style={{ borderRadius: 22 }}>{name.charAt(0).toUpperCase()}{avatar && <img src={avatar} alt="" referrerPolicy="no-referrer" loading="lazy" onError={e => { e.currentTarget.style.display = 'none'; }} />}</span>
+                <span className={`face ${avatarBg(name)}`} style={{ borderRadius: 22 }}>{name.charAt(0).toUpperCase()}<Picture review={review} /></span>
                 <span style={{ minWidth: 0 }}>
                   <b className="block truncate" translate="no">{name}</b>
                   <span className="flex gap-0.5 mt-0.5" role="img" aria-label="5 stars">{[1, 2, 3, 4, 5].map(s => <Star key={s} className="w-4 h-4 fill-[#ffc53d] text-[#ffc53d]" />)}</span>
