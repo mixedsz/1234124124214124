@@ -22,7 +22,8 @@ const CSS = `
 @keyframes hl-drop { from { transform: translateY(-30px); opacity: 0 } }
 @keyframes hl-pop { from { opacity: 0; transform: translateY(40px) scale(.92) } 60% { transform: translateY(-6px) scale(1.01) } to { opacity: 1; transform: none } }
 /* The rope lies on the bottom edge of the header; bows go up over it, the small things hang just below */
-.hl-garland { position: absolute; top: calc(100% - 25px); left: 0; right: 0; height: 67px; pointer-events: none; background-repeat: repeat-x; background-position: 50% 0; background-size: 252px 67px; animation: hl-drop .6s cubic-bezier(.2,.8,.3,1) both; filter: drop-shadow(0 5px 6px #0008) }
+.hl-garland { position: absolute; top: calc(100% - 14px); left: 0; right: 0; height: 37px; transition: opacity .25s, visibility .25s; pointer-events: none; background-repeat: repeat-x; background-position: 50% 0; background-size: 139px 37px; animation: hl-drop .6s cubic-bezier(.2,.8,.3,1) both; filter: drop-shadow(0 3px 4px #0008) }
+.hl-garland.away { opacity: 0; visibility: hidden }
 .hl-item { position: absolute; top: 0; animation: hl-fall linear infinite; will-change: transform }
 .hl-item > * { display: block; width: 100%; height: 100% }
 .hl-hat { position: absolute; pointer-events: none; aspect-ratio: 1; filter: drop-shadow(0 10px 10px #0008); animation: hl-drop .7s .1s cubic-bezier(.2,.8,.3,1) both }
@@ -31,7 +32,7 @@ const CSS = `
 .hl-pop { animation: hl-pop .6s cubic-bezier(.2,.8,.3,1) both }
 @keyframes hl-fall-phone { from { transform: translate3d(0,50px,0); opacity: 0 } 30%, 55% { opacity: var(--see) } to { transform: translate3d(0,124px,0); opacity: 0 } }
 /* Phones: gone before the headline starts */
-@media (max-width: 640px) { .hl-item { scale: .55; animation-name: hl-fall-phone } .hl-item:nth-child(3n), .hl-item:nth-child(4n) { display: none } .hl-garland { top: calc(100% - 20px); height: 54px; background-size: 202px 54px } }
+@media (max-width: 640px) { .hl-item { scale: .55; animation-name: hl-fall-phone } .hl-item:nth-child(3n), .hl-item:nth-child(4n) { display: none } .hl-garland { top: calc(100% - 12px); height: 32px; background-size: 120px 32px } }
 @media (prefers-reduced-motion: reduce) { .hl-item { display: none } .hl-pop, .hl-garland, .hl-hat, .hl-scene, .hl-logo { animation: none } }
 `;
 
@@ -113,10 +114,17 @@ function useDecorations(): Holiday | undefined {
   return holiday?.decorations && !docs ? findHoliday(holiday.id) : undefined;
 }
 
-/** The garland under the site's menu. Goes inside the header, so it always moves with it. */
+/** The garland under the site's menu. Only at the top of the page: it fades away on scrolling, so it never covers text. */
 export function HolidayLights() {
   const theme = useDecorations();
-  return theme ? <div aria-hidden="true" className="hl-garland" style={{ backgroundImage: `url(${art(`${theme.id}-garland`)})` }} /> : null;
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const check = () => setAway(window.scrollY > 24);
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    return () => window.removeEventListener('scroll', check);
+  }, []);
+  return theme ? <div aria-hidden="true" className={`hl-garland ${away ? 'away' : ''}`} style={{ backgroundImage: `url(${art(`${theme.id}-garland`)})` }} /> : null;
 }
 
 /** The same hat, small, on the logo in the menu */
