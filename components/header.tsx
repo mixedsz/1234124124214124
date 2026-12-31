@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
-import { Menu, X, ShoppingCart, ChevronDown, LogOut, User, Loader2, Package, LayoutDashboard } from 'lucide-react';
+import { Menu, X, ShoppingCart, BookOpen, ChevronDown, LogOut, User, Loader2, Package, LayoutDashboard } from 'lucide-react';
 import { HolidayLights, HolidayLogoHat } from '@/components/holiday-layer';
+import { Flag } from '@/components/flag';
 import { useBasket } from '@/contexts/basket-context';
 import { useCurrency } from '@/contexts/currency-context';
 import { useSite } from '@/contexts/site-context';
@@ -34,20 +35,20 @@ const CoinIcon = ({ className }: { className?: string }) => (
 );
 
 const CURRENCIES = [
-  { code: 'USD', flag: '🇺🇸', label: 'US Dollar' },
-  { code: 'EUR', flag: '🇪🇺', label: 'Euro' },
-  { code: 'GBP', flag: '🇬🇧', label: 'British Pound' },
-  { code: 'CAD', flag: '🇨🇦', label: 'Canadian Dollar' },
-  { code: 'AUD', flag: '🇦🇺', label: 'Australian Dollar' },
-  { code: 'NZD', flag: '🇳🇿', label: 'NZ Dollar' },
-  { code: 'CHF', flag: '🇨🇭', label: 'Swiss Franc' },
-  { code: 'SEK', flag: '🇸🇪', label: 'Swedish Krona' },
-  { code: 'NOK', flag: '🇳🇴', label: 'Norwegian Krone' },
-  { code: 'DKK', flag: '🇩🇰', label: 'Danish Krone' },
-  { code: 'PLN', flag: '🇵🇱', label: 'Polish Złoty' },
-  { code: 'BRL', flag: '🇧🇷', label: 'Brazilian Real' },
-  { code: 'MXN', flag: '🇲🇽', label: 'Mexican Peso' },
-  { code: 'JPY', flag: '🇯🇵', label: 'Japanese Yen' },
+  { code: 'USD', flag: 'us', label: 'US Dollar' },
+  { code: 'EUR', flag: 'eu', label: 'Euro' },
+  { code: 'GBP', flag: 'gb', label: 'British Pound' },
+  { code: 'CAD', flag: 'ca', label: 'Canadian Dollar' },
+  { code: 'AUD', flag: 'au', label: 'Australian Dollar' },
+  { code: 'NZD', flag: 'nz', label: 'NZ Dollar' },
+  { code: 'CHF', flag: 'ch', label: 'Swiss Franc' },
+  { code: 'SEK', flag: 'se', label: 'Swedish Krona' },
+  { code: 'NOK', flag: 'no', label: 'Norwegian Krone' },
+  { code: 'DKK', flag: 'dk', label: 'Danish Krone' },
+  { code: 'PLN', flag: 'pl', label: 'Polish Złoty' },
+  { code: 'BRL', flag: 'br', label: 'Brazilian Real' },
+  { code: 'MXN', flag: 'mx', label: 'Mexican Peso' },
+  { code: 'JPY', flag: 'jp', label: 'Japanese Yen' },
 ];
 
 export function Header() {
@@ -204,10 +205,9 @@ export function Header() {
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center gap-8">
-            <Link href="/subscription" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Subscription<span className="ml-2 rounded-md bg-[#1f5cff] px-1.5 py-0.5 text-[12px] text-white">All scripts</span></Link>
+            <Link href="/subscription" className="relative text-[15px] font-semibold text-neutral-200 hover:text-white transition"><span className="absolute left-0 bottom-full -mb-[3px] whitespace-nowrap text-[11px] leading-none text-[#7fa6ff]">All scripts</span>Subscription</Link>
             <Link href="/scripts" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Scripts</Link>
             {hasMap && <Link href="/map" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">MLO Map</Link>}
-            <Link href="/docs" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Docs</Link>
             {process.env.NEXT_PUBLIC_VENYM_URL && <Link href="/venym" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Discord Bot</Link>}
             <Link href="/support" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Support</Link>
           </nav>
@@ -234,7 +234,7 @@ export function Header() {
                       onClick={() => { setCurrency(c.code); setCurrencyOpen(false); }}
                       className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-neutral-700 transition text-left ${currency === c.code ? 'text-blue-400' : 'text-neutral-300'}`}
                     >
-                      <span className="text-base leading-none">{c.flag}</span>
+                      <Flag code={c.flag} />
                       <span className="font-semibold">{c.code}</span>
                       <span className="text-neutral-500 text-xs ml-auto">{c.label}</span>
                     </button>
@@ -243,13 +243,17 @@ export function Header() {
               )}
             </div>
 
+            {/* Documentation */}
+            <Link href="/docs" aria-label="Documentation" title="Documentation" className="cut-br inline-flex h-9 w-9 items-center justify-center bg-white/[0.06] text-neutral-400 transition-colors hover:bg-white/[0.12] hover:text-white"><BookOpen className="h-[17px] w-[17px]" /></Link>
+
             {/* Discord */}
-            <div className="relative hidden sm:block">
+            <div className="relative">
               <a
+                aria-label="Discord"
                 href="/discord"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex p-2 text-neutral-400 hover:text-[#5865F2] transition"
+                className="cut-br inline-flex h-9 w-9 items-center justify-center bg-white/[0.06] text-neutral-400 transition-colors hover:bg-white/[0.12] hover:text-white"
                 onMouseEnter={() => setDiscordHover(true)}
                 onMouseLeave={() => setDiscordHover(false)}
               >
@@ -269,8 +273,8 @@ export function Header() {
             </div>
 
             {/* Cart */}
-            <Link href="/cart" className="relative p-2 text-neutral-300 hover:text-white transition">
-              <ShoppingCart className="w-5 h-5" />
+            <Link href="/cart" aria-label="Cart" className="relative">
+              <span className="cut-br inline-flex h-9 w-9 items-center justify-center bg-white/[0.06] text-neutral-400 transition-colors hover:bg-white/[0.12] hover:text-white"><ShoppingCart className="h-[17px] w-[17px]" /></span>
               {itemCount > 0 && (
                 <span className="absolute -top-1 -right-1 w-5 h-5 flex items-center justify-center text-xs font-bold bg-blue-600 text-white rounded-full">
                   {itemCount}
@@ -375,7 +379,6 @@ export function Header() {
               <Link href="/subscription" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Subscription</Link>
               <Link href="/scripts" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Scripts</Link>
               {hasMap && <Link href="/map" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>MLO Map</Link>}
-              <Link href="/docs" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Docs</Link>
               {process.env.NEXT_PUBLIC_VENYM_URL && <Link href="/venym" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Discord Bot</Link>}
               <Link href="/support" className="text-sm font-medium text-neutral-300 hover:text-white transition" onClick={() => setMobileMenuOpen(false)}>Support</Link>
 
@@ -389,7 +392,7 @@ export function Header() {
                       onClick={() => { setCurrency(c.code); setMobileMenuOpen(false); }}
                       className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${currency === c.code ? 'bg-blue-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
                     >
-                      <span>{c.flag}</span>
+                      <Flag code={c.flag} className="w-[18px]" />
                       <span>{c.code}</span>
                     </button>
                   ))}

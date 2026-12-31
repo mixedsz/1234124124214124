@@ -8,7 +8,7 @@ import type { HomePlus, HomeProduct } from '@/lib/home';
 import { useBuy } from './use-buy';
 
 /** $30 instead of $30.00 */
-const short = (s: string) => s.replace(/[.,]00(?!\d)/, '');
+export const short = (s: string) => s.replace(/[.,]00(?!\d)/, '');
 
 const Price = ({ p }: { p: HomeProduct }) => {
   const { formatPrice } = useCurrency();
@@ -72,12 +72,11 @@ export function BestSellers({ tabs }: { tabs: { name: string; items: HomeProduct
   return (
     <section className="part" id="shop" style={{ paddingTop: 0 }}>
       <div className="in">
-        <h2>{tab.name}</h2>
+        <div className="row apart"><h2>{tab.name}</h2><Link href="/scripts" className="btn ghost">View All</Link></div>
         <div className="row apart" style={{ marginTop: 22, flexWrap: 'wrap', gap: 16 }}>
           <div className="tabs" role="tablist" aria-label="Products">
             {tabs.map((t, i) => <button key={t.name} type="button" role="tab" aria-selected={i === open} onClick={() => setOpen(i)}>{t.name}</button>)}
           </div>
-          <Link href="/scripts" className="btn ghost">View All</Link>
         </div>
         <div className="cards" key={tab.name}>
           {tab.items.map(p => (
@@ -136,7 +135,9 @@ export function SubscribeCard({ plus }: { plus: HomePlus }) {
   );
 }
 
-const WITH_IT = ['Access to all current scripts', 'New scripts on release day', 'Priority support', 'Early access to new features', 'Exclusive Discord channels', 'Script customization help'];
+/** The lowest price per month over all plans */
+export const cheapest = (plus: HomePlus) => Math.min(...plus.plans.map(p => p.price / p.months));
+export const WITH_IT = ['Access to all current scripts', 'New scripts on release day', 'Priority support', 'Early access to new features', 'Exclusive Discord channels', 'Script customization help'];
 
 export function Subscription({ plus }: { plus: HomePlus }) {
   const { formatPrice } = useCurrency();
@@ -151,7 +152,7 @@ export function Subscription({ plus }: { plus: HomePlus }) {
           <div className="offer">
             <div>
               <h2>Every script. One price.</h2>
-              {plus.total > month.price && <p style={{ fontSize: 18, marginTop: 14, color: '#cfdaff' }}>Our {plus.count} scripts cost {short(formatPrice(plus.total))} one by one. With a subscription you get them all from {short(formatPrice(month.price))} a month.</p>}
+              {plus.total > month.price && <p style={{ fontSize: 18, marginTop: 14, color: '#cfdaff' }}>Our {plus.count} scripts cost {short(formatPrice(plus.total))} one by one. With a subscription you get them all from {short(formatPrice(cheapest(plus)))} a month.</p>}
               <ul className="pts sm:grid-cols-2" style={{ '--glow': '#5f8dff' } as React.CSSProperties}>{WITH_IT.map(x => <li key={x}>{x}</li>)}</ul>
             </div>
             <div className="plans">

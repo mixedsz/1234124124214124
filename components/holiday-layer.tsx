@@ -16,7 +16,7 @@ export const saveHolidayPreview = (p: Preview) => { try { localStorage.setItem(P
 const art = (name: string) => `/holidays/${name}.webp`;
 
 const CSS = `
-@keyframes hl-fall { from { transform: translate3d(0,-14vh,0) } to { transform: translate3d(var(--drift),112vh,0) } }
+@keyframes hl-fall { from { transform: translate3d(0,-8vh,0); opacity: 0 } 14%, 48% { opacity: var(--see) } to { transform: translate3d(var(--drift),50vh,0); opacity: 0 } }
 @keyframes hl-turn { from { transform: rotate3d(.4,1,.3,-20deg) } to { transform: rotate3d(.4,1,.3,var(--spin)) } }
 @keyframes hl-foil { from { transform: rotate(var(--tilt)) rotateX(0) rotateY(0) } to { transform: rotate(var(--tilt)) rotateX(720deg) rotateY(360deg) } }
 @keyframes hl-drop { from { transform: translateY(-30px); opacity: 0 } }
@@ -29,26 +29,28 @@ const CSS = `
 .hl-scene { position: absolute; pointer-events: none; bottom: -9px; left: -3%; width: 41%; height: auto; filter: drop-shadow(0 12px 14px #000a); animation: hl-pop .6s .15s cubic-bezier(.2,.8,.3,1) both }
 .hl-logo { position: absolute; pointer-events: none; width: 46px; height: 46px; max-width: none; left: 11px; top: -25px; rotate: 13deg; animation: hl-drop .6s .1s cubic-bezier(.2,.8,.3,1) both }
 .hl-pop { animation: hl-pop .6s cubic-bezier(.2,.8,.3,1) both }
-@media (max-width: 640px) { .hl-item:nth-child(2n) { display: none } .hl-garland { top: calc(100% - 20px); height: 54px; background-size: 202px 54px } }
+@keyframes hl-fall-phone { from { transform: translate3d(0,50px,0); opacity: 0 } 30%, 55% { opacity: var(--see) } to { transform: translate3d(0,124px,0); opacity: 0 } }
+/* Phones: gone before the headline starts */
+@media (max-width: 640px) { .hl-item { scale: .55; animation-name: hl-fall-phone } .hl-item:nth-child(3n), .hl-item:nth-child(4n) { display: none } .hl-garland { top: calc(100% - 20px); height: 54px; background-size: 202px 54px } }
 @media (prefers-reduced-motion: reduce) { .hl-item { display: none } .hl-pop, .hl-garland, .hl-hat, .hl-scene, .hl-logo { animation: none } }
 `;
 
 // Fixed "random" numbers, so the scene looks natural but never jumps on re-render
 const noise = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
-/** Falls along the two sides of the screen, never across the text. */
+/** Falls along the two sides at the top of the page and fades out before the middle of the screen. It scrolls away with the page. */
 function FallingItems({ holiday }: { holiday: Holiday }) {
   const { pieces, foil } = holiday;
   return (
     <div className="absolute inset-0 overflow-hidden">
       {Array.from({ length: 14 }, (_, i) => {
-        const near = noise(i, 1), time = 13 + noise(i, 2) * 12, side = noise(i, 3) * 7;
+        const near = noise(i, 1), time = 8 + noise(i, 2) * 7, side = noise(i, 3) * 6;
         const isFoil = !!foil && (pieces.length === 0 || i % 4 !== 0), isSnow = holiday.id === 'christmas' && i % 4 !== 0;
         const size = isSnow ? 4 + near * 9 : isFoil ? 7 + near * 7 : 20 + near * 26;
         const style = {
           [i % 4 < 2 ? 'left' : 'right']: `${side}%`, width: isFoil ? size * 0.62 : size, height: isFoil ? size * 1.5 : size,
-          opacity: 0.45 + near * 0.5, animationDuration: `${time}s`, animationDelay: `-${noise(i, 5) * time}s`, filter: near > 0.86 ? 'blur(2px)' : near < 0.2 ? 'blur(1px)' : undefined,
-          '--drift': `${(noise(i, 6) - 0.5) * 110}px`, '--spin': `${(noise(i, 7) - 0.5) * 560}deg`, '--tilt': `${noise(i, 8) * 180}deg`,
+          '--see': 0.45 + near * 0.5, animationDuration: `${time}s`, animationDelay: `-${noise(i, 5) * time}s`, filter: near > 0.86 ? 'blur(2px)' : near < 0.2 ? 'blur(1px)' : undefined,
+          '--drift': `${(noise(i, 6) - 0.5) * 60}px`, '--spin': `${(noise(i, 7) - 0.5) * 560}deg`, '--tilt': `${noise(i, 8) * 180}deg`,
         } as React.CSSProperties;
         const turn = { animation: `${isFoil ? 'hl-foil' : 'hl-turn'} ${isFoil ? 3 + noise(i, 9) * 4 : time}s linear infinite` };
         const color = foil?.[i % foil.length];
@@ -100,11 +102,15 @@ function Offer({ holiday, preview, onClose }: { holiday: HolidayPublic; preview:
   );
 }
 
+/** The docs are for reading: no decorations and no holiday offer there. */
+const isDocs = (path: string) => path === '/docs' || path.startsWith('/docs/');
+
 const HolidayContext = createContext<HolidayPublic | null>(null);
 
 function useDecorations(): Holiday | undefined {
   const holiday = useContext(HolidayContext);
-  return holiday?.decorations ? findHoliday(holiday.id) : undefined;
+  const docs = isDocs(usePathname());
+  return holiday?.decorations && !docs ? findHoliday(holiday.id) : undefined;
 }
 
 /** The garland under the site's menu. Goes inside the header, so it always moves with it. */
@@ -142,6 +148,8 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
   const [offerDue, setOfferDue] = useState(false); // there is an offer, and this visitor hasn't closed it
   const [scriptIn, setScriptIn] = useState<number | null>(null);
   const justClosed = useRef(false);
+  const plans = pathname === '/subscription'; // nothing may cover the plans
+  const noOffer = pathname === '/cart' || plans || isDocs(pathname);
   const hidden = pathname.startsWith('/admin') || pathname.startsWith('/venym'); // Venym has its own look
 
   useEffect(() => {
@@ -179,17 +187,17 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setShowOffer(false);
     setScriptIn(null);
-    if (hidden || !loaded) return;
+    if (hidden || plans || !loaded) return;
     let page = 0;
-    if (offerDue && pathname !== '/cart') try { page = Number(sessionStorage.getItem('popup_turn')) || 0; sessionStorage.setItem('popup_turn', String(page + 1)); } catch { /* storage blocked */ }
-    if (offerDue && pathname !== '/cart' && (preview || page % 2 === 0 || scriptPopupResting())) {
+    if (offerDue && !noOffer) try { page = Number(sessionStorage.getItem('popup_turn')) || 0; sessionStorage.setItem('popup_turn', String(page + 1)); } catch { /* storage blocked */ }
+    if (offerDue && !noOffer && (preview || page % 2 === 0 || scriptPopupResting())) {
       let stop = () => {};
       const timer = setTimeout(() => { stop = pastTop(preview ? '' : pathname, () => setShowOffer(true)); }, preview ? 500 : 2500);
       return () => { clearTimeout(timer); stop(); };
     }
     setScriptIn(justClosed.current ? 20_000 : 5_000);
     justClosed.current = false;
-  }, [pathname, hidden, loaded, offerDue, preview]);
+  }, [pathname, noOffer, plans, hidden, loaded, offerDue, preview]);
 
   const shown = hidden ? null : holiday;
   const theme = shown ? findHoliday(shown.id) : undefined;
@@ -203,10 +211,10 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
     <HolidayContext.Provider value={shown}>
       {theme && <style>{CSS}</style>}
       {children}
-      {shown?.decorations && theme && (
-        <div aria-hidden="true" className="fixed inset-0 z-30 pointer-events-none"><FallingItems holiday={theme} /></div>
+      {shown?.decorations && theme && !isDocs(pathname) && (
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[52vh] z-30 overflow-hidden pointer-events-none"><FallingItems holiday={theme} /></div>
       )}
-      {showOffer && shown?.offer && pathname !== '/cart' && <Offer holiday={shown} preview={preview} onClose={close} />}
+      {showOffer && shown?.offer && !noOffer && <Offer holiday={shown} preview={preview} onClose={close} />}
       <ScriptPopup wait={scriptIn} />
     </HolidayContext.Provider>
   );

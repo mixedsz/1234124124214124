@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import { useBasket } from '@/contexts/basket-context';
 import { Globe } from 'lucide-react';
+import { Flag } from '@/components/flag';
 import { TebexLegalFooter } from '@/components/tebex-legal-footer';
 
 interface FooterProps {
@@ -12,23 +13,23 @@ interface FooterProps {
 }
 
 const LANGUAGES = [
-  { code: 'en',    flag: '🇺🇸', label: 'English (US)' },
-  { code: 'en-gb', flag: '🇬🇧', label: 'English (UK)' },
-  { code: 'es',    flag: '🇪🇸', label: 'Spanish' },
-  { code: 'fr',    flag: '🇫🇷', label: 'French' },
-  { code: 'de',    flag: '🇩🇪', label: 'German' },
-  { code: 'it',    flag: '🇮🇹', label: 'Italian' },
-  { code: 'nl',    flag: '🇳🇱', label: 'Dutch' },
-  { code: 'pl',    flag: '🇵🇱', label: 'Polish' },
-  { code: 'pt-br', flag: '🇧🇷', label: 'Portuguese (Brazil)' },
-  { code: 'pt-pt', flag: '🇵🇹', label: 'Portuguese (Portugal)' },
-  { code: 'ru',    flag: '🇷🇺', label: 'Russian' },
-  { code: 'uk',    flag: '🇺🇦', label: 'Ukrainian' },
-  { code: 'tr',    flag: '🇹🇷', label: 'Turkish' },
-  { code: 'zh-cn', flag: '🇨🇳', label: 'Chinese (Simplified)' },
-  { code: 'zh-tw', flag: '🇹🇼', label: 'Chinese (Traditional)' },
-  { code: 'ja',    flag: '🇯🇵', label: 'Japanese' },
-  { code: 'ko',    flag: '🇰🇷', label: 'Korean' },
+  { code: 'en',    flag: 'us', label: 'English (US)' },
+  { code: 'en-gb', flag: 'gb', label: 'English (UK)' },
+  { code: 'es',    flag: 'es', label: 'Spanish' },
+  { code: 'fr',    flag: 'fr', label: 'French' },
+  { code: 'de',    flag: 'de', label: 'German' },
+  { code: 'it',    flag: 'it', label: 'Italian' },
+  { code: 'nl',    flag: 'nl', label: 'Dutch' },
+  { code: 'pl',    flag: 'pl', label: 'Polish' },
+  { code: 'pt-br', flag: 'br', label: 'Portuguese (Brazil)' },
+  { code: 'pt-pt', flag: 'pt', label: 'Portuguese (Portugal)' },
+  { code: 'ru',    flag: 'ru', label: 'Russian' },
+  { code: 'uk',    flag: 'ua', label: 'Ukrainian' },
+  { code: 'tr',    flag: 'tr', label: 'Turkish' },
+  { code: 'zh-cn', flag: 'cn', label: 'Chinese (Simplified)' },
+  { code: 'zh-tw', flag: 'tw', label: 'Chinese (Traditional)' },
+  { code: 'ja',    flag: 'jp', label: 'Japanese' },
+  { code: 'ko',    flag: 'kr', label: 'Korean' },
 ];
 
 const GT_LANG: Record<string, string> = {
@@ -124,7 +125,7 @@ export function Footer({ storeName = 'Flake Development', showCta = true }: Foot
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/15 rounded-lg text-white text-sm font-bold transition"
                 >
                   <Globe className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span className="text-base leading-none">{activeLang.flag}</span>
+                  <Flag code={activeLang.flag} className="w-[18px]" />
                   <span className="text-xs">{activeLang.code.toUpperCase()}</span>
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
                     <path d="M6 9l6 6l6 -6"/>
@@ -138,7 +139,7 @@ export function Footer({ storeName = 'Flake Development', showCta = true }: Foot
                         onClick={() => handleSetLanguage(l.code)}
                         className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-neutral-700 transition text-left ${selectedLanguage === l.code ? 'text-blue-400' : 'text-neutral-300'}`}
                       >
-                        <span>{l.flag}</span>
+                        <Flag code={l.flag} />
                         <span className="font-medium">{l.label}</span>
                       </button>
                     ))}

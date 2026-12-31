@@ -55,7 +55,7 @@ export default async function HomePage() {
           <div className="in">
             <div className="up">
               <h1>The most popular scripts for your FiveM server.</h1>
-              <div className="row" style={{ flexWrap: 'wrap', gap: 12, marginTop: 28 }}>
+              <div className="row cta" style={{ flexWrap: 'wrap', gap: 12, marginTop: 28 }}>
                 <Link href="/scripts" className="btn white" style={{ minHeight: 56, fontSize: 18 }}>Browse Scripts</Link>
                 <Link href="/discord" target="_blank" className="btn ghost" style={{ minHeight: 56, fontSize: 18 }}>Join Our Discord</Link>
               </div>
@@ -81,12 +81,13 @@ export default async function HomePage() {
         <BestSellers tabs={tabs} />
         <HospitalSet items={hospital} />
 
-        <section className="band">
+        <section className="part" style={{ paddingTop: 0 }}>
           <div className="in">
-            <img className="who" src="/home/back.webp" alt="" width={434} height={544} loading="lazy" />
-            <div className="say">
-              <h2>Achievements</h2>
-              <p style={{ fontSize: 18, marginTop: 12, color: '#e2eaff', maxWidth: '34em' }}>{"We've been around for over 3 years and are one of the fastest growing creators on the platform."}</p>
+            <div className="feats">
+              <div className="say">
+                <h2>Achievements</h2>
+                <p>{"We've been around for over 3 years and are one of the fastest growing creators on the platform."}</p>
+              </div>
               <AchievementsSection />
             </div>
           </div>

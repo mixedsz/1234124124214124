@@ -109,5 +109,5 @@ export async function homeProducts(categories: TebexCategory[]) {
     .filter(p => p.months > 0).sort((a, b) => a.months - b.months);
   const plus = { plans, count: scripts.length, total: scripts.reduce((n, p) => n + p.total_price, 0), pictures: [...drops.map(p => p.image), ...scripts.map(p => p.image ?? '')].filter((x, i, l) => x && l.indexOf(x) === i).slice(0, 22) };
   const hospital = [7931343, 7931123, 7931129].map(id => all.find(p => p.id === id));
-  return { tabs, drops, plus, hospital: hospital.every(p => !!p) ? hospital.map(p => toHomeProduct(p!)) : [], names: all.map(p => ({ id: p.id, name: p.name })) };
+  return { tabs, drops, plus, scripts: scripts.filter(p => p.image).map(p => ({ id: p.id, name: p.name, image: p.image! })), hospital: hospital.every(p => !!p) ? hospital.map(p => toHomeProduct(p!)) : [], names: all.map(p => ({ id: p.id, name: p.name })) };
 }
