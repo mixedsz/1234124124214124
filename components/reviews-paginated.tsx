@@ -44,7 +44,7 @@ export function ReviewsPaginated({ reviews }: { reviews: Review[] }) {
                   <span className="flex gap-0.5 mt-0.5" role="img" aria-label="5 stars">{[1, 2, 3, 4, 5].map(s => <Star key={s} className="w-4 h-4 fill-[#ffc53d] text-[#ffc53d]" />)}</span>
                 </span>
               </div>
-              <p className="line-clamp-5">{review.text}</p>
+              <p className="line-clamp-5">{review.text.replace(/\s*<(?:@[!&]?|#)\d+>/g, '')}</p>
               <div className="row apart" style={{ marginTop: 'auto', fontSize: 14 }}><span className="mut">{review.created_at ? fmtDate(review.created_at) : ''}</span><b style={{ color: '#4ade80' }}>Verified purchase</b></div>
             </div>
           );

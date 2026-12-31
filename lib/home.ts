@@ -33,6 +33,8 @@ const PROMO: Record<number, Promo> = {
   7904757: { color: '#38a9ff', line: 'Record real songs with your own mic', chips: ['12 genres', 'Live charts', 'Studio MLO'], points: ['Rap or sing over any beat with your real voice', 'Mix the track live while it plays', 'Release songs, earn streams and fight for number one', 'Open a label and sign artists with real contracts'] },
   7903782: { line: 'No names, just a description and a deadline', chips: ['LB Phone app', 'Hitman ranks', 'Police tips'], points: ['Hitmen get the clothes, last car and part of the plate', 'A search area that updates as the target moves', 'Client and hitman never see each other’s names', 'Taking a contract can tip off the police'] },
   7901657: { line: 'Lace any drug on your server', chips: ['3 dose levels', 'Test strips', 'Antidotes'], points: ['Cook by hand: hold the heat in the green and stir on time', 'A cleaner cook makes a purer batch', 'Only an antidote or the doctor fixes a lethal dose', 'Test strips show if a bag is laced'] },
+  7476013: { line: 'Reports with clips and a staff leaderboard', chips: ['Clip uploads', 'Staff of the Month', 'Priority levels'], points: ['Upload clips and watch them in game', 'Leaderboard for your admins', 'Staff of the Month', 'Priority levels for every report'] },
+  7423861: { line: 'Run gangs from a menu and an LB Phone app', chips: ['LB Phone app', 'Gang ranks', 'Leaderboard'], points: ['Its own in-game menu', 'Admin menu for gangs', 'Discord logs', 'Exports for your other scripts'] },
   7931129: { line: 'They really lean on it, and they really roll', chips: ['5 crutch lengths', 'Rolling wheelchair', 'Timer'], points: ['Roll the wheelchair yourself with W, A, S and D', 'Get in a car straight from the wheelchair', 'Choose which jobs can give them out', 'Links up with the ambulance job by itself'] },
 };
 
@@ -58,7 +60,7 @@ export function toHomeProduct(p: TebexPackage): HomeProduct {
     before: p.base_price,
     isNew: age <= 7 * DAY && !(p.discount > 0),
     simple: p.type !== 'subscription' && !p.variables?.length,
-    line: promo.line ?? own?.line ?? '', chips: promo.chips ?? [], points: promo.points ?? own?.points ?? [],
+    line: promo.line ?? (own && own.line.toLowerCase() !== p.name.toLowerCase() ? own.line : ''), chips: promo.chips ?? [], points: promo.points ?? own?.points ?? [],
     color: promo.color ?? '#3f7bff',
   };
 }
@@ -85,7 +87,8 @@ export async function homeProducts(categories: TebexCategory[]) {
   const all = [...new Map(store.flatMap(c => c.packages ?? []).map(p => [p.id, p])).values()];
   const time = (p: TebexPackage) => new Date(p.created_at ?? 0).getTime() || 0;
   const sales = await recentSales();
-  const paid = all.filter(p => p.total_price > 0 && p.image);
+  // Subscriptions have their own page, where the price says it's per month
+  const paid = all.filter(p => p.total_price > 0 && p.image && p.type !== 'subscription' && !/subscription/i.test(p.category?.name ?? ''));
   // Real sales first. Array.sort keeps the store's order for products that sold the same.
   const best = [...paid].sort((a, b) => (sales.get(b.id) ?? 0) - (sales.get(a.id) ?? 0)).slice(0, 6);
   const pick = (re: RegExp) => store.filter(c => re.test(c.name)).flatMap(c => c.packages ?? []).filter(p => p.image).slice(0, 6);
