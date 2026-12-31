@@ -4,11 +4,12 @@ import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { ImageResponse } from 'next/og';
 import { ICONS, type IconName } from '@/lib/shop-icons';
+import type { PostKey } from '@/lib/shop-list';
 
 // The pictures in the Discord scripts channel, drawn from the live store.
 
 export interface PictureItem { name: string; price: string; icon: IconName; isNew: boolean; sale: boolean; free: boolean }
-export interface PictureGroup { title: string; count: string; items: PictureItem[] }
+export interface PictureGroup { title: string; count: string; items: PictureItem[]; hint?: string }
 
 const W = 1080;
 const PAD = 30, GAP = 14, ROW = 82, HEAD = 104, HINT = 70, TIP = 42;
@@ -45,7 +46,14 @@ async function draw(element: React.ReactElement, width: number, height: number, 
   return Buffer.from(await new ImageResponse(element, { width, height, ...(fonts && { fonts }) }).arrayBuffer());
 }
 
-export async function drawBanner(): Promise<Buffer> {
+const BANNERS: Record<PostKey, [string, string, string]> = {
+  scripts: ['Every script', 'in one place', 'QBCore, Qbox and ESX. Instant delivery. Free updates forever.'],
+  mlos: ['Every MLO', 'in one place', 'Maps and interiors for your FiveM server. Instant delivery.'],
+  free: ['Free scripts', 'for your server', 'QBCore, Qbox and ESX. Nothing to pay.'],
+};
+
+export async function drawBanner(post: PostKey = 'scripts'): Promise<Buffer> {
+  const [first, second, small] = BANNERS[post];
   const { fonts, sky, logo } = await loadAssets();
   return draw(
     <div style={{ width: W, height: 450, display: 'flex', position: 'relative', fontFamily: 'Archivo', color: '#fff' }}>
@@ -53,9 +61,9 @@ export async function drawBanner(): Promise<Buffer> {
       <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: 450, display: 'flex', backgroundImage: 'radial-gradient(ellipse 58% 78% at 50% 50%, rgba(3,9,30,0.86) 0%, rgba(3,9,30,0.6) 45%, rgba(3,9,30,0) 100%)' }} />
       <div style={{ width: W, height: 450, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
         <img src={logo} width={88} height={65} />
-        <div style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, fontSize: 88, lineHeight: 1, letterSpacing: -2, marginTop: 24 }}>Every script</div>
-        <div style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, fontSize: 88, lineHeight: 1, letterSpacing: -2, color: '#9cc2ff', marginTop: 2 }}>in one place</div>
-        <div style={{ display: 'flex', fontWeight: 500, fontSize: 28, color: '#dbe6fb', marginTop: 28 }}>QBCore, Qbox and ESX. Instant delivery. Free updates forever.</div>
+        <div style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, fontSize: 88, lineHeight: 1, letterSpacing: -2, marginTop: 24 }}>{first}</div>
+        <div style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, fontSize: 88, lineHeight: 1, letterSpacing: -2, color: '#9cc2ff', marginTop: 2 }}>{second}</div>
+        <div style={{ display: 'flex', fontWeight: 500, fontSize: 28, color: '#dbe6fb', marginTop: 28 }}>{small}</div>
       </div>
     </div>, W, 450, fonts);
 }
@@ -78,7 +86,7 @@ function Row({ item, wide }: { item: PictureItem; wide: boolean }) {
   );
 }
 
-export async function drawGroup({ title, count, items }: PictureGroup): Promise<Buffer> {
+export async function drawGroup({ title, count, items, hint = 'Click this menu to view or buy' }: PictureGroup): Promise<Buffer> {
   const { fonts, sky } = await loadAssets();
   const rows = Math.ceil(items.length / 2);
   const body = HEAD + rows * ROW + (rows - 1) * GAP + 22 + HINT;
@@ -96,7 +104,7 @@ export async function drawGroup({ title, count, items }: PictureGroup): Promise<
       </div>
       {/* The rows look like buttons, so say where to click. It is still there when someone opens the picture */}
       <div style={{ position: 'absolute', left: 0, bottom: 0, width: W, height: HINT, display: 'flex', alignItems: 'center', padding: `0 ${PAD}px`, backgroundColor: '#1f57f5', fontWeight: 600, fontSize: 32, color: '#fff' }}>
-        Click this menu to view or buy
+        {hint}
       </div>
     </div>
       {/* See-through around the tip, so it reaches out of the picture towards the menu */}

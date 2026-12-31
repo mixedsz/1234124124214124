@@ -6,12 +6,13 @@ import { activeOffer } from '@/lib/holiday-sync';
 import { getCategories } from '@/lib/products';
 import { SITE_URL } from '@/lib/seo';
 import type { IconName } from '@/lib/shop-icons';
-import { DEFAULT_NOTE, fillNote, GROUPS, knownOrder, MENU_TEXT, placeOf, type ShopEdits, type Spot } from '@/lib/shop-list';
+import { DEFAULT_NOTES, fillNote, GROUPS, knownOrder, placeOf, postInfo, POSTS, type PostKey, type ShopEdits, type Spot } from '@/lib/shop-list';
 import { drawBanner, drawGroup, drawIcon, type PictureGroup } from '@/lib/shop-pictures';
 import { cachedJson, readJson, writeJson } from '@/lib/store';
 import type { TebexPackage } from '@/lib/tebex';
 
 // The scripts channel: one Discord message with every script, kept the same as the store.
+// MLOs and free scripts can each have a message in a channel of their own. Until that is posted they stay with the scripts.
 
 export const SHOP_FILE = 'config/discord-shop.json';
 const DESIGN = 4; // raise this when the pictures change, so the message is redrawn
@@ -20,17 +21,27 @@ const PRIVATE = 1 << 6;
 const BLUE = 0x2f6bff;
 
 interface Emoji { id: string; name: string }
-export interface ShopConfig {
+export interface ShopPost {
   channelId?: string;
   messageId?: string;  // empty = nothing is posted
   drawn?: string;      // fingerprint of what the message shows now
   updatedAt?: string;
-  edits: ShopEdits;
-  emojis?: Record<string, Emoji>;
   note?: string;       // the normal message under it. Not set = the standard text, '' = none
-  tickets?: string;    // ticket channel linked in that message
   noteId?: string;
 }
+/** The scripts message is saved at the top level, the way it was before there were others. */
+export interface ShopConfig extends ShopPost {
+  edits: ShopEdits;
+  emojis?: Record<string, Emoji>;
+  tickets?: string;    // ticket channel linked in the messages under them
+  mlos?: ShopPost;
+  free?: ShopPost;
+}
+
+export const postOf = (c: ShopConfig, post: PostKey): ShopPost => (post === 'scripts' ? c : c[post] ?? {});
+const withPost = (c: ShopConfig, post: PostKey, change: ShopPost): ShopConfig => (post === 'scripts' ? { ...c, ...change } : { ...c, [post]: { ...c[post], ...change } });
+/** Where something really is: with the scripts, as long as its own message isn't posted. */
+const placeNow = (c: ShopConfig, item: { post: PostKey }): PostKey => (postOf(c, item.post).messageId ? item.post : 'scripts');
 
 export const shopConfig = async (): Promise<ShopConfig> => (await cachedJson<ShopConfig>(SHOP_FILE)) ?? { edits: {} };
 const freshConfig = async (): Promise<ShopConfig> => (await readJson<ShopConfig>(SHOP_FILE)) ?? { edits: {} };
@@ -38,7 +49,7 @@ const save = (c: ShopConfig) => writeJson(SHOP_FILE, c);
 
 // ── What is in the store ──────────────────────────────────────────────────────
 
-export interface ShopItem extends Spot { id: number; fullName: string; amount: number; before: number; currency: string; isNew: boolean; pkg: TebexPackage }
+export interface ShopItem extends Spot { id: number; fullName: string; amount: number; before: number; currency: string; isNew: boolean; pkg: TebexPackage; auto: Spot }
 
 export function money(amount: number, currency: string): string {
   if (amount <= 0) return 'Free';
@@ -56,8 +67,9 @@ export async function shopItems(edits: ShopEdits, fresh = false): Promise<{ item
     .map(({ pkg, category }): ShopItem => {
       const before = Number(pkg.discount > 0 ? pkg.base_price : pkg.total_price);
       const amount = pkg.discount > 0 ? Math.max(0, pkg.base_price - pkg.discount) : before;
+      const info = { id: pkg.id, name: pkg.name, price: before, category };
       return {
-        ...placeOf({ id: pkg.id, name: pkg.name, price: before, category }, edits[pkg.id]),
+        ...placeOf(info, edits[pkg.id]), auto: placeOf(info),
         id: pkg.id, fullName: pkg.name.trim(), amount, before, currency: pkg.currency, pkg,
         isNew: !!pkg.created_at && Date.now() - new Date(pkg.created_at).getTime() <= 7 * 86_400_000, // same week as the website's badge
       };
@@ -73,9 +85,11 @@ export async function shopItems(edits: ShopEdits, fresh = false): Promise<{ item
 interface Section { title: string; count: string; items: ShopItem[] }
 
 /** Discord menus hold 25 choices, so a bigger group becomes two. */
-function sections(items: ShopItem[]): Section[] {
-  return GROUPS.flatMap(g => {
-    const all = items.filter(i => i.show && i.group === g.key);
+function sections(items: ShopItem[], post: PostKey): Section[] {
+  const own = postInfo(post);
+  const groups = own.section ? [{ key: '', title: own.section, noun: own.one }] : GROUPS;
+  return groups.flatMap(g => {
+    const all = items.filter(i => i.show && (!g.key || i.group === g.key));
     const count = `${all.length} ${g.noun}${all.length === 1 ? '' : 's'}`;
     const parts: Section[] = [];
     for (let i = 0; i < all.length; i += 24) parts.push({ title: i ? `${g.title} ${i / 24 + 1}` : g.title, count, items: all.slice(i, i + 24) });
@@ -83,29 +97,42 @@ function sections(items: ShopItem[]): Section[] {
   }).slice(0, 9); // ten pictures per message, and one is the banner
 }
 
-const picture = (s: Section): PictureGroup => ({
-  title: s.title, count: s.count,
+const picture = (s: Section, post: PostKey): PictureGroup => ({
+  title: s.title, count: s.count, ...(post === 'free' && { hint: postInfo(post).hint }),
   items: s.items.map(i => ({ name: i.name, price: money(i.amount, i.currency), icon: i.icon, isNew: i.isNew, sale: i.amount < i.before, free: i.amount <= 0 })),
 });
 
-export interface Shop { sections: Section[]; monthly: string | null; offer: { code: string; percent: number; ends: string } | null; print: string }
+export interface Shop { post: PostKey; sections: Section[]; monthly: string | null; offer: { code: string; percent: number; ends: string } | null; print: string }
+type Stock = Awaited<ReturnType<typeof readStock>>;
 
-export async function readShop(edits: ShopEdits, fresh = false): Promise<Shop> {
+/** The store and the discount code, read once for all messages. */
+const readStock = async (edits: ShopEdits, fresh = false) => {
   const [{ items, monthly }, offer] = await Promise.all([shopItems(edits, fresh), activeOffer()]);
-  const list = sections(items);
-  const print = createHash('sha1').update(JSON.stringify([DESIGN, list.map(s => [picture(s), s.items.map(i => i.id)]), monthly, offer])).digest('hex').slice(0, 16);
-  return { sections: list, monthly, offer, print };
+  return { items, monthly, offer };
+};
+
+/** What one message should show. `posted`: as if it was up, for the preview and for posting it. */
+function shopFrom({ items, monthly, offer: code }: Stock, config: ShopConfig, post: PostKey, posted = false): Shop {
+  const list = sections(items.filter(i => (posted && post !== 'scripts' ? i.post : placeNow(config, i)) === post), post);
+  const offer = post === 'free' ? null : code; // a discount says nothing about free things
+  const print = createHash('sha1').update(JSON.stringify([DESIGN, list.map(s => [picture(s, post), s.items.map(i => i.id)]), monthly, offer, ...(post === 'scripts' ? [] : [post])])).digest('hex').slice(0, 16);
+  return { post, sections: list, monthly, offer, print };
 }
 
-export async function shopPicture(edits: ShopEdits, index: number): Promise<Buffer | null> {
-  if (index === 0) return drawBanner();
-  const s = (await readShop(edits, true)).sections[index - 1];
-  return s ? drawGroup(picture(s)) : null;
+export async function readShops(config: ShopConfig, fresh = false): Promise<{ items: ShopItem[]; shops: Record<PostKey, Shop> }> {
+  const stock = await readStock(config.edits, fresh);
+  return { items: stock.items, shops: Object.fromEntries(POSTS.map(p => [p.key, shopFrom(stock, config, p.key, true)])) as Record<PostKey, Shop> };
+}
+
+export async function shopPicture(config: ShopConfig, post: PostKey, index: number): Promise<Buffer | null> {
+  if (index === 0) return drawBanner(post);
+  const s = shopFrom(await readStock(config.edits, true), config, post, true).sections[index - 1];
+  return s ? drawGroup(picture(s, post)) : null;
 }
 
 // ── The message ───────────────────────────────────────────────────────────────
 
-const EMOJIS: Record<string, IconName> = { shop_buy: 'shopping-cart', shop_watch: 'player-play', shop_next: 'chevron-right', shop_store: 'external-link', shop_all: 'stack-2', shop_help: 'ticket' };
+const EMOJIS: Record<string, IconName> = { shop_buy: 'shopping-cart', shop_watch: 'player-play', shop_next: 'chevron-right', shop_store: 'external-link', shop_all: 'stack-2', shop_help: 'ticket', shop_map: 'map' };
 
 /** The bot's own button icons, uploaded once. The buttons work without them. */
 async function buttonEmojis(): Promise<Record<string, Emoji>> {
@@ -124,6 +151,8 @@ const linkButton = (label: string, url: string, emoji?: Emoji) => ({ type: 2, st
 const text = (content: string) => ({ type: 10, content });
 const row = (...components: unknown[]) => ({ type: 1, components });
 
+const BANNER_TEXT: Record<PostKey, string> = { scripts: 'Every Flake Development script in one place', mlos: 'Every Flake Development MLO in one place', free: 'Free scripts from Flake Development' };
+
 function shopMessage(shop: Shop, emojis: Record<string, Emoji> = {}) {
   const gallery = (i: number, description: string) => ({ type: 12, items: [{ media: { url: `attachment://flake-${i}.png` }, description }] });
   return {
@@ -134,18 +163,19 @@ function shopMessage(shop: Shop, emojis: Record<string, Emoji> = {}) {
       type: 17,
       accent_color: BLUE,
       components: [
-        gallery(0, 'Every Flake Development script in one place'),
+        gallery(0, BANNER_TEXT[shop.post]),
         ...shop.sections.flatMap((s, n) => [
           // Also read out loud to people who can't see the picture
           gallery(n + 1, `${s.title}: ${s.items.map(i => `${i.name} ${money(i.amount, i.currency)}`).join(', ')}`.slice(0, 1000)),
           row({
-            type: 3, custom_id: `shop_pick:${n}`, placeholder: MENU_TEXT,
+            type: 3, custom_id: `shop_pick:${n}`, placeholder: postInfo(shop.post).menu,
             options: s.items.map(i => ({ label: i.name, value: String(i.id), description: `${money(i.amount, i.currency)}${i.isNew ? ' · New' : ''}` })),
           }),
         ]),
         row(
           linkButton('Open the store', `${SITE_URL}/scripts`, emojis.shop_store),
-          linkButton(shop.monthly ? `All scripts for ${shop.monthly} a month` : 'Subscription', `${SITE_URL}/subscription`, emojis.shop_all),
+          ...(shop.post === 'mlos' ? [linkButton('See them on the map', `${SITE_URL}/map`, emojis.shop_map)] : []),
+          ...(shop.post !== 'scripts' ? [] : [linkButton(shop.monthly ? `All scripts for ${shop.monthly} a month` : 'Subscription', `${SITE_URL}/subscription`, emojis.shop_all)]),
           linkButton('Get help', `${SITE_URL}/support`, emojis.shop_help),
         ),
         // At the very bottom, like a footer. A real footer can't highlight the code
@@ -158,7 +188,7 @@ function shopMessage(shop: Shop, emojis: Record<string, Emoji> = {}) {
 async function withPictures(shop: Shop, emojis?: Record<string, Emoji>): Promise<FormData> {
   const form = new FormData();
   form.append('payload_json', JSON.stringify(shopMessage(shop, emojis)));
-  const files = await Promise.all([drawBanner(), ...shop.sections.map(s => drawGroup(picture(s)))]);
+  const files = await Promise.all([drawBanner(shop.post), ...shop.sections.map(s => drawGroup(picture(s, shop.post)))]);
   files.forEach((f, i) => form.append(`files[${i}]`, new Blob([new Uint8Array(f)], { type: 'image/png' }), `flake-${i}.png`));
   return form;
 }
@@ -192,12 +222,14 @@ async function putNote(channelId: string, note: string, tickets: string | undefi
   return (await discord<{ id: string }>('POST', `/channels/${channelId}/messages`, body)).id;
 }
 
-/** From the admin panel: saves the list, then posts the message or updates the one that is there. */
-export async function publishShop(channelId: string, edits: ShopEdits, note = DEFAULT_NOTE, tickets?: string, again = false): Promise<{ posted: boolean; warning?: string }> {
-  const old = await freshConfig();
-  const shop = await readShop(edits, true);
-  if (shop.sections.length === 0) throw new DiscordError(0, 0, 'Tick at least one script first.');
-  const emojis = old.emojis ?? await buttonEmojis().catch(err => { console.error('[Shop] Button icons:', err); return undefined; });
+/** From the admin panel: saves the list, then posts the message or updates the one that is there. The other messages follow with syncShop. */
+export async function publishShop(post: PostKey, channelId: string, edits: ShopEdits, note = DEFAULT_NOTES[post], tickets?: string, again = false): Promise<{ posted: boolean; warning?: string }> {
+  const config = await freshConfig();
+  const old = postOf(config, post);
+  const shop = shopFrom(await readStock(edits, true), config, post, true);
+  if (shop.sections.length === 0) throw new DiscordError(0, 0, `Tick at least one ${postInfo(post).one} first.`);
+  const have = config.emojis?.shop_map ? config.emojis : undefined; // saved before the map button existed: look again
+  const emojis = have ?? await buttonEmojis().catch(err => { console.error('[Shop] Button icons:', err); return config.emojis; });
 
   let messageId = old.channelId === channelId && !again ? old.messageId : undefined;
   let posted = false;
@@ -207,12 +239,12 @@ export async function publishShop(channelId: string, edits: ShopEdits, note = DE
       .catch(err => { if (!gone(err)) throw err; messageId = undefined; });
   }
   if (!messageId) {
-    const post = async () => (await discord<{ id: string }>('POST', `/channels/${channelId}/messages`, await withPictures(shop, emojis))).id;
+    const send = async () => (await discord<{ id: string }>('POST', `/channels/${channelId}/messages`, await withPictures(shop, emojis))).id;
     try {
-      messageId = await post();
+      messageId = await send();
     } catch (err) {
       if (!noAccess(err)) throw err;
-      try { await letBotPost(channelId); messageId = await post(); } catch (again) {
+      try { await letBotPost(channelId); messageId = await send(); } catch (again) {
         if (!noAccess(again)) throw again;
         throw new DiscordError(403, 0, 'the bot is not allowed to post there. In that channel\'s settings, open Permissions, add the bot and allow View Channel, Send Messages, Embed Links and Attach Files. Then try again.');
       }
@@ -227,10 +259,10 @@ export async function publishShop(channelId: string, edits: ShopEdits, note = DE
     noteId = await putNote(channelId, note, tickets, keep);
   } catch (err) {
     console.error('[Shop] Text message:', err);
-    warning = `The scripts message is up, but the text under it could not be sent (${(err as Error).message}). Save again to retry.`;
+    warning = `The message is up, but the text under it could not be sent (${(err as Error).message}). Save again to retry.`;
   }
   try {
-    await save({ channelId, messageId, drawn: shop.print, updatedAt: new Date().toISOString(), edits, emojis, note: note === DEFAULT_NOTE ? undefined : note, tickets, noteId });
+    await save(withPost({ ...config, edits, emojis, tickets }, post, { channelId, messageId, drawn: shop.print, updatedAt: new Date().toISOString(), note: note === DEFAULT_NOTES[post] ? undefined : note, noteId }));
   } catch (err) {
     if (posted) await drop(channelId, messageId)?.catch(() => {});
     if (noteId && noteId !== old.noteId) await drop(channelId, noteId)?.catch(() => {});
@@ -244,21 +276,25 @@ export async function publishShop(channelId: string, edits: ShopEdits, note = DE
 }
 
 /** /scripts in Discord: sends it fresh, with everything as it was saved in the admin panel. The one before it is removed. */
-export async function sendShop(channelId: string): Promise<string> {
-  const old = await freshConfig();
-  const { warning } = await publishShop(channelId, old.edits, old.note ?? DEFAULT_NOTE, old.tickets, true);
-  return `✅ The scripts are in <#${channelId}>.${old.messageId ? ` The old message${old.channelId !== channelId ? ` in <#${old.channelId}>` : ''} was removed, so there is only one to keep up to date.` : ''}${warning ? `\n⚠️ ${warning}` : ''}`;
+export async function sendShop(channelId: string, post: PostKey = 'scripts'): Promise<string> {
+  const config = await freshConfig();
+  const old = postOf(config, post);
+  const { warning } = await publishShop(post, channelId, config.edits, old.note ?? DEFAULT_NOTES[post], config.tickets, true);
+  // The first time, these leave the scripts message
+  if (post !== 'scripts' && !old.messageId) await syncShop().catch(err => console.error('[Shop] Other messages:', err));
+  return `✅ The ${post === 'scripts' ? 'scripts' : post === 'mlos' ? 'MLOs' : 'free scripts'} are in <#${channelId}>.${old.messageId ? ` The old message${old.channelId !== channelId ? ` in <#${old.channelId}>` : ''} was removed, so there is only one to keep up to date.` : ''}${warning ? `\n⚠️ ${warning}` : ''}`;
 }
 
-export async function removeShop(): Promise<void> {
-  const old = await freshConfig();
+export async function removeShop(post: PostKey): Promise<void> {
+  const config = await freshConfig();
+  const old = postOf(config, post);
   await drop(old.channelId, old.messageId);
   await drop(old.channelId, old.noteId);
-  await save({ ...old, messageId: undefined, drawn: undefined, noteId: undefined });
+  await save(withPost(config, post, { messageId: undefined, drawn: undefined, noteId: undefined }));
 }
 
 let running: Promise<boolean> | null = null;
-/** Compares the message with the store right now, and only touches Discord and storage when something changed. */
+/** Compares the messages with the store right now, and only touches Discord and storage when something changed. */
 export const syncShop = (): Promise<boolean> => (running ??= updateIfChanged().finally(() => { running = null; }));
 
 let nextLook = 0;
@@ -273,21 +309,35 @@ export async function syncShopSoon(): Promise<void> {
 
 async function updateIfChanged(): Promise<boolean> {
   const seen = await shopConfig();
-  if (!seen.channelId || !seen.messageId) return false;
-  if ((await readShop(seen.edits, true)).print === seen.drawn) return false;
+  const posted = POSTS.map(p => p.key).filter(p => postOf(seen, p).channelId && postOf(seen, p).messageId);
+  if (posted.length === 0) return false;
+  const stock = await readStock(seen.edits, true);
+  // MLOs and free scripts first, so something that moves is never missing from both messages
+  const changed = posted.filter(p => shopFrom(stock, seen, p).print !== postOf(seen, p).drawn).reverse();
+  let updated = false;
+  let problem: unknown;
+  for (const post of changed) {
+    // On its own, so a problem in one channel never stops the others
+    try { updated = (await updatePost(post)) || updated; } catch (err) { problem = err; }
+  }
+  if (problem) throw problem;
+  return updated;
+}
 
+async function updatePost(post: PostKey): Promise<boolean> {
   const config = await freshConfig();
-  if (!config.channelId || !config.messageId) return false;
-  const shop = await readShop(config.edits, true);
-  if (shop.print === config.drawn || shop.sections.length === 0) return false;
+  const { channelId, messageId, drawn } = postOf(config, post);
+  if (!channelId || !messageId) return false;
+  const shop = shopFrom(await readStock(config.edits, true), config, post);
+  if (shop.print === drawn || shop.sections.length === 0) return false;
   try {
-    await discord('PATCH', `/channels/${config.channelId}/messages/${config.messageId}`, await withPictures(shop, config.emojis));
+    await discord('PATCH', `/channels/${channelId}/messages/${messageId}`, await withPictures(shop, config.emojis));
   } catch (err) {
     if (!gone(err)) throw err;
-    await save({ ...config, messageId: undefined, drawn: undefined }); // deleted by hand: don't bring it back
+    await save(withPost(config, post, { messageId: undefined, drawn: undefined })); // deleted by hand: don't bring it back
     return false;
   }
-  await save({ ...config, drawn: shop.print, updatedAt: new Date().toISOString() });
+  await save(withPost(config, post, { drawn: shop.print, updatedAt: new Date().toISOString() }));
   return true;
 }
 
@@ -372,14 +422,22 @@ export function summary(raw: string, post = false, most = 3): { intro: string; f
 
 /** What someone sees after picking a script. Only they can see it. */
 export async function shopCard(id: number, next = false) {
-  const { edits, emojis = {} } = await shopConfig();
-  const list = async (fresh: boolean) => sections((await shopItems(edits, fresh)).items).flatMap(s => s.items);
+  const config = await shopConfig();
+  const { edits, emojis = {} } = config;
+  let post = 'scripts' as PostKey;
+  // Everything in the same message as this one
+  const list = async (fresh: boolean) => {
+    const { items } = await shopItems(edits, fresh);
+    const own = items.find(i => i.id === id);
+    if (own) post = placeNow(config, own);
+    return sections(items.filter(i => placeNow(config, i) === post), post).flatMap(s => s.items);
+  };
   let shown = await list(false);
   if (!shown.some(i => i.id === id)) shown = await list(true); // just added
   const at = shown.findIndex(i => i.id === id);
   const item = at < 0 ? undefined : shown[next ? (at + 1) % shown.length : at];
   if (!item) {
-    return { flags: V2 | PRIVATE, components: [text(`That script isn't in the store anymore. See everything at ${SITE_URL}/scripts`)] };
+    return { flags: V2 | PRIVATE, components: [text(`That isn't in the store anymore. See everything at ${SITE_URL}/scripts`)] };
   }
   const { intro, features, needs } = summary(item.pkg.description);
   const video = videoOf(item.pkg);
@@ -399,7 +457,7 @@ export async function shopCard(id: number, next = false) {
         row(
           linkButton(item.amount <= 0 ? 'Get it free' : `Buy for ${price}`, `${SITE_URL}/product/${item.id}`, emojis.shop_buy),
           ...(video ? [linkButton('Watch the video', video, emojis.shop_watch)] : []),
-          { type: 2, style: 2, label: 'Next script', custom_id: `shop_next:${item.id}`, ...(emojis.shop_next && { emoji: emojis.shop_next }) },
+          { type: 2, style: 2, label: post === 'mlos' ? 'Next MLO' : 'Next script', custom_id: `shop_next:${item.id}`, ...(emojis.shop_next && { emoji: emojis.shop_next }) },
         ),
       ],
     }],

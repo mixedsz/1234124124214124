@@ -4,12 +4,14 @@ import {
 } from '@/lib/discord';
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { answerAutoLaunch } from '@/lib/auto-launch';
+import { categoryCommand } from '@/lib/category-locks';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
 import { scriptChoices, showcases } from '@/lib/launch';
 import { boxed, launchPreview, launchTextForm, nextLook, postLaunch, shownText, unpack } from '@/lib/launch-command';
 import { youtubeId } from '@/lib/message';
 import { sendShop, shopCard, syncShopSoon } from '@/lib/shop';
+import { isPost } from '@/lib/shop-list';
 import { extractVideoId, writeShowcaseVideo } from '@/lib/showcase-video';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +23,7 @@ interface Interaction {
   token: string;
   application_id: string;
   channel_id?: string;
+  guild_id?: string;
   app_permissions?: string;
   message?: Parameters<typeof shownText>[0];
   user?: DiscordUser;
@@ -161,9 +164,19 @@ export async function POST(req: NextRequest) {
 
     if (i.data?.name === 'scripts') {
       const channel = option('channel') || (i.channel_id ?? '');
+      const list = option('list');
       return later(i, async () => {
-        try { return await sendShop(channel); }
-        catch (err) { return `❌ ${err instanceof DiscordError ? err.message : 'The scripts could not be sent. Try again in a minute.'}`; }
+        try { return await sendShop(channel, isPost(list) ? list : 'scripts'); }
+        catch (err) { return `❌ ${err instanceof DiscordError ? err.message : 'It could not be sent. Try again in a minute.'}`; }
+      });
+    }
+    if (i.data?.name === 'lock' || i.data?.name === 'unlock') {
+      const { guild_id } = i;
+      const lock = i.data.name === 'lock';
+      if (!guild_id) return say('❌ Use this in your server.');
+      return later(i, async () => {
+        try { return await categoryCommand(guild_id, option('category'), lock); }
+        catch (err) { return `❌ ${err instanceof DiscordError ? err.message : 'Something went wrong. Try again in a minute.'}`; }
       });
     }
     if (i.data?.name === 'launch') {

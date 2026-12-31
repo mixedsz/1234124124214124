@@ -14,8 +14,17 @@ export const GROUPS = [
 export type GroupKey = (typeof GROUPS)[number]['key'];
 export const isGroup = (v: unknown): v is GroupKey => GROUPS.some(g => g.key === v);
 
+// The store is split over messages, so each can have a channel of its own
+export const POSTS = [
+  { key: 'scripts', title: 'Scripts', one: 'script', section: '', menu: 'Click here to pick a script', hint: 'Click this menu to view or buy' },
+  { key: 'mlos', title: 'MLOs', one: 'MLO', section: 'MLOs', menu: 'Click here to pick an MLO', hint: 'Click this menu to view or buy' },
+  { key: 'free', title: 'Free scripts', one: 'free script', section: 'Free scripts', menu: 'Click here to pick a free script', hint: 'Click this menu to get it free' },
+] as const;
+export type PostKey = (typeof POSTS)[number]['key'];
+export const isPost = (v: unknown): v is PostKey => POSTS.some(p => p.key === v);
+export const postInfo = (key: PostKey) => POSTS.find(p => p.key === key)!;
+
 export const NAME_MAX = 32;
-export const MENU_TEXT = 'Click here to pick a script';
 
 /** The normal message under the scripts. {tickets} becomes a link to the ticket channel. */
 export const NOTE_MAX = 1500;
@@ -28,14 +37,27 @@ export const DEFAULT_NOTE = `**How to view and buy a script**
 Create a ticket {tickets} with the name of the product you would like to purchase, and our team will help you from there.
 
 Thank you for choosing Flake Development.`;
+export const DEFAULT_NOTES: Record<PostKey, string> = {
+  scripts: DEFAULT_NOTE,
+  mlos: DEFAULT_NOTE.replace('buy a script', 'buy an MLO').replace('under any category above and pick a script', 'above and pick an MLO'),
+  free: `**How to get a free script**
+1. Click the menu above and pick a script.
+2. You will see its picture and details. Only you can see this.
+3. Press **Get it free** and check out on our website. You don't pay anything.
+
+**Need help?**
+Create a ticket {tickets} and our team will help you from there.
+
+Thank you for choosing Flake Development.`,
+};
 export const fillNote = (note: string, tickets?: string) =>
   note.replace(/ ?\{tickets\}/g, tickets ? ` in <#${tickets}>` : '').trim();
 
 /** What the owner changed in the admin panel. */
-export interface ShopEdit { name?: string; group?: GroupKey; show?: boolean }
+export interface ShopEdit { name?: string; group?: GroupKey; show?: boolean; post?: PostKey }
 export type ShopEdits = Record<string, ShopEdit>;
 
-export interface Spot { name: string; group: GroupKey; icon: IconName; show: boolean }
+export interface Spot { name: string; group: GroupKey; icon: IconName; show: boolean; post: PostKey }
 
 // In the order they are shown
 const SCRIPTS: [id: number, name: string, group: GroupKey, icon: IconName][] = [
@@ -136,13 +158,16 @@ function shortName(name: string): string {
 
 export function placeOf(pkg: { id: number; name: string; price: number; category: string }, edit: ShopEdit = {}): Spot {
   const bundle = /bundle|server base|open.?source|subscription|recurring/i.test(pkg.category) || /open source/i.test(pkg.name);
+  // "Gun Plug Script With MLO" is a script, so the store's own category decides first
+  const mlo = !bundle && (/\bmlos?\b/i.test(pkg.category) || (/\bmlos?\b/i.test(pkg.name) && !/\b(script|system)s?\b/i.test(pkg.name)));
   // A product number can be reused for another script, so the short name must still fit the real name
   const saved = KNOWN.get(pkg.id);
   const real = pkg.name.toLowerCase();
   const known = saved?.[0].toLowerCase().split(/[^a-z0-9]+/).every(word => real.includes(word)) ? saved : undefined;
   const rule = RULES.find(([re]) => re.test(pkg.name));
   const [name, group, icon]: [string, GroupKey, IconName] =
-    known ? known
+    mlo ? [shortName(pkg.name), 'city', 'home']
+    : known ? known
     : bundle ? [shortName(pkg.name), 'bundles', 'stack-2']
     : /weapon/i.test(pkg.category) ? [shortName(pkg.name), 'weapons', 'package']
     : [shortName(pkg.name), rule?.[1] ?? 'city', pkg.price === 0 ? 'gift' : rule?.[2] ?? 'box'];
@@ -151,6 +176,7 @@ export function placeOf(pkg: { id: number; name: string; price: number; category
     group: edit.group ?? group,
     icon,
     show: edit.show ?? (!bundle && !HIDDEN.has(pkg.id)),
+    post: edit.post ?? (mlo ? 'mlos' : !bundle && pkg.price === 0 ? 'free' : 'scripts'),
   };
 }
 
@@ -159,7 +185,7 @@ export function cleanEdits(input: unknown): ShopEdits {
   for (const [id, raw] of Object.entries((input ?? {}) as Record<string, ShopEdit>).slice(0, 500)) {
     if (!/^\d{1,12}$/.test(id) || !raw || typeof raw !== 'object') continue;
     const name = typeof raw.name === 'string' ? raw.name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : '';
-    const edit: ShopEdit = { ...(name && { name }), ...(isGroup(raw.group) && { group: raw.group }), ...(typeof raw.show === 'boolean' && { show: raw.show }) };
+    const edit: ShopEdit = { ...(name && { name }), ...(isGroup(raw.group) && { group: raw.group }), ...(typeof raw.show === 'boolean' && { show: raw.show }), ...(isPost(raw.post) && { post: raw.post }) };
     if (Object.keys(edit).length) out[id] = edit;
   }
   return out;

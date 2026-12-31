@@ -5,6 +5,7 @@ import { Hash, Megaphone } from 'lucide-react';
 import { BotEmbed, cleanEmbed, DEFAULT_EMBED } from '@/lib/bot-embed';
 import { newEmbed, newMessage } from '@/lib/message';
 import { MessagePreview } from './discord-message';
+import { CategoryLocks } from './category-locks';
 import { ScriptsChannel } from './scripts-channel';
 import { OptionGroup, Select } from './select';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
@@ -124,6 +125,7 @@ export function DiscordBot() {
       </Card>
 
       <ScriptsChannel channels={channels} reviewsChannel={data.config?.channelId ?? ''} />
+      <CategoryLocks key={data.guild.id} guild={data.guild.id} />
       <p className="text-sm text-neutral-500 leading-relaxed">Discord shows the bot as offline because it runs on your website and only wakes up when it&apos;s used. That&apos;s normal. Wrong server? <a href={data.invite} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Add the bot to another one</a>, then refresh this page.</p>
     </div>
   );

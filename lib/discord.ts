@@ -5,6 +5,7 @@ import { Review, readReviewsForUpdate, writeReviews } from '@/lib/reviews';
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { BotEmbed, cleanEmbed } from '@/lib/bot-embed';
 import { CHECK_IMAGE } from '@/lib/review-check';
+import { POSTS } from '@/lib/shop-list';
 
 const API = 'https://discord.com/api/v10';
 const CONFIG_PATH = 'config/discord-bot.json';
@@ -72,9 +73,9 @@ export async function findGuild(wanted?: string | null): Promise<{ guild: Guild 
   return { guild, guilds: guilds.map(({ id, name }) => ({ id, name })) };
 }
 
-/** Adds the bot with: view, send, embed, attach files, read history, add reactions, manage messages, manage roles, mention everyone */
+/** Adds the bot with: view, send, embed, attach files, read history, add reactions, manage messages, manage roles, manage channels, mention everyone */
 export const inviteLink = (appId: string) =>
-  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268692544`;
+  `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot+applications.commands&permissions=268692560`;
 
 // ── Request signature ─────────────────────────────────────────────────────────
 
@@ -275,8 +276,8 @@ const COMMANDS = [
     options: [{ type: 3, name: 'customer', description: 'FiveM username or email', required: true, max_length: 100 }],
   },
   {
-    name: 'scripts', description: '[Admin] Send the message with every script', default_member_permissions: '8',
-    options: [{ type: 7, name: 'channel', description: 'Where to send it (default: this channel)', required: false, channel_types: [0, 5] }],
+    name: 'scripts', description: '[Admin] Send the message with every script, MLO or free script', default_member_permissions: '8',
+    options: [{ type: 3, name: 'list', description: 'What to send (default: scripts)', required: false, choices: POSTS.map(p => ({ name: p.title, value: p.key })) }, { type: 7, name: 'channel', description: 'Where to send it (default: this channel)', required: false, channel_types: [0, 5] }],
   },
   {
     name: 'launch', description: '[Admin] Announce a script or MLO. You see it first, then press Post', default_member_permissions: '8',
@@ -289,6 +290,14 @@ const COMMANDS = [
       { type: 7, name: 'script_channel', description: 'The channel you made for this script or MLO', required: false, channel_types: [0, 5, 15] },
       { type: 5, name: 'ping', description: 'Notify everyone (default: yes)', required: false },
     ],
+  },
+  {
+    name: 'lock', description: '[Admin] Lock a category and move it to the bottom with its channels', default_member_permissions: '8',
+    options: [{ type: 7, name: 'category', description: 'Members still see it, but nobody can type in it', required: true, channel_types: [4] }],
+  },
+  {
+    name: 'unlock', description: '[Admin] Unlock a category and put it back where it was', default_member_permissions: '8',
+    options: [{ type: 7, name: 'category', description: 'A category that was locked with /lock', required: true, channel_types: [4] }],
   },
   {
     name: 'setup', description: '[Admin] Post the Leave a Review embed', default_member_permissions: '8',
@@ -328,43 +337,59 @@ const TYPING = SEND | PUBLIC_THREADS | PRIVATE_THREADS | SEND_IN_THREADS;
 const putOverwrite = (channelId: string, o: Overwrite, allow: bigint, deny: bigint) =>
   discord('PUT', `/channels/${channelId}/permissions/${o.id}`, { type: o.type, allow: String(allow), deny: String(deny) });
 
+/** What locking needs to know about the server. Read once when many channels are locked. `voice`: nobody can join voice channels either. */
+export interface LockContext { guildId: string; meId: string; roles: { id: string; managed?: boolean; tags?: { bot_id?: string } }[]; voice?: boolean }
+const CONNECT = 1n << 20n;
+
+/** Runs a job for every item, a few at a time. */
+export async function pooled<T>(list: T[], size: number, work: (item: T) => Promise<void>): Promise<void> {
+  const waiting = [...list];
+  await Promise.all(Array.from({ length: size }, async () => { for (let x = waiting.shift(); x !== undefined; x = waiting.shift()) await work(x); }));
+}
+
+const lockContext = async (guildId: string): Promise<LockContext> => {
+  const [me, roles] = await Promise.all([discord<{ id: string }>('GET', '/users/@me'), discord<LockContext['roles']>('GET', `/guilds/${guildId}/roles`)]);
+  return { guildId, meId: me.id, roles };
+};
+const readOverwrites = async (channelId: string) => (await discord<{ permission_overwrites?: Overwrite[] }>('GET', `/channels/${channelId}`)).permission_overwrites ?? [];
+
 /**
  * Locks the channel so nobody but server admins can type in it, including roles that had been
  * given permission. Returns what was changed, so unlocking can put it back exactly.
  */
-async function lockChannel(channelId: string, guildId: string): Promise<Overwrite[]> {
-  const [me, channel, roles] = await Promise.all([
-    discord<{ id: string }>('GET', '/users/@me'),
-    discord<{ permission_overwrites?: Overwrite[] }>('GET', `/channels/${channelId}`),
-    discord<{ id: string; managed: boolean; tags?: { bot_id?: string } }[]>('GET', `/guilds/${guildId}/roles`),
-  ]);
-  const all = channel.permission_overwrites ?? [];
+export async function lockChannel(channelId: string, { guildId, meId, roles, voice }: LockContext, now?: Overwrite[]): Promise<Overwrite[]> {
+  const stop = voice ? TYPING | CONNECT : TYPING;
+  const all = now ?? await readOverwrites(channelId);
   const blank = (id: string, type: number): Overwrite => ({ id, type, allow: '0', deny: '0' });
+  /** Only asks Discord when something is different. */
+  const put = async (o: Overwrite, allow: bigint, deny: bigint) => { if (BigInt(o.allow) !== allow || BigInt(o.deny) !== deny) await putOverwrite(channelId, o, allow, deny); };
 
   // The bot keeps its own permission to post before everyone else loses theirs
-  const mine = all.find(o => o.id === me.id) ?? blank(me.id, 1);
-  await putOverwrite(channelId, mine, BigInt(mine.allow) | VIEW | SEND | EMBED, BigInt(mine.deny) & ~(VIEW | SEND | EMBED | REACT));
+  const mine = all.find(o => o.id === meId) ?? blank(meId, 1);
+  await put(mine, BigInt(mine.allow) | VIEW | SEND | EMBED, BigInt(mine.deny) & ~(VIEW | SEND | EMBED | REACT));
 
   const everyone = all.find(o => o.id === guildId) ?? blank(guildId, 0);
   const changed = [everyone];
-  await putOverwrite(channelId, everyone, BigInt(everyone.allow) & ~TYPING, BigInt(everyone.deny) | TYPING);
+  await put(everyone, BigInt(everyone.allow) & ~stop, BigInt(everyone.deny) | stop);
   const botRoles = new Set(roles.filter(x => x.tags?.bot_id).map(x => x.id));
   for (const o of all) {
-    if (o.id === me.id || o.id === guildId || botRoles.has(o.id) || (BigInt(o.allow) & TYPING) === 0n) continue;
-    await putOverwrite(channelId, o, BigInt(o.allow) & ~TYPING, BigInt(o.deny));
+    if (o.id === meId || o.id === guildId || botRoles.has(o.id) || (BigInt(o.allow) & stop) === 0n) continue;
+    await put(o, BigInt(o.allow) & ~stop, BigInt(o.deny));
     changed.push(o);
   }
   return changed;
 }
 
-async function unlockChannel(channelId: string, guildId: string, restore: Overwrite[] = []): Promise<void> {
-  const channel = await discord<{ permission_overwrites?: Overwrite[] }>('GET', `/channels/${channelId}`);
-  const before = restore.length ? restore : [{ id: guildId, type: 0, allow: '0', deny: '0' }];
+export async function unlockChannel(channelId: string, guildId: string, restore: Overwrite[] = [], now?: Overwrite[], voice = false): Promise<void> {
+  const stop = voice ? TYPING | CONNECT : TYPING;
+  const all = now ?? await readOverwrites(channelId);
+  const everyone: Overwrite = { id: guildId, type: 0, allow: '0', deny: '0' };
+  const before = restore.some(o => o.id === guildId) ? restore : [...restore, everyone];
   for (const old of before) {
-    const now = channel.permission_overwrites?.find(o => o.id === old.id) ?? { ...old, allow: '0', deny: '0' };
-    await putOverwrite(channelId, old,
-      (BigInt(now.allow) & ~TYPING) | (BigInt(old.allow) & TYPING),
-      (BigInt(now.deny) & ~TYPING) | (BigInt(old.deny) & TYPING));
+    const have = all.find(o => o.id === old.id) ?? { ...old, allow: '0', deny: '0' };
+    const allow = (BigInt(have.allow) & ~stop) | (BigInt(old.allow) & stop);
+    const deny = (BigInt(have.deny) & ~stop) | (BigInt(old.deny) & stop);
+    if (allow !== BigInt(have.allow) || deny !== BigInt(have.deny)) await putOverwrite(channelId, old, allow, deny);
   }
 }
 
@@ -384,7 +409,7 @@ export async function setupReviews(channelId: string, resultsChannelId: string, 
   let restore = same ? old?.restore : undefined;
   try {
     if (lock) {
-      const changed = await lockChannel(channelId, guildId);
+      const changed = await lockChannel(channelId, await lockContext(guildId));
       // When it was already locked, the first saved permissions are the real originals
       restore = [...(restore ?? []), ...changed.filter(c => !restore?.some(x => x.id === c.id))];
       locked = true;
