@@ -65,6 +65,8 @@ export function toHomeProduct(p: TebexPackage): HomeProduct {
   };
 }
 
+export interface HomePlus { plans: { id: number; price: number; months: number }[]; count: number; total: number; pictures: string[] }
+
 interface Payment { status?: string; packages?: { id?: number }[] }
 /** How often each product is in the latest 100 payments. Only used to sort; no numbers or names leave the server. */
 async function recentSales(): Promise<Map<number, number>> {
@@ -100,6 +102,12 @@ export async function homeProducts(categories: TebexCategory[]) {
     { name: 'Free', items: pick(/free/i) },
   ].filter(t => t.items.length > 0).map(t => ({ name: t.name, items: t.items.map(toHomeProduct) }));
   const drops = [...paid].sort((a, b) => time(b) - time(a) || b.id - a.id).slice(0, 5).map(toHomeProduct);
+  // What a subscriber gets, counted from the Scripts category only
+  const scripts = [...new Map(store.filter(c => /^scripts$/i.test(c.name)).flatMap(c => c.packages ?? []).filter(p => p.total_price > 0).map(p => [p.id, p])).values()];
+  const plans = all.filter(p => p.total_price > 0 && (p.type === 'subscription' || /subscription/i.test(p.category?.name ?? '')))
+    .map(p => ({ id: p.id, price: p.total_price, months: Number(p.name.match(/(\d+)\s*month/i)?.[1] ?? (/month/i.test(p.name) ? 1 : 0)) }))
+    .filter(p => p.months > 0).sort((a, b) => a.months - b.months);
+  const plus = { plans, count: scripts.length, total: scripts.reduce((n, p) => n + p.total_price, 0), pictures: [...drops.map(p => p.image), ...scripts.map(p => p.image ?? '')].filter((x, i, l) => x && l.indexOf(x) === i).slice(0, 22) };
   const hospital = [7931343, 7931123, 7931129].map(id => all.find(p => p.id === id));
-  return { tabs, drops, hospital: hospital.every(p => !!p) ? hospital.map(p => toHomeProduct(p!)) : [], names: all.map(p => ({ id: p.id, name: p.name })) };
+  return { tabs, drops, plus, hospital: hospital.every(p => !!p) ? hospital.map(p => toHomeProduct(p!)) : [], names: all.map(p => ({ id: p.id, name: p.name })) };
 }

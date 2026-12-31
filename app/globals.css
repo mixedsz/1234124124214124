@@ -1,6 +1,10 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+@font-face { font-family: FlakeWide; font-weight: 800; font-display: swap; src: url('../assets/shop/Archivo-Wide.woff') format('woff') }
+@font-face { font-family: FlakeText; font-weight: 600 900; font-display: swap; src: url('../assets/shop/Archivo-SemiBold.woff') format('woff') }
+@font-face { font-family: FlakeText; font-weight: 400 500; font-display: swap; src: url('../assets/shop/Archivo-Medium.woff') format('woff') }
+
 @custom-variant dark (&:is(.dark *));
 
 :root {

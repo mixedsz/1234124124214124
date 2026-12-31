@@ -22,13 +22,16 @@ export function LatestVideo() {
   return (
     <>
       <button type="button" className="watch" disabled={!video} onClick={() => setOpen(true)} aria-label={video ? `Play ${video.title}` : 'Loading the newest showcase'}>
-        <span className="thumb">
+        <span className="screen">
           {video && <img src={videoPicture(video.videoId, small ? 'hqdefault' : 'maxresdefault')} alt="" onError={() => setSmall(true)} onLoad={e => { if (e.currentTarget.naturalWidth <= 120) setSmall(true); }} />}
-          <span className="play"><Play className="w-6 h-6" fill="currentColor" style={{ marginLeft: 3 }} /></span>
+          <span className="tube"><Play fill="currentColor" strokeWidth={0} /></span>
         </span>
-        <span style={{ minWidth: 0, minHeight: 84 }}>
-          <span style={{ color: 'var(--sky)', fontWeight: 600 }}>Newest showcase</span>
-          <b className="line-clamp-3" style={{ fontSize: 20, lineHeight: 1.28, marginTop: 4 }} translate="no">{video?.title ?? ''}</b>
+        <span className="about">
+          <span className="tube"><Play fill="currentColor" strokeWidth={0} /></span>
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <span style={{ display: 'block', color: '#ff8793', fontWeight: 600, fontSize: 14, lineHeight: 1.3 }}>Newest showcase on YouTube</span>
+            <b className="truncate block" translate="no" style={{ fontSize: 17 }}>{video?.title.replace(/^\[fivem\]\s*/i, '') ?? '\u00a0'}</b>
+          </span>
         </span>
       </button>
       {video && open && (

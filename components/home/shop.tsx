@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { useCurrency } from '@/contexts/currency-context';
-import type { HomeProduct } from '@/lib/home';
+import type { HomePlus, HomeProduct } from '@/lib/home';
 import { useBuy } from './use-buy';
 
 /** $30 instead of $30.00 */
@@ -22,7 +22,8 @@ function BuyButton({ id, items, label = 'Add to cart', className = 'blue' }: { i
   return <button type="button" className={`btn ${className}`} disabled={busy === id} onClick={() => buy(id, items)}>{busy === id && <Loader2 className="w-4 h-4 animate-spin" />}{label}</button>;
 }
 
-export function LatestDrops({ items }: { items: HomeProduct[] }) {
+export function LatestDrops({ items, monthly }: { items: HomeProduct[]; monthly?: number }) {
+  const { formatPrice } = useCurrency();
   const [at, setAt] = useState(0);
   const [moved, setMoved] = useState(false);
   if (items.length === 0) return null;
@@ -45,6 +46,7 @@ export function LatestDrops({ items }: { items: HomeProduct[] }) {
                 <BuyButton id={`drop${p.id}`} items={[p]} />
                 <Link href={`/product/${p.id}`} className="btn ghost">See everything</Link>
               </div>
+              {!!monthly && <Link href="/subscription" className="mut hover:text-white transition-colors" style={{ marginTop: 16, fontSize: 15 }}>Or get our full collection for <b className="text-white">{short(formatPrice(monthly))}/month</b></Link>}
             </div>
           </div>
           {items.length > 1 && (
@@ -112,6 +114,59 @@ export function HospitalSet({ items }: { items: HomeProduct[] }) {
             <div className="row" style={{ marginTop: 24, flexWrap: 'wrap', gap: '14px 20px' }}><BuyButton id="hospital" items={items} label="Add all three" className="white" /><span className="price" style={{ fontSize: 30 }}>{short(formatPrice(items.reduce((n, p) => n + p.price, 0)))}</span></div>
           </div>
           <div className="pics">{items.map(p => <Link key={p.id} href={`/product/${p.id}`}><img src={p.image} alt="" width={640} height={360} loading="lazy" /><span>{p.name}<br /><span className="mut" style={{ padding: 0 }}><Price p={p} /></span></span></Link>)}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Next to the headline */
+export function SubscribeCard({ plus }: { plus: HomePlus }) {
+  const { formatPrice } = useCurrency();
+  const month = plus.plans.find(p => p.months === 1);
+  if (!month) return null;
+  return (
+    <Link href="/subscription" className="deal">
+      <span className="fan" aria-hidden="true">{[2, 1, 0].map(i => plus.pictures[i] && <img key={i} src={plus.pictures[i]} alt="" />)}</span>
+      <span style={{ minWidth: 0 }}>
+        <span className="wide" style={{ display: 'block', fontSize: 'clamp(20px,2vw,25px)' }}>Every script, {short(formatPrice(month.price))}/month</span>
+        <span style={{ display: 'block', marginTop: 5, color: '#dbe5ff', lineHeight: 1.35 }}>Our full collection, plus new scripts on release day.</span>
+      </span>
+    </Link>
+  );
+}
+
+const WITH_IT = ['Access to all current scripts', 'New scripts on release day', 'Priority support', 'Early access to new features', 'Exclusive Discord channels', 'Script customization help'];
+
+export function Subscription({ plus }: { plus: HomePlus }) {
+  const { formatPrice } = useCurrency();
+  const month = plus.plans.find(p => p.months === 1);
+  if (!month) return null;
+  const half = Math.ceil(plus.pictures.length / 2), rows = [plus.pictures.slice(0, half), plus.pictures.slice(half)].filter(r => r.length > 4);
+  return (
+    <section className="part" style={{ paddingTop: 0 }}>
+      <div className="in">
+        <div className="plus">
+          <div className="wall" aria-hidden="true">{rows.map((r, n) => <div key={n}>{[...r, ...r].map((src, i) => <img key={i} src={src} alt="" loading="lazy" width={224} height={126} />)}</div>)}</div>
+          <div className="offer">
+            <div>
+              <h2>Every script. One price.</h2>
+              {plus.total > month.price && <p style={{ fontSize: 18, marginTop: 14, color: '#cfdaff' }}>Our {plus.count} scripts cost {short(formatPrice(plus.total))} one by one. With a subscription you get them all from {short(formatPrice(month.price))} a month.</p>}
+              <ul className="pts sm:grid-cols-2" style={{ '--glow': '#5f8dff' } as React.CSSProperties}>{WITH_IT.map(x => <li key={x}>{x}</li>)}</ul>
+            </div>
+            <div className="plans">
+              {plus.plans.map((p, i) => {
+                const saved = Math.round((1 - p.price / (month.price * p.months)) * 100), best = i === plus.plans.length - 1 && plus.plans.length > 1;
+                return (
+                  <Link key={p.id} href="/subscription" className={`plan ${best ? 'best' : ''}`}>
+                    <span><b style={{ fontSize: 19 }}>{p.months === 1 ? 'Monthly' : `${p.months} months`}</b>{saved > 0 && <span className="save">Save {saved}%</span>}<br /><small>{p.months === 1 ? 'Billed every month' : `${short(formatPrice(p.price / p.months))} a month`}</small></span>
+                    <span className="price">{short(formatPrice(p.price))}</span>
+                  </Link>
+                );
+              })}
+              <Link href="/subscription" className="btn blue" style={{ minHeight: 56, fontSize: 18 }}>Subscribe</Link>
+            </div>
+          </div>
         </div>
       </div>
     </section>

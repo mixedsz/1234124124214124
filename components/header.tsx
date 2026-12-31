@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { Menu, X, ShoppingCart, ChevronDown, LogOut, User, Loader2, Package, LayoutDashboard } from 'lucide-react';
-import { HolidayLights } from '@/components/holiday-layer';
+import { HolidayLights, HolidayLogoHat } from '@/components/holiday-layer';
 import { useBasket } from '@/contexts/basket-context';
 import { useCurrency } from '@/contexts/currency-context';
 import { useSite } from '@/contexts/site-context';
@@ -194,17 +194,17 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-neutral-900 border-b border-white/10">
+    <header style={{ fontFamily: 'FlakeText, var(--font-sans), sans-serif' }} className="sticky top-0 z-50 bg-neutral-900 border-b border-white/10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-[72px] items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 flex-shrink-0">
-            <img src="/flake-f.png" alt="Flake Development" width={49} height={36} className="h-9 w-auto" />
+          <Link href="/" className="relative flex items-center gap-2 flex-shrink-0">
+            <img src="/flake-f.png" alt="Flake Development" width={49} height={36} className="h-9 w-auto" /><HolidayLogoHat />
           </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center gap-8">
-            <Link href="/subscription" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Subscription</Link>
+            <Link href="/subscription" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Subscription<span className="ml-2 rounded-md bg-[#1f5cff] px-1.5 py-0.5 text-[12px] text-white">All scripts</span></Link>
             <Link href="/scripts" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Scripts</Link>
             {hasMap && <Link href="/map" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">MLO Map</Link>}
             <Link href="/docs" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Docs</Link>

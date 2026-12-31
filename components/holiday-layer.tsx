@@ -4,7 +4,7 @@ import { createContext, ReactNode, useContext, useEffect, useRef, useState } fro
 import { usePathname } from 'next/navigation';
 import { ArrowRight, Check, Copy, X } from 'lucide-react';
 import Link from 'next/link';
-import { ScriptPopup, scriptPopupResting } from '@/components/script-popup';
+import { pastTop, ScriptPopup, scriptPopupResting } from '@/components/script-popup';
 import { endMoment, findHoliday, Holiday, HolidayPublic, nextOccurrence } from '@/lib/holidays';
 
 interface Preview { id: string; message: string; percent: number; code: string }
@@ -21,16 +21,16 @@ const CSS = `
 @keyframes hl-foil { from { transform: rotate(var(--tilt)) rotateX(0) rotateY(0) } to { transform: rotate(var(--tilt)) rotateX(720deg) rotateY(360deg) } }
 @keyframes hl-drop { from { transform: translateY(-30px); opacity: 0 } }
 @keyframes hl-pop { from { opacity: 0; transform: translateY(40px) scale(.92) } 60% { transform: translateY(-6px) scale(1.01) } to { opacity: 1; transform: none } }
-.hl-garland { position: absolute; top: 100%; left: 0; right: 0; height: 50px; pointer-events: none; background-repeat: repeat-x; background-position: 50% 0; background-size: 150px 50px; animation: hl-drop .6s cubic-bezier(.2,.8,.3,1) both; filter: drop-shadow(0 6px 8px #0007) }
-.hl-home .hl-garland { height: 124px; background-size: 372px 124px }
+/* The rope lies on the bottom edge of the header; bows go up over it, the small things hang just below */
+.hl-garland { position: absolute; top: calc(100% - 25px); left: 0; right: 0; height: 67px; pointer-events: none; background-repeat: repeat-x; background-position: 50% 0; background-size: 252px 67px; animation: hl-drop .6s cubic-bezier(.2,.8,.3,1) both; filter: drop-shadow(0 5px 6px #0008) }
 .hl-item { position: absolute; top: 0; animation: hl-fall linear infinite; will-change: transform }
 .hl-item > * { display: block; width: 100%; height: 100% }
 .hl-hat { position: absolute; pointer-events: none; aspect-ratio: 1; filter: drop-shadow(0 10px 10px #0008); animation: hl-drop .7s .1s cubic-bezier(.2,.8,.3,1) both }
-.hl-scene { position: absolute; z-index: 2; pointer-events: none; bottom: -6px; right: 226px; width: 384px; height: auto; filter: drop-shadow(0 18px 20px #000a) }
+.hl-scene { position: absolute; pointer-events: none; bottom: -9px; left: -3%; width: 41%; height: auto; filter: drop-shadow(0 12px 14px #000a); animation: hl-pop .6s .15s cubic-bezier(.2,.8,.3,1) both }
+.hl-logo { position: absolute; pointer-events: none; width: 46px; height: 46px; max-width: none; left: 11px; top: -25px; rotate: 13deg; animation: hl-drop .6s .1s cubic-bezier(.2,.8,.3,1) both }
 .hl-pop { animation: hl-pop .6s cubic-bezier(.2,.8,.3,1) both }
-@media (max-width: 1279px) { .hl-scene { display: none } }
-@media (max-width: 640px) { .hl-item:nth-child(2n) { display: none } .hl-home .hl-garland { height: 84px; background-size: 252px 84px } }
-@media (prefers-reduced-motion: reduce) { .hl-item { display: none } .hl-pop, .hl-garland, .hl-hat { animation: none } }
+@media (max-width: 640px) { .hl-item:nth-child(2n) { display: none } .hl-garland { top: calc(100% - 20px); height: 54px; background-size: 202px 54px } }
+@media (prefers-reduced-motion: reduce) { .hl-item { display: none } .hl-pop, .hl-garland, .hl-hat, .hl-scene, .hl-logo { animation: none } }
 `;
 
 // Fixed "random" numbers, so the scene looks natural but never jumps on re-render
@@ -41,7 +41,7 @@ function FallingItems({ holiday }: { holiday: Holiday }) {
   const { pieces, foil } = holiday;
   return (
     <div className="absolute inset-0 overflow-hidden">
-      {Array.from({ length: 22 }, (_, i) => {
+      {Array.from({ length: 14 }, (_, i) => {
         const near = noise(i, 1), time = 13 + noise(i, 2) * 12, side = noise(i, 3) * 7;
         const isFoil = !!foil && (pieces.length === 0 || i % 4 !== 0), isSnow = holiday.id === 'christmas' && i % 4 !== 0;
         const size = isSnow ? 4 + near * 9 : isFoil ? 7 + near * 7 : 20 + near * 26;
@@ -76,9 +76,9 @@ function Offer({ holiday, preview, onClose }: { holiday: HolidayPublic; preview:
     setCopied(true);
   };
   return (
-    <aside aria-label="Holiday offer" className="hl-pop fixed z-50 inset-x-0 mx-auto w-[270px] top-24 sm:top-auto sm:right-auto sm:mx-0 sm:left-5 sm:bottom-5 rounded-2xl p-[2px]"
+    <aside aria-label="Holiday offer" className="hl-pop fixed z-50 inset-x-0 mx-auto w-[270px] top-24 sm:top-auto sm:right-auto sm:mx-0 sm:left-5 sm:bottom-5 rounded-[20px] p-[2px] font-[FlakeText,var(--font-sans),sans-serif]"
       style={{ background: `linear-gradient(135deg, ${colors.join(', ')})`, boxShadow: `0 20px 60px -12px ${colors[0]}66` }}>
-      <div className="rounded-[14px] overflow-hidden bg-neutral-950">
+      <div className="rounded-[18px] overflow-hidden bg-[#131925]">
         <div className="relative">
           <div className="h-[132px] flex items-end justify-center overflow-hidden" style={{ background: `radial-gradient(120% 130% at 50% 110%, ${sky[1]}, ${sky[0]} 75%)` }}><img src={art(`${holiday.id}-scene`)} alt="" width={1066} height={820} className="h-[128px] w-auto max-w-none" /></div>
           {preview && <span className="absolute top-2 left-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/70 text-white">Preview, only you see this</span>}
@@ -86,13 +86,13 @@ function Offer({ holiday, preview, onClose }: { holiday: HolidayPublic; preview:
         </div>
         <div className="px-4 pt-3 pb-3.5 text-center">
           <p className="text-white text-sm font-semibold text-balance">{holiday.message}</p>
-          <p className="text-4xl font-black mt-0.5 leading-tight" style={{ color: colors.find(c => c !== '#b45309' && c !== '#3b82f6') ?? colors[0] }}>{offer.percent}% off</p>
+          <p className="text-4xl font-[FlakeWide] mt-0.5 leading-tight" style={{ color: colors.find(c => c !== '#b45309' && c !== '#3b82f6') ?? colors[0] }}>{offer.percent}% off</p>
           <button onClick={copy} className="relative mt-2.5 w-full flex items-center justify-between gap-2 pl-4 pr-3.5 py-2.5 rounded-lg bg-white text-neutral-950 text-left transition hover:bg-neutral-100">
-            <span aria-hidden="true" className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-neutral-950" /><span aria-hidden="true" className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-neutral-950" />
+            <span aria-hidden="true" className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#131925]" /><span aria-hidden="true" className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#131925]" />
             <span className={`font-mono font-bold ${offer.code.length > 11 ? 'text-sm tracking-wide' : 'text-base tracking-wider'}`} translate="no">{offer.code}</span>
             <span className="flex items-center gap-1.5 text-xs font-semibold border-l-2 border-dashed border-neutral-300 pl-3">{copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}{copied ? 'Copied' : 'Copy'}</span>
           </button>
-          <Link href="/scripts" onClick={copy} className="mt-2 w-full inline-flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold text-white bg-white/10 hover:bg-white/15 transition">Shop scripts <ArrowRight className="w-4 h-4" /></Link>
+          <Link href="/scripts" onClick={copy} className="mt-2 w-full inline-flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold text-white bg-[#1f5cff] hover:bg-[#3f74ff] transition">Shop scripts <ArrowRight className="w-4 h-4" /></Link>
           <p className="text-[11px] text-neutral-400 mt-2 text-balance">{copied ? "The code is ready in your cart. Just press Apply." : <><span className="inline-block">Ends {ends}.</span> <span className="inline-block">One-time purchases only.</span></>}</p>
         </div>
       </div>
@@ -109,8 +109,14 @@ function useDecorations(): Holiday | undefined {
 
 /** The garland under the site's menu. Goes inside the header, so it always moves with it. */
 export function HolidayLights() {
-  const theme = useDecorations(), home = usePathname() === '/';
-  return theme ? <div aria-hidden="true" className={home ? 'hl-home' : undefined}><div className="hl-garland" style={{ backgroundImage: `url(${art(`${theme.id}-garland`)})` }} /></div> : null;
+  const theme = useDecorations();
+  return theme ? <div aria-hidden="true" className="hl-garland" style={{ backgroundImage: `url(${art(`${theme.id}-garland`)})` }} /> : null;
+}
+
+/** The same hat, small, on the logo in the menu */
+export function HolidayLogoHat() {
+  const theme = useDecorations();
+  return theme ? <img src={art(`${theme.id}-hat`)} alt="" className="hl-logo" /> : null;
 }
 
 /** What the character on the homepage wears. Goes inside a box with the size of his picture. */
@@ -121,7 +127,7 @@ export function HolidayHat() {
   return <img src={art(`${theme.id}-hat`)} alt="" className="hl-hat" style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, rotate: `${turn}deg` }} />;
 }
 
-/** The holiday set standing next to the character on the homepage */
+/** The holiday set standing on top of the video on the homepage */
 export function HolidayProps() {
   const theme = useDecorations();
   return theme ? <img src={art(`${theme.id}-scene`)} alt="" width={1066} height={820} className="hl-scene" /> : null;
@@ -177,8 +183,9 @@ export function HolidayProvider({ children }: { children: ReactNode }) {
     let page = 0;
     if (offerDue && pathname !== '/cart') try { page = Number(sessionStorage.getItem('popup_turn')) || 0; sessionStorage.setItem('popup_turn', String(page + 1)); } catch { /* storage blocked */ }
     if (offerDue && pathname !== '/cart' && (preview || page % 2 === 0 || scriptPopupResting())) {
-      const timer = setTimeout(() => setShowOffer(true), preview ? 500 : 2500);
-      return () => clearTimeout(timer);
+      let stop = () => {};
+      const timer = setTimeout(() => { stop = pastTop(preview ? '' : pathname, () => setShowOffer(true)); }, preview ? 500 : 2500);
+      return () => { clearTimeout(timer); stop(); };
     }
     setScriptIn(justClosed.current ? 20_000 : 5_000);
     justClosed.current = false;

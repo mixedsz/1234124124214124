@@ -9,7 +9,7 @@ import { AchievementsSection } from '@/components/achievements-section';
 import { ReviewsPaginated } from '@/components/reviews-paginated';
 import { HolidayHat, HolidayProps } from '@/components/holiday-layer';
 import { LatestVideo } from '@/components/home/latest-video';
-import { BestSellers, HospitalSet, LatestDrops } from '@/components/home/shop';
+import { BestSellers, HospitalSet, LatestDrops, SubscribeCard, Subscription } from '@/components/home/shop';
 import { getCategories } from '@/lib/products';
 import { getWebstore } from '@/lib/tebex';
 import { homeProducts } from '@/lib/home';
@@ -29,7 +29,7 @@ const PERKS = [
 
 export default async function HomePage() {
   const [webstore, categories, serverIds] = await Promise.all([getWebstore(), getCategories(), getServerIds()]);
-  const { tabs, drops, hospital } = await homeProducts(categories);
+  const { tabs, drops, hospital, plus } = await homeProducts(categories);
   const venym = !!process.env.NEXT_PUBLIC_VENYM_URL;
 
   const apiReviews = await readReviews();
@@ -52,14 +52,17 @@ export default async function HomePage() {
       <main className="home flex-1">
         <section className="hero">
           <div className="in">
-            <div className="guy"><img src="/home/character.webp" alt="The Flake character in a puffer jacket" width={852} height={720} fetchPriority="high" /><HolidayHat /></div>
-            <HolidayProps />
             <div className="up">
               <h1>The most popular scripts for your FiveM server.</h1>
-              <div className="row" style={{ flexWrap: 'wrap', gap: '18px 22px', marginTop: 30 }}>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 12, marginTop: 28 }}>
                 <Link href="/scripts" className="btn white" style={{ minHeight: 56, fontSize: 18 }}>Browse Scripts</Link>
-                <Link href="/subscription" className="group"><b>Get our full collection for $35/month.</b><br /><b className="text-[#93b6ff] group-hover:underline">Learn more</b></Link>
+                <Link href="/discord" target="_blank" className="btn ghost" style={{ minHeight: 56, fontSize: 18 }}>Join Our Discord</Link>
               </div>
+              <SubscribeCard plus={plus} />
+            </div>
+            <div className="stage">
+              <div className="guy"><img src="/home/character.webp" alt="The Flake character in a puffer jacket" width={852} height={720} fetchPriority="high" /><HolidayHat /></div>
+              <div className="relative z-[2]"><HolidayProps /></div>
               <LatestVideo />
             </div>
           </div>
@@ -72,7 +75,8 @@ export default async function HomePage() {
         </div>
 
         <RecentPurchases />
-        <LatestDrops items={drops} />
+        <LatestDrops items={drops} monthly={plus.plans.find(p => p.months === 1)?.price} />
+        <Subscription plus={plus} />
         <BestSellers tabs={tabs} />
         <HospitalSet items={hospital} />
 
