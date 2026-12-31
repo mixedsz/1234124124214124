@@ -91,27 +91,14 @@ export function Footer({ storeName = 'Flake Development', showCta = true }: Foot
   return (
     <footer className="bg-neutral-900 border-t border-neutral-800">
       {/* Support CTA Section */}
-      {showCta && <div className="bg-neutral-900 py-16">
+      {showCta && <div className="bg-neutral-900 py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center justify-center py-12 px-10 rounded-3xl bg-gradient-to-br from-blue-950/60 to-neutral-900 border border-blue-900/20 text-center">
-            <div className="bg-white/5 rounded-full relative w-[70px] h-[70px] p-[5px] mb-4 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 24 24" fill="currentColor" className="text-blue-500">
-                <path d="M12 2c5.523 0 10 4.477 10 10a10 10 0 0 1 -19.995 .324l-.005 -.324l.004 -.28c.148 -5.393 4.566 -9.72 9.996 -9.72zm0 13a1 1 0 0 0 -.993 .883l-.007 .117l.007 .127a1 1 0 0 0 1.986 0l.007 -.117l-.007 -.127a1 1 0 0 0 -.993 -.883zm1.368 -6.673a2.98 2.98 0 0 0 -3.631 .728a1 1 0 0 0 1.44 1.383l.171 -.18a.98 .98 0 0 1 1.11 -.15a1 1 0 0 1 -.34 1.886l-.232 .012a1 1 0 0 0 .111 1.994a3 3 0 0 0 1.371 -5.673z" />
-              </svg>
-            </div>
-            <h2 className="text-4xl font-bold text-white mb-5">Got a Question?</h2>
-            <p className="text-neutral-400 mb-8 max-w-lg text-lg">
+          <div className="rounded-3xl border border-neutral-800 px-6 py-12 sm:px-12 bg-cover" style={{ background: 'linear-gradient(90deg, #131925 38%, #131925c8 58%, #13192530 92%), url(/home/help.webp) 100% 30% / auto 165% no-repeat #131925' }}>
+            <h2 className="text-4xl font-extrabold tracking-tight text-white mb-4">Got a Question?</h2>
+            <p className="text-neutral-300 mb-7 max-w-lg text-lg">
               Our support center offers FAQs, links to helpful guides, and direct contact options if you need further assistance.
             </p>
-            <Link
-              href="/support"
-              className="inline-flex items-center gap-2 px-7 py-4 rounded-xl bg-white text-black font-bold text-lg hover:bg-neutral-100 transition"
-            >
-              Get Support
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </Link>
+            <Link href="/support" className="inline-flex items-center px-7 py-3.5 rounded-xl bg-white text-black font-bold text-base hover:bg-blue-50 transition">Get Support</Link>
           </div>
         </div>
       </div>}

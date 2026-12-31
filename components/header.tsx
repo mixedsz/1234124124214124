@@ -194,9 +194,9 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-neutral-900 border-b border-neutral-800">
+    <header className="sticky top-0 z-50 bg-neutral-900 border-b border-white/10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between">
+        <div className="flex h-[72px] items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 flex-shrink-0">
             <img src="/flake-f.png" alt="Flake Development" width={49} height={36} className="h-9 w-auto" />
@@ -204,12 +204,12 @@ export function Header() {
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center gap-8">
-            <Link href="/subscription" className="text-sm font-medium text-neutral-300 hover:text-white transition">Subscription</Link>
-            <Link href="/scripts" className="text-sm font-medium text-neutral-300 hover:text-white transition">Scripts</Link>
-            {hasMap && <Link href="/map" className="text-sm font-medium text-neutral-300 hover:text-white transition">MLO Map</Link>}
-            <Link href="/docs" className="text-sm font-medium text-neutral-300 hover:text-white transition">Docs</Link>
-            {process.env.NEXT_PUBLIC_VENYM_URL && <Link href="/venym" className="text-sm font-medium text-neutral-300 hover:text-white transition">Discord Bot</Link>}
-            <Link href="/support" className="text-sm font-medium text-neutral-300 hover:text-white transition">Support</Link>
+            <Link href="/subscription" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Subscription</Link>
+            <Link href="/scripts" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Scripts</Link>
+            {hasMap && <Link href="/map" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">MLO Map</Link>}
+            <Link href="/docs" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Docs</Link>
+            {process.env.NEXT_PUBLIC_VENYM_URL && <Link href="/venym" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Discord Bot</Link>}
+            <Link href="/support" className="text-[15px] font-semibold text-neutral-200 hover:text-white transition">Support</Link>
           </nav>
 
           {/* Right side */}

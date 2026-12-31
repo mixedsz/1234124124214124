@@ -74,6 +74,18 @@
   --sidebar-ring: oklch(0.7 0.18 45);
 }
 
+/* The greys of the whole website, with the same blue tint as the homepage */
+@theme {
+  --color-neutral-950: #07090f;
+  --color-neutral-900: #0a0d15;
+  --color-neutral-800: #1a2233;
+  --color-neutral-700: #28334a;
+  --color-neutral-600: #55627c;
+  --color-neutral-500: #8491a9;
+  --color-neutral-400: #9fabc0;
+  --color-neutral-300: #c5cede;
+}
+
 @theme inline {
   --font-sans: 'Inter', 'Geist', 'Geist Fallback', system-ui, sans-serif;
   --font-mono: 'Geist Mono', 'Geist Mono Fallback', monospace;

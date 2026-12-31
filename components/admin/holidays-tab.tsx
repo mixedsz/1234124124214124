@@ -62,7 +62,7 @@ export function Holidays() {
               { label: 'Always show one look', options: HOLIDAYS.map(h => ({ value: h.id, label: h.name })) },
             ]} />
           </Field>
-          <Check label="Decorations" hint="Lights under the menu and falling snow, hearts, leaves and so on" checked={s.decorations} onChange={v => set({ decorations: v })} />
+          <Check label="Decorations" hint="A garland under the menu, a 3D set and a hat for the character on the homepage, and pieces falling down the sides" checked={s.decorations} onChange={v => set({ decorations: v })} />
           <Check label="Discount popup" hint="Shows the holiday's code to visitors until they close it" checked={s.popup} onChange={v => set({ popup: v })} />
           <Field label="Also post codes and gift cards in Discord" hint={bot.error ? `Channels could not be loaded: ${bot.error}` : 'Posted once, when the holiday starts'}>
             <Select label="Discord channel" value={s.channelId || 'off'} onChange={v => set({ channelId: v === 'off' ? '' : v })} groups={[

@@ -1,0 +1,101 @@
+/* The homepage. Everything sits under .home, so no other page is touched. */
+@font-face { font-family: FlakeWide; font-weight: 800; font-display: swap; src: url('../../assets/shop/Archivo-Wide.woff') format('woff') }
+@font-face { font-family: FlakeText; font-weight: 600 900; font-display: swap; src: url('../../assets/shop/Archivo-SemiBold.woff') format('woff') }
+@font-face { font-family: FlakeText; font-weight: 400 500; font-display: swap; src: url('../../assets/shop/Archivo-Medium.woff') format('woff') }
+
+.home { --card: #131925; --line: #222b3c; --mut: #9aa5ba; --blue: #1f5cff; --sky: #93b6ff; --glow: #3f7bff; background: #0a0d15; color: #fff; font-family: FlakeText, var(--font-sans), sans-serif; font-weight: 500; line-height: 1.5; -webkit-font-smoothing: antialiased }
+.home h2, .home .wide { font-family: FlakeWide, FlakeText, var(--font-sans), sans-serif; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; text-wrap: balance }
+.home h2 { font-size: clamp(29px, 3.6vw, 44px) }
+.home b, .home h3 { font-weight: 600 }
+.home .in { width: min(1264px, 100%); margin: auto; padding-inline: clamp(16px, 3vw, 32px) }
+.home .row { display: flex; align-items: center; gap: 12px }
+.home .apart { justify-content: space-between }
+.home .mut { color: var(--mut) }
+.home .part { padding-block: clamp(48px, 5.6vw, 78px); position: relative }
+.home .box { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden }
+.home .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 11px; font-weight: 600; white-space: nowrap; transition: background .18s, opacity .18s }
+.home .btn:disabled { opacity: .7 }
+.home .blue { background: var(--blue) } .home .blue:hover { background: #3f74ff }
+.home .white { background: #fff; color: #0a0d15 } .home .white:hover { background: #dfe8ff }
+.home .ghost { background: #ffffff12; border: 1px solid #ffffff22 } .home .ghost:hover { background: #ffffff22 }
+.home :focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; border-radius: 8px }
+
+/* Top */
+.home .hero { position: relative; overflow: hidden; background: linear-gradient(0deg, #0a0d15, #0a0d1500 34%), linear-gradient(90deg, #090d17f5 8%, #090d17cc 42%, #090d1722 80%), url(/home/skyline.webp) 60% 0 / cover }
+.home .hero .in { position: relative; min-height: 760px; padding-top: clamp(84px, 8.6vw, 124px); padding-bottom: 46px }
+.home h1 { font-family: FlakeWide, FlakeText, sans-serif; font-weight: 800; letter-spacing: -.02em; line-height: 1.04; font-size: clamp(38px, 5.3vw, 71px); max-width: 10.5em; text-wrap: balance }
+.home .guy { position: absolute; right: -64px; bottom: 0; width: min(700px, 56vw); aspect-ratio: 852/720 }
+.home .guy > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(#000 82%, #0000); mask-image: linear-gradient(#000 82%, #0000) }
+.home .up { position: relative; z-index: 3; max-width: 690px }
+.home .watch { display: flex; gap: 20px; align-items: center; margin-top: 38px; padding: 12px; border-radius: 18px; background: #0e1320f2; border: 1px solid #ffffff22; width: 100%; max-width: 610px; text-align: left; transition: transform .2s, border-color .2s }
+.home .watch:hover { border-color: var(--sky); transform: translateY(-3px) }
+.home .thumb { position: relative; flex: none; width: 52%; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #1a2233 }
+.home .thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s } .home .watch:hover .thumb img { transform: scale(1.05) }
+.home .play { position: absolute; inset: 0; margin: auto; width: 58px; height: 58px; border-radius: 50%; background: #fff; color: #0a0d15; display: grid; place-items: center; box-shadow: 0 8px 30px #000a }
+.home .perks { display: grid; grid-template-columns: repeat(4, 1fr) } .home .perks > div { padding: 22px 24px; border-left: 1px solid var(--line) } .home .perks > div:first-child { border: 0 } .home .perks svg { color: var(--sky); margin-bottom: 10px }
+@media (max-width: 1100px) and (min-width: 901px) { .home .up { max-width: 560px } .home .watch { max-width: 520px } }
+@media (max-width: 900px) { .home .guy { opacity: .34; width: 560px; right: -190px } .home .hero .in { min-height: 0; padding-top: 88px } .home .perks { grid-template-columns: 1fr 1fr } .home .perks > div { border: 0; padding: 18px } }
+@media (max-width: 520px) { .home .watch { flex-direction: column; align-items: stretch; gap: 12px } .home .thumb { width: 100% } }
+
+/* Recent purchases */
+.home .strip { overflow: hidden; margin-top: 18px; -webkit-mask-image: linear-gradient(90deg, #0000, #000 6%, #000 94%, #0000); mask-image: linear-gradient(90deg, #0000, #000 6%, #000 94%, #0000) }
+.home .strip > div { display: flex; gap: 12px; width: max-content; animation: home-strip 70s linear infinite } .home .strip:hover > div { animation-play-state: paused }
+@keyframes home-strip { to { transform: translateX(-50%) } }
+.home .buyer { display: flex; align-items: center; gap: 12px; height: 62px; padding: 0 18px 0 9px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); line-height: 1.25 }
+.home .face { position: relative; overflow: hidden; width: 44px; height: 44px; border-radius: 9px; display: grid; place-items: center; flex: none; font-weight: 600; font-size: 18px }
+.home .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.home .live { color: #4ade80; font-weight: 600; font-size: 15px } .home .live::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #4ade80; margin-right: 8px }
+
+/* Latest drops */
+.home .drops { background: radial-gradient(900px 560px at 24% 330px, color-mix(in srgb, var(--glow) 26%, #0000), #0000) }
+.home .spot { display: grid; grid-template-columns: 1.5fr 1fr; margin-top: 30px; border-radius: 22px }
+.home .spot .pic { display: block; overflow: hidden; background: #0e1320; aspect-ratio: 16/9 } .home .spot .pic img { width: 100%; height: 100%; object-fit: cover }
+.home .spot .txt { padding: clamp(20px, 2.2vw, 30px); display: flex; flex-direction: column; justify-content: center }
+.home .fade { animation: home-in .5s both } @keyframes home-in { from { opacity: 0; translate: 14px 0 } }
+.home .pts { list-style: none; display: grid; gap: 9px; margin-top: 18px } .home .pts li { display: flex; gap: 10px; line-height: 1.4 }
+.home .pts li::before { content: ""; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; background: color-mix(in srgb, var(--glow) 34%, #0000) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E") center / 13px no-repeat }
+.home .price { font: 800 36px/1 FlakeWide, sans-serif } .home s { color: var(--mut); font-weight: 500 }
+.home .thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 14px }
+.home .thumbs button { border-radius: 12px; overflow: hidden; position: relative; opacity: .55; transition: opacity .2s; border: 2px solid #0000 } .home .thumbs button:hover { opacity: .9 } .home .thumbs [aria-current=true] { opacity: 1; border-color: var(--glow) }
+.home .thumbs img { width: 100%; aspect-ratio: 16/9; object-fit: cover }
+.home .bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--glow); transform-origin: 0 0; animation: home-fill 7s linear both } @keyframes home-fill { from { transform: scaleX(0) } }
+.home .turn:hover .bar, .home .turn:focus-within .bar { animation-play-state: paused }
+
+/* Product cards */
+.home .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 5px; border-radius: 13px; background: #0e121c; border: 1px solid var(--line); scrollbar-width: none }
+.home .tabs button { min-height: 44px; padding: 0 18px; border-radius: 9px; font-weight: 600; white-space: nowrap; color: var(--mut); transition: color .2s } .home .tabs button:hover { color: #fff } .home .tabs [aria-selected=true] { background: var(--blue); color: #fff }
+.home .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 28px }
+.home .card { display: flex; flex-direction: column; position: relative; transition: transform .25s, border-color .25s, box-shadow .25s } .home .card:hover { transform: translateY(-6px); border-color: var(--g); box-shadow: 0 22px 60px -22px var(--g) }
+.home .card .pic { display: block; overflow: hidden; aspect-ratio: 16/9; background: #0e1320 } .home .card .pic img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s } .home .card:hover .pic img { transform: scale(1.06) }
+.home .card .body { padding: 18px 20px 20px; display: flex; flex-direction: column; flex: 1 }
+.home .new { position: absolute; right: 12px; top: 12px; background: #16c65a; color: #04130a; font-weight: 600; font-size: 14px; padding: 3px 10px; border-radius: 7px }
+.home .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px } .home .chips span { font-size: 14px; font-weight: 600; padding: 4px 10px; border-radius: 7px; background: #ffffff0d; color: #d6deee }
+
+/* The hospital set */
+.home .kit { display: grid; grid-template-columns: 1fr 1.25fr; gap: clamp(24px, 4vw, 56px); align-items: center; padding: clamp(22px, 4vw, 48px); border-radius: 22px; background: linear-gradient(110deg, #0d3f42, #10253a 70%); border-color: #2a6b6b }
+.home .kit .pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px } .home .kit .pics a { border-radius: 12px; overflow: hidden; background: #0a0d15aa; transition: transform .2s } .home .kit .pics a:hover { transform: translateY(-4px) } .home .kit .pics img { width: 100%; aspect-ratio: 16/9; object-fit: cover } .home .kit .pics span { display: block; padding: 10px 12px; font-weight: 600; font-size: 15px; line-height: 1.3 }
+
+/* Achievements: one blue band, with the character standing out of it */
+.home .band { background: linear-gradient(100deg, #1749d6, #1f5cff 46%, #2f6bff); margin-top: clamp(60px, 9vw, 120px) }
+.home .band .in { display: grid; grid-template-columns: minmax(0, .74fr) 1.26fr; gap: clamp(16px, 4vw, 60px); align-items: center; position: relative }
+.home .band .who { align-self: end; margin-top: -90px; width: min(400px, 100%); justify-self: center }
+.home .band .say { padding-block: clamp(34px, 4.4vw, 60px) }
+.home .nums { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 18px 30px; margin-top: 30px } .home .nums b { display: block; font: 800 clamp(40px, 6.6vw, 92px)/1 FlakeWide, sans-serif; letter-spacing: -.03em } .home .nums span { display: block; margin-top: 10px; font-weight: 600; color: #e2eaff; line-height: 1.35; max-width: 11em }
+
+/* Reviews, servers */
+.home .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 30px } .home .rev { padding: 22px; display: flex; flex-direction: column } .home .rev p { font-size: 18px; line-height: 1.45; margin: 14px 0 18px; overflow-wrap: anywhere }
+.home .dots { display: flex; justify-content: center; margin-top: 18px; flex-wrap: wrap } .home .dots button { width: 34px; height: 44px; display: grid; place-items: center } .home .dots i { width: 9px; height: 9px; border-radius: 5px; background: #36435c; transition: .2s } .home .dots [aria-current=true] i { width: 26px; background: var(--blue) }
+.home .srv { padding: 16px 18px; display: flex; gap: 16px; align-items: center; transition: border-color .2s } .home .srv:hover { border-color: #3a4a68 } .home .srv .fill { height: 6px; border-radius: 3px; background: #28334a; margin: 10px 0 7px } .home .srv .fill i { display: block; height: 6px; border-radius: 3px; background: var(--blue) }
+
+/* Newsletter and Venym, next to each other */
+.home .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 20px } .home .tile { border-radius: 22px; display: flex; flex-direction: column } .home .tile .top { height: clamp(170px, 19vw, 236px); position: relative; overflow: hidden } .home .tile .top img { width: 100%; height: 100%; object-fit: cover } .home .tile .low { padding: clamp(20px, 2.6vw, 34px); flex: 1; display: flex; flex-direction: column; align-items: flex-start } .home .tile h2 { font-size: clamp(25px, 2.6vw, 33px) }
+.home .mail { display: flex; gap: 10px; width: 100%; margin-top: auto; padding-top: 22px } .home .mail input { flex: 1; min-width: 0; height: 52px; border-radius: 11px; background: #0a0d15; border: 1px solid #344058; color: #fff; padding: 0 16px; font-size: 16px } .home .mail input::placeholder { color: #7c88a0 } .home .mail .btn { min-height: 52px }
+
+/* Video window */
+.home dialog { width: min(1080px, calc(100% - 24px)); max-width: none; margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 18px; background: #0a0d15; color: #fff; overflow: hidden } .home dialog::backdrop { background: #04060be0 } .home dialog iframe { display: block; width: 100%; aspect-ratio: 16/9; border: 0 }
+
+@media (max-width: 1000px) { .home .spot { grid-template-columns: 1fr } .home .cards, .home .three { grid-template-columns: 1fr 1fr } .home .kit { grid-template-columns: 1fr } }
+@media (max-width: 760px) { .home .band .in { grid-template-columns: 1fr } .home .band .who { width: 230px; order: 2; margin: 0 } .home .band .say { padding-bottom: 0 } .home .band { margin-top: 30px } }
+@media (max-width: 640px) { .home .cards, .home .three { grid-template-columns: 1fr } .home .thumbs { gap: 6px } .home .thumbs button { border-radius: 8px } .home .mail { flex-wrap: wrap } .home .mail .btn { width: 100% } .home .nums { gap: 16px } }
+@media (max-width: 480px) { .home .kit .pics { grid-template-columns: 1fr } .home .kit .pics a { display: flex; align-items: center } .home .kit .pics img { width: 42% } }
+@media (prefers-reduced-motion: reduce) { .home *, .home *::before { animation: none !important; transition: none !important } }

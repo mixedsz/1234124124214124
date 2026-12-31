@@ -18,13 +18,23 @@ export async function writeProductEdits(edits: ProductEdits): Promise<void> {
   revalidatePath('/', 'layout');
 }
 
-function apply(pkg: TebexPackage, edits: ProductEdits): TebexPackage {
+// Ironyard Guns was written from the RedLine Arms text and still had RedLine's name in it.
+// Only these exact words are changed, so this does nothing once the text in Tebex is corrected.
+const IRONYARD = 7926689;
+const fixIronyard = (text: string) => text
+  .replace(/themed for Redline Arms/gi, 'themed for Ironyard Guns')
+  .replace(/installed alongside Ironyard Guns/gi, 'installed alongside RedLine Arms')
+  .replace(/finished in Green, Yellow and White ?,/i, 'finished in green, yellow and white,')
+  .replace(/\s*Maps that use hei_dt1_22_strm_0\.ymap will conflict\./i, ''); // that file is RedLine's building
+
+function apply(original: TebexPackage, edits: ProductEdits): TebexPackage {
+  const pkg = original.id === IRONYARD ? { ...original, description: fixIronyard(original.description ?? '') } : original;
   const edit = edits[pkg.id];
   if (!edit) return pkg;
   const images = edit.images ?? [];
   return {
     ...pkg,
-    description: edit.description ?? pkg.description,
+    description: edit.description === undefined ? pkg.description : pkg.id === IRONYARD ? fixIronyard(edit.description) : edit.description,
     ...(images.length > 0 && {
       image: images[0],
       media: [

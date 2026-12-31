@@ -9,7 +9,7 @@ const STATS = [
 ];
 
 function useCountUp(target: number, duration: number, active: boolean) {
-  const [value, setValue] = useState(0);
+  const [value, setValue] = useState(target);
   const raf = useRef<number | null>(null);
   const start = useRef<number | null>(null);
 
@@ -35,19 +35,8 @@ function useCountUp(target: number, duration: number, active: boolean) {
 }
 
 function StatItem({ stat, active }: { stat: typeof STATS[0]; active: boolean }) {
-  const value = useCountUp(stat.end, 1000, active);
-  return (
-    <div className="w-full text-center leading-none">
-      <div
-        className="font-black text-[80px] leading-[67.5px] xl:leading-[100px] xl:text-[120px] bg-gradient-to-br from-blue-400 to-blue-700 inline-block text-transparent bg-clip-text"
-        style={{ textShadow: '0 0 100px rgba(59,130,246,0.3)' }}
-      >
-        <span>{value}</span>
-        <span className="text-[60px] xl:text-[80px]">{stat.suffix}</span>
-      </div>
-      <p className="font-medium text-neutral-500 text-base xl:text-lg mt-4 xl:mt-8">{stat.label}</p>
-    </div>
-  );
+  const value = useCountUp(stat.end, 1200, active);
+  return <div><b>{value}{stat.suffix}</b><span>{stat.label}</span></div>;
 }
 
 export function AchievementsSection() {
@@ -66,7 +55,7 @@ export function AchievementsSection() {
   }, []);
 
   return (
-    <div ref={ref} className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-2">
+    <div ref={ref} className="nums">
       {STATS.map(stat => (
         <StatItem key={stat.label} stat={stat} active={active} />
       ))}

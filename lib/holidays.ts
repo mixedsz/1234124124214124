@@ -1,15 +1,20 @@
 // Shared by the website, the admin panel and the daily job.
 
-export type Falling = 'snow' | 'confetti' | 'hearts' | 'clovers' | 'eggs' | 'stars' | 'leaves' | 'bats';
-
 export interface Holiday {
   id: string;
   name: string;
   /** Used for the discount code: XMAS + 26 */
   code: string;
   message: string;
-  falling: Falling;
   colors: string[];
+  /** Background behind the picture in the offer: top, bottom */
+  sky: [string, string];
+  /** Pictures that fall down the sides (public/holidays/piece-<name>.webp) */
+  pieces: string[];
+  /** Colors of the shiny paper pieces between them */
+  foil?: string[];
+  /** Where the hat sits on the homepage character, in % of his picture */
+  hat: { left: number; top: number; width: number; turn: number };
   /** First and last day, as YYYY-MM-DD */
   dates: (year: number) => [string, string];
 }
@@ -32,16 +37,18 @@ function easter(y: number) {
   return day(y, month, (h + l - 7 * m + 33 * month + 19) % 32);
 }
 
+const HAT = { left: 37.4, top: -29.5, width: 46.4, turn: 0 };
+
 export const HOLIDAYS: Holiday[] = [
-  { id: 'newyear', name: 'New Year', code: 'NEWYEAR', message: 'Happy New Year!', falling: 'confetti', colors: ['#facc15', '#60a5fa', '#f8fafc'], dates: y => [day(y, 12, 27), day(y + 1, 1, 3)] },
-  { id: 'valentines', name: "Valentine's Day", code: 'LOVE', message: "Happy Valentine's Day!", falling: 'hearts', colors: ['#f472b6', '#ef4444', '#fecdd3'], dates: y => [day(y, 2, 8), day(y, 2, 15)] },
-  { id: 'stpatricks', name: "St. Patrick's Day", code: 'LUCKY', message: "Happy St. Patrick's Day!", falling: 'clovers', colors: ['#22c55e', '#86efac', '#facc15'], dates: y => [day(y, 3, 14), day(y, 3, 18)] },
-  { id: 'easter', name: 'Easter', code: 'EASTER', message: 'Happy Easter!', falling: 'eggs', colors: ['#f9a8d4', '#93c5fd', '#fde68a', '#86efac'], dates: y => [shift(easter(y), -6), shift(easter(y), 1)] },
-  { id: 'july4', name: 'Fourth of July', code: 'FREEDOM', message: 'Happy Fourth of July!', falling: 'stars', colors: ['#ef4444', '#f8fafc', '#3b82f6'], dates: y => [day(y, 7, 1), day(y, 7, 6)] },
-  { id: 'halloween', name: 'Halloween', code: 'SPOOKY', message: 'Happy Halloween!', falling: 'bats', colors: ['#f97316', '#a855f7', '#22c55e'], dates: y => [day(y, 10, 20), day(y, 11, 1)] },
-  { id: 'thanksgiving', name: 'Thanksgiving', code: 'THANKS', message: 'Happy Thanksgiving!', falling: 'leaves', colors: ['#f97316', '#eab308', '#b45309'], dates: y => [shift(thanksgiving(y), -4), thanksgiving(y)] },
-  { id: 'blackfriday', name: 'Black Friday', code: 'BLACKFRIDAY', message: 'The Black Friday sale is on!', falling: 'confetti', colors: ['#3b82f6', '#f8fafc', '#facc15'], dates: y => [shift(thanksgiving(y), 1), shift(thanksgiving(y), 4)] },
-  { id: 'christmas', name: 'Christmas', code: 'XMAS', message: 'Merry Christmas!', falling: 'snow', colors: ['#ef4444', '#22c55e', '#facc15', '#60a5fa'], dates: y => [day(y, 12, 1), day(y, 12, 26)] },
+  { id: 'newyear', name: 'New Year', code: 'NEWYEAR', message: 'Happy New Year!', colors: ['#facc15', '#60a5fa', '#f8fafc'], sky: ['#0a0a23', '#312e81'], pieces: ['star', 'star2'], foil: ['#f3b73a', '#c9d6ee', '#2f62ff'], hat: HAT, dates: y => [day(y, 12, 27), day(y + 1, 1, 3)] },
+  { id: 'valentines', name: "Valentine's Day", code: 'LOVE', message: "Happy Valentine's Day!", colors: ['#f472b6', '#ef4444', '#fecdd3'], sky: ['#4a0722', '#c81e4a'], pieces: ['heart', 'heart2'], hat: HAT, dates: y => [day(y, 2, 8), day(y, 2, 15)] },
+  { id: 'stpatricks', name: "St. Patrick's Day", code: 'LUCKY', message: "Happy St. Patrick's Day!", colors: ['#22c55e', '#86efac', '#facc15'], sky: ['#04352a', '#0b7a52'], pieces: ['clover', 'coin', 'clover'], hat: HAT, dates: y => [day(y, 3, 14), day(y, 3, 18)] },
+  { id: 'easter', name: 'Easter', code: 'EASTER', message: 'Happy Easter!', colors: ['#f9a8d4', '#93c5fd', '#fde68a', '#86efac'], sky: ['#5fa9dd', '#f7bfdc'], pieces: ['petal', 'petal', 'egg'], hat: HAT, dates: y => [shift(easter(y), -6), shift(easter(y), 1)] },
+  { id: 'july4', name: 'Fourth of July', code: 'FREEDOM', message: 'Happy Fourth of July!', colors: ['#ef4444', '#f8fafc', '#3b82f6'], sky: ['#0b1640', '#1e3a8a'], pieces: ['star2'], foil: ['#d3152b', '#f4f7ff', '#2657e0'], hat: HAT, dates: y => [day(y, 7, 1), day(y, 7, 6)] },
+  { id: 'halloween', name: 'Halloween', code: 'SPOOKY', message: 'Happy Halloween!', colors: ['#f97316', '#a855f7', '#22c55e'], sky: ['#1e0b36', '#7c2d12'], pieces: ['bat', 'oak', 'bat', 'maple'], hat: HAT, dates: y => [day(y, 10, 20), day(y, 11, 1)] },
+  { id: 'thanksgiving', name: 'Thanksgiving', code: 'THANKS', message: 'Happy Thanksgiving!', colors: ['#f97316', '#eab308', '#b45309'], sky: ['#5a1f0c', '#d9821b'], pieces: ['maple', 'oak'], hat: HAT, dates: y => [shift(thanksgiving(y), -4), thanksgiving(y)] },
+  { id: 'blackfriday', name: 'Black Friday', code: 'BLACKFRIDAY', message: 'The Black Friday sale is on!', colors: ['#3b82f6', '#f8fafc', '#facc15'], sky: ['#05070c', '#1b3a8f'], pieces: ['tag'], foil: ['#1f5cff', '#f4f7ff', '#f3b73a'], hat: HAT, dates: y => [shift(thanksgiving(y), 1), shift(thanksgiving(y), 4)] },
+  { id: 'christmas', name: 'Christmas', code: 'XMAS', message: 'Merry Christmas!', colors: ['#ef4444', '#22c55e', '#facc15', '#60a5fa'], sky: ['#0b1f4d', '#1e4e8c'], pieces: ['flake'], hat: HAT, dates: y => [day(y, 12, 1), day(y, 12, 26)] },
 ];
 
 export const findHoliday = (id: string) => HOLIDAYS.find(h => h.id === id);

@@ -1,64 +1,36 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { CloudDownload, Headphones, Heart, ShieldCheck } from 'lucide-react';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
-import { ProductCard } from '@/components/product-card';
 import { RecentPurchases } from '@/components/recent-purchases';
-import { getCategories } from '@/lib/products';
-import { getWebstore, TebexPackage } from '@/lib/tebex';
-import { readReviews, STATIC_REVIEWS } from '@/lib/reviews';
-import Link from 'next/link';
-import { ArrowRight, CloudDownload, Heart, Shield, Headphones } from 'lucide-react';
-import { ScriptShowcase } from '@/components/script-showcase';
-import { getServerIds } from '@/lib/server-list';
 import { FeaturedServers } from '@/components/featured-servers';
 import { AchievementsSection } from '@/components/achievements-section';
 import { ReviewsPaginated } from '@/components/reviews-paginated';
+import { HolidayHat, HolidayProps } from '@/components/holiday-layer';
+import { LatestVideo } from '@/components/home/latest-video';
+import { BestSellers, HospitalSet, LatestDrops } from '@/components/home/shop';
+import { getCategories } from '@/lib/products';
+import { getWebstore } from '@/lib/tebex';
+import { homeProducts } from '@/lib/home';
+import { readReviews, STATIC_REVIEWS } from '@/lib/reviews';
+import { getServerIds } from '@/lib/server-list';
+import '@/components/home/home.css';
 
 export const revalidate = 60;
 export const metadata: Metadata = { alternates: { canonical: '/' } };
 
-const FEATURES = [
-  {
-    icon: <CloudDownload className="w-10 h-10" strokeWidth={1.3} />,
-    title: "Instant Delivery",
-    desc: "Available within minutes in your Cfx.re Portal account.",
-  },
-  {
-    icon: <Heart className="w-10 h-10" strokeWidth={1.3} />,
-    title: "Free Updates Forever",
-    desc: "We promise to never charge you for an update, not even a v2.",
-  },
-  {
-    icon: <Shield className="w-10 h-10" strokeWidth={1.3} />,
-    title: "Escrow Protection",
-    desc: "All scripts are securely delivered via Cfx.re escrow.",
-  },
-  {
-    icon: <Headphones className="w-10 h-10" strokeWidth={1.3} />,
-    title: "Dedicated Support",
-    desc: "Get help quickly via our Discord support channels.",
-  },
-];
-
+const PERKS = [
+  [CloudDownload, 'Instant Delivery', 'Available within minutes in your Cfx.re Portal account.'],
+  [Heart, 'Free Updates Forever', 'We promise to never charge you for an update, not even a v2.'],
+  [ShieldCheck, 'Escrow Protection', 'All scripts are securely delivered via Cfx.re escrow.'],
+  [Headphones, 'Dedicated Support', 'Get help quickly via our Discord support channels.'],
+] as const;
 
 export default async function HomePage() {
-  const [webstore, categories, serverIds] = await Promise.all([
-    getWebstore(),
-    getCategories(),
-    getServerIds(),
-  ]);
-
-  const storeName = webstore?.name || 'Flake Development';
-
-  // Get all packages from all categories for best sellers
-  const allPackages: TebexPackage[] = [];
-  for (const cat of categories) {
-    if (cat.packages) {
-      allPackages.push(...cat.packages);
-    }
-  }
-
-  const bestSellers = allPackages.slice(0, 6);
+  const [webstore, categories, serverIds] = await Promise.all([getWebstore(), getCategories(), getServerIds()]);
+  const { tabs, drops, hospital } = await homeProducts(categories);
+  const venym = !!process.env.NEXT_PUBLIC_VENYM_URL;
 
   const apiReviews = await readReviews();
   const source = apiReviews.length > 0 ? apiReviews : STATIC_REVIEWS;
@@ -74,212 +46,87 @@ export default async function HomePage() {
     .slice(0, 50)
     .map(r => ({ text: r.content, author: r.username, avatar_url: (r as {avatar_url?: string}).avatar_url, discord_id: r.discord_id, created_at: r.created_at }));
 
-
   return (
-    <div className="min-h-screen bg-neutral-900 flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <Header />
-
-      <main className="flex-1">
-        {/* Hero Section */}
-        <section className="relative py-20 lg:py-32 overflow-hidden bg-neutral-900">
-          {/* Subtle blue glow background */}
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-blue-600/5 blur-[120px]" />
-          </div>
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative">
-            <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-              {/* Left: text + feature list */}
-              <div>
-                <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black text-white leading-tight text-balance">
-                  The most popular scripts for your FiveM server.
-                </h1>
-                <div className="mt-8 flex flex-wrap items-center gap-4">
-                  <Link
-                    href="/scripts"
-                    className="inline-flex items-center gap-2 px-7 py-4 rounded-xl bg-white text-black font-bold text-lg hover:bg-neutral-200 transition"
-                  >
-                    Browse Scripts
-                    <ArrowRight className="w-5 h-5" />
-                  </Link>
-                  <Link
-                    href="/subscription"
-                    className="text-blue-400 hover:text-blue-300 transition text-sm font-medium"
-                  >
-                    Get our full collection for $35/month.{' '}
-                    <span className="underline">Learn more →</span>
-                  </Link>
-                </div>
-
-                {/* Feature list */}
-                <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {FEATURES.map((f, i) => (
-                    <div key={i} className="flex gap-4 items-start">
-                      <div className="flex-shrink-0 text-blue-500">
-                        {f.icon}
-                      </div>
-                      <div>
-                        <p className="text-white font-bold text-base">{f.title}</p>
-                        <p className="text-neutral-500 text-sm mt-0.5">{f.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+      <main className="home flex-1">
+        <section className="hero">
+          <div className="in">
+            <div className="guy"><img src="/home/character.webp" alt="The Flake character in a puffer jacket" width={852} height={720} fetchPriority="high" /><HolidayHat /></div>
+            <HolidayProps />
+            <div className="up">
+              <h1>The most popular scripts for your FiveM server.</h1>
+              <div className="row" style={{ flexWrap: 'wrap', gap: '18px 22px', marginTop: 30 }}>
+                <Link href="/scripts" className="btn white" style={{ minHeight: 56, fontSize: 18 }}>Browse Scripts</Link>
+                <Link href="/subscription" className="group"><b>Get our full collection for $35/month.</b><br /><b className="text-[#93b6ff] group-hover:underline">Learn more</b></Link>
               </div>
-
-              {/* Right: Script Showcase video card */}
-              <div className="hidden lg:block">
-                <ScriptShowcase />
-              </div>
+              <LatestVideo />
             </div>
           </div>
         </section>
+
+        <div className="in">
+          <div className="box perks">
+            {PERKS.map(([Icon, title, text]) => <div key={title}><Icon className="w-8 h-8" strokeWidth={1.6} /><b style={{ fontSize: 18 }}>{title}</b><p className="mut" style={{ fontSize: 15, marginTop: 3 }}>{text}</p></div>)}
+          </div>
+        </div>
 
         <RecentPurchases />
+        <LatestDrops items={drops} />
+        <BestSellers tabs={tabs} />
+        <HospitalSet items={hospital} />
 
-        {/* Best Sellers Section */}
-        <section className="py-16 bg-neutral-900 border-t border-neutral-800">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2 mb-8">
-              <div className="w-8 h-8 rounded-lg bg-blue-600/20 flex items-center justify-center flex-shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-400">
-                  <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
-                  <polyline points="16 7 22 7 22 13"/>
-                </svg>
-              </div>
-              <h2 className="text-2xl font-bold text-white">Best Sellers</h2>
-            </div>
-
-            {bestSellers.length > 0 ? (
-              <>
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {bestSellers.map((pkg) => (
-                    <ProductCard key={pkg.id} package_={pkg} />
-                  ))}
-                </div>
-                <div className="mt-10 flex justify-center">
-                  <Link
-                    href="/scripts"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-400 font-semibold border border-blue-600/30 transition"
-                  >
-                    View All
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </>
-            ) : (
-              <div className="text-center py-12 bg-neutral-900 rounded-xl">
-                <p className="text-neutral-500">
-                  {process.env.NEXT_PUBLIC_TEBEX_PUBLIC_TOKEN
-                    ? 'No products available yet. Add products to your Tebex store.'
-                    : 'Please configure your Tebex Public Token to display products.'}
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Newsletter Section */}
-        <section className="py-16 bg-neutral-900 border-t border-neutral-800">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
-              <div className="min-w-0">
-                <h2 className="text-3xl font-bold text-white mb-4">
-                  10% off your first purchase
-                </h2>
-                <p className="text-neutral-400 mb-6">
-                  Subscribe to our newsletter to get product announcements, news, exclusive discounts, 10% off your first purchase and more right to your inbox.
-                </p>
-                <form className="flex gap-3">
-                  <input
-                    type="email"
-                    placeholder="handle@example.info"
-                    className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-neutral-900 border border-neutral-700 text-white placeholder-neutral-600 focus:outline-none focus:border-blue-500 transition"
-                  />
-                  <button
-                    type="submit"
-                    className="px-6 py-3 rounded-xl bg-white text-black font-semibold hover:bg-neutral-200 transition whitespace-nowrap"
-                  >
-                    Subscribe
-                  </button>
-                </form>
-                <p className="mt-3 text-xs text-neutral-500">
-                  By clicking subscribe you accept our{' '}
-                  <Link href="/privacy" className="underline hover:text-neutral-300 transition">privacy statement</Link>. Discount code is for new subscribers only.
-                </p>
-              </div>
-              <div className="hidden lg:flex items-center justify-center">
-                <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-8 shadow-2xl w-full max-w-xs">
-                  <p className="text-xs text-neutral-500 mb-1 uppercase tracking-widest">Newsletter</p>
-                  <p className="text-2xl font-bold text-white mb-1">Stay Updated</p>
-                  <p className="text-neutral-400 text-sm">Get exclusive deals and early access to new releases.</p>
-                  <div className="mt-6 flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-                    <span className="text-xs text-neutral-500">Subscribers get first look at new scripts</span>
-                  </div>
-                </div>
-              </div>
+        <section className="band">
+          <div className="in">
+            <img className="who" src="/home/back.webp" alt="" width={434} height={544} loading="lazy" />
+            <div className="say">
+              <h2>Achievements</h2>
+              <p style={{ fontSize: 18, marginTop: 12, color: '#e2eaff', maxWidth: '34em' }}>{"We've been around for over 3 years and are one of the fastest growing creators on the platform."}</p>
+              <AchievementsSection />
             </div>
           </div>
         </section>
 
-        {/* The Discord bot has its own page */}
-        {process.env.NEXT_PUBLIC_VENYM_URL && (
-          <section className="py-16 bg-neutral-900 border-t border-neutral-800">
-            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-              <Link href="/venym" className="group grid md:grid-cols-2 items-center rounded-2xl overflow-hidden bg-[#0a0a0b] border border-neutral-800 hover:border-[#43ee12] transition">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/venym/banner.webp" alt="Venym, Discord bot for FiveM servers" width={2720} height={960} loading="lazy" className="w-full h-full object-cover" />
-                <div className="p-7 lg:p-9">
-                  <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2">Our Discord bot for FiveM servers</h2>
-                  <p className="text-neutral-300 mb-5">Tickets, applications, live player count and moderation in one panel.</p>
-                  <span className="inline-block px-5 py-2.5 rounded-lg bg-[#43ee12] text-black font-bold text-sm">Try Venym free for 3 days</span>
-                </div>
-              </Link>
+        <section className="part">
+          <div className="in">
+            <div className="row apart" style={{ flexWrap: 'wrap', gap: 18 }}>
+              <div><h2>Reviews</h2><p className="mut" style={{ fontSize: 18, marginTop: 10 }}>{"We've received 400+ five star reviews from our customers."}</p></div>
+              <a href="/discord" target="_blank" rel="noopener noreferrer" className="btn" style={{ background: '#5865f2' }}>
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" /></svg>
+                Join Our Discord
+              </a>
             </div>
-          </section>
-        )}
-
-        {/* Achievements Section */}
-        <section className="py-20 bg-neutral-900 border-t border-neutral-800">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
-            <h2 className="text-4xl font-bold text-white mb-4">Achievements</h2>
-            <p className="text-neutral-500 mb-16">
-              {"We've been around for over 3 years and are one of the fastest growing creators on the platform."}
-            </p>
-            <AchievementsSection />
-          </div>
-        </section>
-
-        {/* Reviews Section - Paginated */}
-        <section className="py-20 bg-neutral-900 border-t border-neutral-800">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-4xl font-bold text-white text-center mb-3">Reviews</h2>
-            <p className="text-neutral-500 text-center mb-0">
-              {"We've received 400+ five star reviews from our customers."}
-            </p>
             <ReviewsPaginated reviews={displayReviews} />
           </div>
+        </section>
 
-          {/* Discord CTA under reviews */}
-          <div className="flex justify-center mt-10">
-            <a
-              href="/discord"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-3 px-7 py-3.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-semibold text-sm transition shadow-lg shadow-[#5865F2]/20"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
-              </svg>
-              Join Our Discord
-            </a>
+        <section className="part" style={{ paddingTop: 0 }}>
+          <div className="in pair">
+            {venym && (
+              <Link href="/venym" className="box tile" style={{ background: '#080a0a', borderColor: '#1f3a19' }}>
+                <div className="top"><img src="/venym/banner.webp" alt="Venym, Discord bot for FiveM servers" width={2720} height={960} loading="lazy" /></div>
+                <div className="low">
+                  <h2>Our Discord bot for FiveM servers</h2>
+                  <p style={{ color: '#c5cede', margin: '12px 0 22px' }}>Tickets, applications, live player count and moderation in one panel.</p>
+                  <span className="btn" style={{ background: '#43ee12', color: '#061003', marginTop: 'auto', minHeight: 52 }}>Try Venym free for 3 days</span>
+                </div>
+              </Link>
+            )}
+            <div className="box tile">
+              <div className="top"><img src="/home/desk.webp" alt="" width={860} height={540} loading="lazy" style={{ objectPosition: '50% 30%' }} /></div>
+              <div className="low">
+                <h2>10% off your first purchase</h2>
+                <p style={{ color: '#c5cede', marginTop: 12 }}>Subscribe to our newsletter to get product announcements, news, exclusive discounts, 10% off your first purchase and more right to your inbox.</p>
+                <form className="mail"><input type="email" placeholder="handle@example.info" aria-label="Email address" /><button type="submit" className="btn white">Subscribe</button></form>
+                <p className="mut" style={{ fontSize: 14, marginTop: 12 }}>By clicking subscribe you accept our <Link href="/privacy" className="underline">privacy statement</Link>. Discount code is for new subscribers only.</p>
+              </div>
+            </div>
           </div>
         </section>
 
         <FeaturedServers ids={serverIds} />
       </main>
-
-      <Footer storeName={storeName} />
+      <Footer storeName={webstore?.name || 'Flake Development'} />
     </div>
   );
 }
