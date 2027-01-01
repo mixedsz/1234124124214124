@@ -1,6 +1,8 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { botIcons } from '@/lib/bot-emojis';
+import { codeLine } from '@/lib/code-text';
+import { launchCode } from '@/lib/codes';
 import { discord } from '@/lib/discord';
 import { cleanMessage, fillEmojis, newEmbed, newMessage, videoIds, youtubeId, type MessageDraft } from '@/lib/message';
 import { SCRIPT_DOCS, docName } from '@/data/docs-scripts';
@@ -142,7 +144,11 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
   if (!found) return null;
   const { items, count } = found;
   const [item] = items;
-  const [{ tickets }, icons, videos] = await Promise.all([shopConfig(), botIcons(), launchVideos(items)]);
+  const paid = items.filter(i => i.amount > 0);
+  const [{ tickets }, icons, videos, code] = await Promise.all([
+    shopConfig(), botIcons(), launchVideos(items),
+    o.update || !paid.length ? null : launchCode(paid.map(i => ({ id: i.id, category: i.pkg.category?.id, price: i.amount })), item.currency),
+  ]);
 
   const given = (o.video ?? '').split(',');
   const links = items.map((i, n) => watch(youtubeId(given[n]?.trim() ?? '')) || videos[i.id]);
@@ -173,7 +179,7 @@ export async function launchDraft(ids: number[], o: LaunchOptions = {}): Promise
   const several = items.length > 1;
   const payLine = {
     ...newEmbed(), color: '',
-    description: fill(`**Pay with** ${icon('flake_card')}Card  ${icon('flake_cash')}Cash App  ${icon('flake_phonepay')}Apple Pay  ${icon('flake_crypto')}Crypto`) + (tickets ? `\n-# For Apple Pay and crypto, open a ticket in <#${tickets}>` : ''),
+    description: fill(`**Pay with** ${icon('flake_card')}Card  ${icon('flake_cash')}Cash App  ${icon('flake_phonepay')}Apple Pay  ${icon('flake_crypto')}Crypto`) + (tickets ? `\n-# For Apple Pay and crypto, open a ticket in <#${tickets}>` : '') + (code ? `\n${codeLine(code)}` : ''),
   };
 
   if (several) {

@@ -2,17 +2,17 @@ import 'server-only';
 import { discord, DiscordError, inviteLink, lockChannel, pooled, unlockChannel, type LockContext, type Overwrite } from '@/lib/discord';
 import { readJson, writeJson } from '@/lib/store';
 
-// Locks whole Discord categories and moves them, with their channels, to the bottom of the list.
+// Locks whole Discord categories: hides them from everyone except admins, and moves them, with their channels, to the bottom of the list.
 // What it was like before is saved first, so unlocking puts everything back.
 
 export const LOCKS_FILE = 'config/discord-locks.json';
-interface Saved { above: string[]; channels: Record<string, Overwrite[]> } // above = the categories that were over it
+interface Saved { above: string[]; channels: Record<string, Overwrite[]>; hidden?: boolean } // above = the categories that were over it. hidden = locked since locking also hides
 type Locks = Record<string, Saved>;
 const readLocks = async (): Promise<Locks> => (await readJson<Locks>(LOCKS_FILE)) ?? {};
 
 interface Channel { id: string; name: string; type: number; position: number; parent_id?: string | null; permission_overwrites?: Overwrite[] }
 const CATEGORY = 4;
-const MANAGE_CHANNELS = 1n << 4n, MANAGE_ROLES = 1n << 28n, ADMIN = 1n << 3n;
+const VIEW = 1n << 10n, MANAGE_CHANNELS = 1n << 4n, MANAGE_ROLES = 1n << 28n, ADMIN = 1n << 3n;
 const byPosition = (a: Channel, b: Channel) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1);
 const readChannels = (guildId: string) => discord<Channel[]>('GET', `/guilds/${guildId}/channels`);
 
@@ -30,7 +30,7 @@ export async function viewCategories(guildId: string) {
   return {
     needs,
     categories: channels.filter(c => c.type === CATEGORY).sort(byPosition).map(c => ({
-      id: c.id, name: c.name, locked: !!locks[c.id],
+      id: c.id, name: c.name, locked: !!locks[c.id], hidden: (BigInt(c.permission_overwrites?.find(o => o.id === guildId)?.deny ?? 0) & VIEW) !== 0n,
       channels: channels.filter(x => x.parent_id === c.id).sort(byPosition).map(x => x.name),
     })),
   };
@@ -61,12 +61,12 @@ export async function changeCategories(guildId: string, ids: string[], lock: boo
     for (const c of chosen) {
       const old = locks[c.id];
       const now = Object.fromEntries([c, ...inside(channels, c.id)].map(x => [x.id, x.permission_overwrites ?? []]));
-      locks[c.id] = { above: old?.above ?? order.slice(0, order.indexOf(c)).map(x => x.id), channels: { ...now, ...old?.channels } };
+      locks[c.id] = { above: old?.above ?? order.slice(0, order.indexOf(c)).map(x => x.id), channels: { ...now, ...old?.channels }, hidden: true };
     }
     await writeJson(LOCKS_FILE, locks);
   }
 
-  const context: LockContext = { guildId, meId: me.id, roles, voice: true };
+  const context: LockContext = { guildId, meId: me.id, roles, hide: true };
   const failed: string[] = [];
   let late = false;
   const each = (list: Channel[], category: string) => pooled(list, 4, async c => {
@@ -74,7 +74,7 @@ export async function changeCategories(guildId: string, ids: string[], lock: boo
     try {
       if (lock) await lockChannel(c.id, context, c.permission_overwrites);
       // A channel made after locking gets what its category had
-      else await unlockChannel(c.id, guildId, locks[category].channels[c.id] ?? locks[category].channels[category], c.permission_overwrites ?? [], true);
+      else await unlockChannel(c.id, guildId, locks[category].channels[c.id] ?? locks[category].channels[category], c.permission_overwrites ?? [], locks[category].hidden ? 'hide' : 'voice');
     } catch (err) {
       if (!(err instanceof DiscordError)) throw err;
       if (err.status === 404) return;
@@ -114,5 +114,5 @@ export async function changeCategories(guildId: string, ids: string[], lock: boo
 /** /lock and /unlock in Discord. */
 export async function categoryCommand(guildId: string, id: string, lock: boolean): Promise<string> {
   const { done, warning } = await changeCategories(guildId, [id], lock);
-  return `${warning ? '⚠️' : '✅'} **${done[0]}** ${lock ? 'is locked and at the bottom of the channel list, with its channels.' : 'is unlocked and back where it was.'}${warning ? `\n${warning}` : ''}`;
+  return `${warning ? '⚠️' : '✅'} **${done[0]}** ${lock ? 'is locked. Members can\'t see it anymore, and it is at the bottom of the channel list for you.' : 'is unlocked. Members see it again, and it is back where it was.'}${warning ? `\n${warning}` : ''}`;
 }

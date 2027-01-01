@@ -5,6 +5,7 @@ import { Hash, Megaphone } from 'lucide-react';
 import { BotEmbed, cleanEmbed, DEFAULT_EMBED } from '@/lib/bot-embed';
 import { newEmbed, newMessage } from '@/lib/message';
 import { MessagePreview } from './discord-message';
+import { NewChannel } from './new-channel';
 import { CategoryLocks } from './category-locks';
 import { ScriptsChannel } from './scripts-channel';
 import { OptionGroup, Select } from './select';
@@ -25,6 +26,7 @@ export const channelOptions = (groups: ChannelGroup[]): OptionGroup[] =>
 export function DiscordBot() {
   const [server, setServer] = useState('');
   const { data, error, reload } = useLoad<BotData>(`/api/admin/bot${server ? `?guild=${server}` : ''}`);
+  const [made, setMade] = useState(0);
   const [channel, setChannel] = useState('');
   const [results, setResults] = useState('same');
   const [lock, setLock] = useState(true);
@@ -125,7 +127,8 @@ export function DiscordBot() {
       </Card>
 
       <ScriptsChannel channels={channels} reviewsChannel={data.config?.channelId ?? ''} />
-      <CategoryLocks key={data.guild.id} guild={data.guild.id} />
+      <NewChannel key={`new-${data.guild.id}`} guild={data.guild.id} onMade={() => setMade(n => n + 1)} />
+      <CategoryLocks key={`${data.guild.id}-${made}`} guild={data.guild.id} />
       <p className="text-sm text-neutral-500 leading-relaxed">Discord shows the bot as offline because it runs on your website and only wakes up when it&apos;s used. That&apos;s normal. Wrong server? <a href={data.invite} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Add the bot to another one</a>, then refresh this page.</p>
     </div>
   );

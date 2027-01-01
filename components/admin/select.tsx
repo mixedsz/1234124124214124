@@ -9,8 +9,8 @@ export interface Option { value: string; label: string; icon?: ReactNode; hint?:
 export interface OptionGroup { label?: string; options: Option[] }
 
 /** The admin panel's dropdown: groups with headings, search for long lists, arrow keys. */
-export function Select({ label, value, onChange, groups, placeholder = 'Choose', className = '' }: {
-  label: string; value: string; onChange: (value: string) => void; groups: OptionGroup[]; placeholder?: string; className?: string;
+export function Select({ label, value, onChange, groups, placeholder = 'Choose', className = '', disabled }: {
+  label: string; value: string; onChange: (value: string) => void; groups: OptionGroup[]; placeholder?: string; className?: string; disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const all = groups.flatMap(g => g.options);
@@ -18,8 +18,8 @@ export function Select({ label, value, onChange, groups, placeholder = 'Choose',
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" role="combobox" aria-expanded={open} aria-label={label}
-          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-neutral-800/60 border text-sm text-left transition focus:outline-none focus-visible:border-blue-500 ${open ? 'border-blue-500' : 'border-neutral-700 hover:border-neutral-600'} ${className}`}>
+        <button type="button" role="combobox" disabled={disabled} aria-expanded={open} aria-label={label}
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-neutral-800/60 border text-sm text-left transition focus:outline-none focus-visible:border-blue-500 disabled:opacity-50 ${open ? 'border-blue-500' : 'border-neutral-700 hover:border-neutral-600'} ${className}`}>
           {current?.icon && <span className="text-neutral-500 flex-shrink-0">{current.icon}</span>}
           <span className={`flex-1 truncate ${current ? 'text-white' : 'text-neutral-500'}`}>{current?.label ?? placeholder}</span>
           <ChevronDown className={`w-4 h-4 text-neutral-500 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />

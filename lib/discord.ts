@@ -292,11 +292,11 @@ const COMMANDS = [
     ],
   },
   {
-    name: 'lock', description: '[Admin] Lock a category and move it to the bottom with its channels', default_member_permissions: '8',
+    name: 'lock', description: '[Admin] Hide a category from members and move it to the bottom', default_member_permissions: '8',
     options: [{ type: 7, name: 'category', description: 'Members still see it, but nobody can type in it', required: true, channel_types: [4] }],
   },
   {
-    name: 'unlock', description: '[Admin] Unlock a category and put it back where it was', default_member_permissions: '8',
+    name: 'unlock', description: '[Admin] Show a locked category again and put it back', default_member_permissions: '8',
     options: [{ type: 7, name: 'category', description: 'A category that was locked with /lock', required: true, channel_types: [4] }],
   },
   {
@@ -337,9 +337,12 @@ const TYPING = SEND | PUBLIC_THREADS | PRIVATE_THREADS | SEND_IN_THREADS;
 const putOverwrite = (channelId: string, o: Overwrite, allow: bigint, deny: bigint) =>
   discord('PUT', `/channels/${channelId}/permissions/${o.id}`, { type: o.type, allow: String(allow), deny: String(deny) });
 
-/** What locking needs to know about the server. Read once when many channels are locked. `voice`: nobody can join voice channels either. */
-export interface LockContext { guildId: string; meId: string; roles: { id: string; managed?: boolean; tags?: { bot_id?: string } }[]; voice?: boolean }
+/** What locking needs to know about the server. Read once when many channels are locked. `hide`: only server admins still see the channels, and nobody can join voice. */
+export interface LockContext { guildId: string; meId: string; roles: { id: string; managed?: boolean; tags?: { bot_id?: string } }[]; hide?: boolean }
 const CONNECT = 1n << 20n;
+/** What a lock takes away. 'voice' is how categories were locked before they were hidden too. */
+export type LockKind = 'typing' | 'voice' | 'hide';
+const STOP: Record<LockKind, bigint> = { typing: TYPING, voice: TYPING | CONNECT, hide: TYPING | CONNECT | VIEW };
 
 /** Runs a job for every item, a few at a time. */
 export async function pooled<T>(list: T[], size: number, work: (item: T) => Promise<void>): Promise<void> {
@@ -357,8 +360,8 @@ const readOverwrites = async (channelId: string) => (await discord<{ permission_
  * Locks the channel so nobody but server admins can type in it, including roles that had been
  * given permission. Returns what was changed, so unlocking can put it back exactly.
  */
-export async function lockChannel(channelId: string, { guildId, meId, roles, voice }: LockContext, now?: Overwrite[]): Promise<Overwrite[]> {
-  const stop = voice ? TYPING | CONNECT : TYPING;
+export async function lockChannel(channelId: string, { guildId, meId, roles, hide }: LockContext, now?: Overwrite[]): Promise<Overwrite[]> {
+  const stop = STOP[hide ? 'hide' : 'typing'];
   const all = now ?? await readOverwrites(channelId);
   const blank = (id: string, type: number): Overwrite => ({ id, type, allow: '0', deny: '0' });
   /** Only asks Discord when something is different. */
@@ -380,8 +383,8 @@ export async function lockChannel(channelId: string, { guildId, meId, roles, voi
   return changed;
 }
 
-export async function unlockChannel(channelId: string, guildId: string, restore: Overwrite[] = [], now?: Overwrite[], voice = false): Promise<void> {
-  const stop = voice ? TYPING | CONNECT : TYPING;
+export async function unlockChannel(channelId: string, guildId: string, restore: Overwrite[] = [], now?: Overwrite[], kind: LockKind = 'typing'): Promise<void> {
+  const stop = STOP[kind];
   const all = now ?? await readOverwrites(channelId);
   const everyone: Overwrite = { id: guildId, type: 0, allow: '0', deny: '0' };
   const before = restore.some(o => o.id === guildId) ? restore : [...restore, everyone];

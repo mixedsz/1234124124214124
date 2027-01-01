@@ -1,8 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/admin-auth';
+import { activeCodes, launchCodeChoice, saveLaunchCode } from '@/lib/codes';
+import { shopConfig, shopItems } from '@/lib/shop';
 import { createCoupon, deleteCoupon } from '@/lib/tebex-admin';
 
 export const dynamic = 'force-dynamic';
+
+// The codes that work right now, ready for the embed sender
+export async function GET(req: NextRequest) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
+  try {
+    const currency = await shopItems((await shopConfig()).edits).then(r => r.items[0]?.currency).catch(() => undefined) ?? 'USD';
+    const [codes, choice] = await Promise.all([activeCodes(currency), launchCodeChoice()]);
+    return NextResponse.json({ codes, choice });
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 502 });
+  }
+}
+
+// Which code goes under launch posts. Body: { code: '' | 'off' | a code }
+export async function PUT(req: NextRequest) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
+  const code = (await req.json().catch(() => ({}))).code;
+  if (typeof code !== 'string' || code.length > 60) return NextResponse.json({ error: 'Choose a code.' }, { status: 400 });
+  await saveLaunchCode(code);
+  return NextResponse.json({ ok: true });
+}
 
 export async function POST(req: NextRequest) {
   const denied = await requireOwner(req);

@@ -1,4 +1,5 @@
 // Ready-made messages for the embed sender. {{...}} is a part that has to be filled in, and can't be sent by accident.
+import { saleText, saleTitle, type ActiveCode } from '@/lib/code-text';
 import { newEmbed, newMessage, type EmbedDraft, type MessageDraft } from '@/lib/message';
 
 const SITE = 'https://flakedev.com';
@@ -8,7 +9,7 @@ const banner = (name: string) => `${SITE}/embeds/${name}.jpg`;
 export interface TemplateInfo {
   channels: { id: string; name: string }[];
   tickets?: string; // the ticket channel picked for the scripts message
-  offer?: { code: string; percent: number; ends: string } | null;
+  code?: ActiveCode | null; // for the sale
 }
 export interface Template { key: string; name: string; hint: string; make: (info: TemplateInfo) => MessageDraft }
 
@@ -72,11 +73,9 @@ Our Discord bot for FiveM servers.
     }),
   },
   {
-    key: 'sale', name: 'Sale', hint: 'Fills in your running discount',
-    make: ({ offer }) => message({
-      color: '#f59e0b',
-      title: offer ? `${offer.percent}% off right now` : '{{How much}}% off right now',
-      description: `Use code **\`${offer ? offer.code : '{{CODE}}'}\`** at checkout.\n\nEnds ${offer ? `<t:${Math.floor(new Date(offer.ends).getTime() / 1000)}:R>` : '{{when}}'}, so grab what you've been looking at.`,
+    key: 'sale', name: 'Sale', hint: 'Choose one of your codes',
+    make: ({ code }) => message({
+      color: '#f59e0b', title: saleTitle(code), description: saleText(code),
       image: banner('sale'),
     }, { content: '||@everyone||', ping: true, buttons: [{ label: 'Shop scripts', url: `${SITE}/scripts` }] }),
   },

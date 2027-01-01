@@ -29,7 +29,11 @@ async function request(method: string, path: string, body?: unknown) {
   return data;
 }
 
-export interface Coupon { id: number; code: string; discount?: { type?: string; percentage?: number | string; value?: number | string } }
+export interface Coupon {
+  id: number; code: string; discount?: { type?: string; percentage?: number | string; value?: number | string };
+  expire?: { redeem_unlimited?: unknown; expire_never?: unknown; limit?: number | string; date?: string };
+  effective?: { packages?: unknown; categories?: unknown }; start_date?: string; minimum?: number | string; username?: string; basket_type?: string;
+}
 export interface GiftCard { id: number; code: string; balance: { starting: string; remaining: string; currency: string }; note?: string; void?: boolean }
 
 export interface NewCoupon {

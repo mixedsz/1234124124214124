@@ -8,6 +8,7 @@ import {
   type EmbedDraft, type Emoji, type MessageDraft,
 } from '@/lib/message';
 import { dropText, LINE_MAX, MOST_SCRIPTS, whereLine, type Place } from '@/lib/drop';
+import { codeIn, withCode, type ActiveCode } from '@/lib/code-text';
 import { TEMPLATES, type TemplateInfo } from '@/lib/templates';
 import { channelOptions, type BotData } from './discord-tab';
 import { emojiUrl, MessagePreview, type Names, type Role } from './discord-message';
@@ -18,6 +19,8 @@ import { api, Button, Card, inputClass, Loading, Notice, useLoad } from './ui';
 const SAVED = 'flake-embed-draft';
 type Note = { kind: 'ok' | 'error' | 'info'; text: ReactNode } | null;
 interface Extras { emojis: Emoji[]; roles: Role[]; ai: boolean }
+interface Codes { codes: ActiveCode[]; choice: string }
+const codeOptions = (codes: ActiveCode[]) => codes.map(c => ({ value: c.code, label: `${c.code}, ${c.off} off`, hint: c.holiday ? `Holiday code, ${c.note}` : c.note }));
 interface Editing { channelId: string; messageId: string }
 
 export function EmbedSender() {
@@ -25,6 +28,7 @@ export function EmbedSender() {
   const query = server ? `?guild=${server}` : '';
   const { data: bot, error } = useLoad<BotData>(`/api/admin/bot${query}`);
   const { data: extras, error: extrasError } = useLoad<Extras>(`/api/admin/message${query}`);
+  const codes = useLoad<Codes>('/api/admin/coupons');
   const [channel, setChannel] = useState('');
   const [draft, setDraft] = useState<MessageDraft>(newMessage);
   const [loaded, setLoaded] = useState(false);
@@ -78,11 +82,11 @@ export function EmbedSender() {
             <Button aria-expanded={tool === 'open'} onClick={() => setTool(t => (t === 'open' ? '' : 'open'))}><Link2 className="w-4 h-4" /> Open a sent message</Button>
             <Button onClick={() => { change(newMessage()); setEditing(null); }}>Start over</Button>
           </div>
-          {tool === 'template' && <Templates channels={names.channels ?? []} channelGroups={channelOptions(bot.groups)} onDone={(d, name) => fill(d, `${name} is filled in. ${JSON.stringify(d).includes('{{') ? 'Replace the parts in {{ }}, then send it.' : 'Check the preview, then pick a channel and send it.'}`)} />}
+          {tool === 'template' && <Templates codes={codes.data?.codes ?? []} channels={names.channels ?? []} channelGroups={channelOptions(bot.groups)} onDone={(d, name) => fill(d, `${name} is filled in. ${JSON.stringify(d).includes('{{') ? 'Replace the parts in {{ }}, then send it.' : 'Check the preview, then pick a channel and send it.'}`)} />}
           {tool === 'copy' && (extras ? <CopyScreenshot ai={extras.ai} emojis={emojis} onDone={(d, pictures) => fill(d, `Copied from your screenshot. Check it against the original${pictures.length ? `, and add the pictures yourself: ${pictures.join(', ')}` : ''}.`)} /> : <Loading />)}
           {tool === 'open' && <OpenMessage onDone={(d, target) => fill(d, target ? 'Opened. Sending now changes that message.' : 'Copied from that message. Sending posts a new one from your bot.', target)} />}
         </Card>
-        <NewVideos groups={channelOptions(bot.groups)} />
+        <NewVideos groups={channelOptions(bot.groups)} codes={codes.data} codesError={codes.error} onSaved={codes.reload} />
         {extrasError && <Notice kind="info">Your server&apos;s emojis could not be loaded right now. Everything else works. Refresh the page in a minute to get them back.</Notice>}
 
         <Card title="Text above the embeds">
@@ -107,6 +111,17 @@ export function EmbedSender() {
           <input aria-label="YouTube link" className={inputClass} placeholder="YouTube link (optional)" value={draft.video} onChange={e => set({ video: e.target.value.trimStart() })} />
           {draft.video && <div className="mt-3"><TextBox label={hidesVideo(draft) ? 'Text on the button' : 'Text above the video'} max={hidesVideo(draft) ? LIMITS.button : 1500} value={draft.videoText} onChange={videoText => set({ videoText })} emojis={emojis} placeholder="Watch the showcase" /></div>}
           <p className="text-xs text-neutral-500 mt-1.5">{hidesVideo(draft) ? 'Shown only to the person who presses the button. Put a space between two links.' : 'Sent as its own message right after this one, so people can play it inside Discord.'}</p>
+        </Card>
+
+        <Card title="Discount code">
+          {codes.error ? <Notice kind="error">{codes.error}</Notice> : !codes.data ? <Loading /> : (() => {
+            const now = codeIn(draft), list = codes.data.codes;
+            return <>
+              <Select label="Discount code" value={now} disabled={!draft.embeds.length} onChange={v => change(withCode(draft, list.find(c => c.code === v) ?? null))} placeholder="No code"
+                groups={[{ options: [{ value: '', label: 'No code' }, ...codeOptions(list), ...(now && !list.some(c => c.code === now) ? [{ value: now, label: now, hint: 'Not active in your store anymore' }] : [])] }]} />
+              <p className="text-xs text-neutral-500 mt-1.5">{!draft.embeds.length ? 'Add an embed first.' : list.length ? 'Adds a small line with the code and its discount at the bottom. In the Sale template it changes the title and the text.' : 'You have no active codes. Make one under Discounts.'}</p>
+            </>;
+          })()}
         </Card>
 
         <Card title="Link buttons">
@@ -149,7 +164,7 @@ export function EmbedSender() {
 
 // ── The post that goes out by itself ──────────────────────────────────────────
 
-function NewVideos({ groups }: { groups: ReturnType<typeof channelOptions> }) {
+function NewVideos({ groups, codes, codesError, onSaved }: { groups: ReturnType<typeof channelOptions>; codes: Codes | null; codesError: string; onSaved: () => Promise<void> }) {
   const { data, error, reload } = useLoad<{ on: boolean; channelId: string }>('/api/admin/auto-launch');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
@@ -159,12 +174,28 @@ function NewVideos({ groups }: { groups: ReturnType<typeof channelOptions> }) {
     catch (e) { setNote({ kind: 'error', text: (e as Error).message }); }
     setBusy(false);
   };
+  const saveCode = async (code: string) => {
+    setBusy(true); setNote(null);
+    try { await api('/api/admin/coupons', { code }, 'PUT'); await onSaved(); setNote({ kind: 'ok', text: 'Saved.' }); }
+    catch (e) { setNote({ kind: 'error', text: (e as Error).message }); }
+    setBusy(false);
+  };
   return (
     <Card title="New videos">
       <p className="text-sm text-neutral-400">Every day at 7 PM New York time the bot looks for new videos on your YouTube channel. If one isn&apos;t in the channel below yet, you get the finished post in a DM and choose if it is sent. Never more than one a day: several videos share one post.</p>
       {error ? <div className="mt-4"><Notice kind="error">{error}</Notice></div> : !data ? <Loading /> : (
         <div className="mt-4 space-y-4">
           <Select label="Channel for new videos" value={data.channelId} onChange={v => { if (!busy) save(data.on, v); }} placeholder="Choose a channel" groups={groups} />
+          {codes && !codesError && (
+            <div>
+              <p className="text-sm font-medium text-neutral-300 mb-1.5">Code under launch posts</p>
+              <Select label="Code under launch posts" value={codes.choice} onChange={v => { if (!busy) saveCode(v); }} groups={[{ options: [
+                { value: '', label: 'The holiday code, when one is running' }, { value: 'off', label: 'Never add a code' }, ...codeOptions(codes.codes),
+                ...(codes.choice && codes.choice !== 'off' && !codes.codes.some(c => c.code === codes.choice) ? [{ value: codes.choice, label: codes.choice, hint: 'Not active anymore, so it is left out' }] : []),
+              ] }]} />
+              <p className="text-xs text-neutral-500 mt-1.5">Used here, in /launch and in the script templates. A code that ended is left out by itself.</p>
+            </div>
+          )}
           {data.on && !data.channelId && <Notice kind="info">I couldn&apos;t find one channel called announcements. Choose the channel, or nothing can be posted.</Notice>}
           <Button busy={busy} disabled={!data.on && !data.channelId} onClick={() => save(!data.on, data.channelId)}>{data.on ? 'Turn off' : 'Turn on'}</Button>
         </div>
@@ -344,11 +375,12 @@ function PictureInput({ label, hint, value, onChange }: { label: string; hint?: 
 const BANNERS = ['Just dropped', 'Out now', 'New script'];
 const MLO_LOOK = '2';
 
-interface Scripts extends Pick<TemplateInfo, 'offer' | 'tickets'> { look: number; items: { id: number; name: string; price: string; mlo: { spots: Place[] } | null; video: string; short: string; mini: string; line: string }[] }
+interface Scripts extends Pick<TemplateInfo, 'tickets'> { look: number; items: { id: number; name: string; price: string; mlo: { spots: Place[] } | null; video: string; short: string; mini: string; line: string }[] }
 
-function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo['channels']; channelGroups: ReturnType<typeof channelOptions>; onDone: (draft: MessageDraft, name: string) => void }) {
+function Templates({ codes, channels, channelGroups, onDone }: { codes: ActiveCode[]; channels: TemplateInfo['channels']; channelGroups: ReturnType<typeof channelOptions>; onDone: (draft: MessageDraft, name: string) => void }) {
   const { data, error } = useLoad<Scripts>('/api/admin/launch');
-  const [kind, setKind] = useState<'' | 'new' | 'mlo' | 'update'>('');
+  const [kind, setKind] = useState<'' | 'new' | 'mlo' | 'update' | 'sale'>('');
+  const [sale, setSale] = useState<string | null>(null);
   const [scripts, setScripts] = useState<string[]>(['']);
   const [picked, setLook] = useState('');
   const [lines, setLines] = useState<Record<string, string>>({});
@@ -393,6 +425,8 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
       onDone(draft, r.name);
     } catch (e) { setProblem((e as Error).message); setBusy(false); }
   };
+  const saleCode = sale ?? codes[0]?.code ?? '';
+  const use = (t: (typeof TEMPLATES)[number], code?: ActiveCode) => onDone(cleanMessage(t.make({ channels, tickets: data?.tickets, code })), t.name);
   const tile = (key: string, name: string, hint: string, onClick: () => void, on = false) => (
     <button key={key} type="button" aria-pressed={on} onClick={onClick} className={`text-left rounded-xl border px-4 py-3 transition ${on ? 'border-blue-500 bg-blue-500/10' : 'border-neutral-800 hover:border-neutral-600'}`}>
       <span className="block text-sm font-semibold text-white">{name}</span><span className="block text-xs text-neutral-500 mt-0.5">{hint}</span>
@@ -405,12 +439,22 @@ function Templates({ channels, channelGroups, onDone }: { channels: TemplateInfo
         {data && tile('new', 'New script', 'Written from your store', () => start('new'), kind === 'new')}
         {data && tile('mlo', 'New MLO', 'With its coordinates and the map', () => start('mlo'), kind === 'mlo')}
         {data && tile('update', 'Script or MLO update', 'Tell buyers what changed', () => start('update'), kind === 'update')}
-        {TEMPLATES.map(t => tile(t.key, t.name, t.hint, () => onDone(cleanMessage(t.make({ channels, tickets: data?.tickets, offer: data?.offer })), t.name)))}
+        {TEMPLATES.map(t => tile(t.key, t.name, t.hint, () => (t.key === 'sale' && codes.length ? start('sale') : use(t)), t.key === kind))}
       </div>
       {kind === 'mlo' && data && !data.items.some(i => i.mlo) && (
         <Notice kind="info">None of your store products is linked to an MLO yet. Open <a href="#mlos" className="underline">MLO map</a>, open the MLO and pick it under &quot;Product in your store&quot;. A product with MLO in its name shows up here by itself.</Notice>
       )}
-      {kind && data && (kind !== 'mlo' || data.items.some(i => i.mlo)) && (
+      {kind === 'sale' && (
+        <div className="space-y-4 border-t border-neutral-800 pt-5">
+          <div>
+            <p className="text-sm font-medium text-neutral-300 mb-1.5">Which code is the sale for?</p>
+            <Select label="Code for the sale" value={saleCode} onChange={setSale} groups={[{ options: [...codeOptions(codes), { value: 'none', label: 'Write it myself' }] }]} />
+            <p className="text-xs text-neutral-500 mt-1.5">The discount and the end date are filled in for you.</p>
+          </div>
+          <Button kind="primary" onClick={() => use(TEMPLATES.find(t => t.key === 'sale')!, codes.find(c => c.code === saleCode))}>Write the post</Button>
+        </div>
+      )}
+      {kind && kind !== 'sale' && data && (kind !== 'mlo' || data.items.some(i => i.mlo)) && (
         <div className="space-y-4 border-t border-neutral-800 pt-5">
           {(kind === 'update' ? scripts.slice(0, 1) : scripts).map((id, n) => (
             <div key={n} className="space-y-1.5">
