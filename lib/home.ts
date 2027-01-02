@@ -65,7 +65,9 @@ export function toHomeProduct(p: TebexPackage): HomeProduct {
   };
 }
 
-export interface HomePlus { plans: { id: number; price: number; months: number }[]; count: number; total: number; pictures: string[] }
+export interface Plan { id: number; price: number; months: number }
+/** `passes` is what people choose from: scripts only, and scripts with the MLOs. `plans` are the ones for scripts only. */
+export interface HomePlus { plans: Plan[]; passes: { mlos: boolean; plans: Plan[] }[]; mlos: { id: number; name: string; image: string }[]; mloCount: number; mloTotal: number; count: number; total: number; pictures: string[] }
 
 interface Payment { status?: string; packages?: { id?: number }[] }
 /** How often each product is in the latest 100 payments. Only used to sort; no numbers or names leave the server. */
@@ -105,9 +107,11 @@ export async function homeProducts(categories: TebexCategory[]) {
   // What a subscriber gets, counted from the Scripts category only
   const scripts = [...new Map(store.filter(c => /^scripts$/i.test(c.name)).flatMap(c => c.packages ?? []).filter(p => p.total_price > 0).map(p => [p.id, p])).values()];
   const plans = all.filter(p => p.total_price > 0 && (p.type === 'subscription' || /subscription/i.test(p.category?.name ?? '')))
-    .map(p => ({ id: p.id, price: p.total_price, months: Number(p.name.match(/(\d+)\s*month/i)?.[1] ?? (/month/i.test(p.name) ? 1 : 0)) }))
+    .map(p => ({ mlos: /\bmlos?\b/i.test(p.name), id: p.id, price: p.total_price, months: Number(p.name.match(/(\d+)\s*month/i)?.[1] ?? (/month/i.test(p.name) ? 1 : 0)) }))
     .filter(p => p.months > 0).sort((a, b) => a.months - b.months);
-  const plus = { plans, count: scripts.length, total: scripts.reduce((n, p) => n + p.total_price, 0), pictures: [...drops.map(p => p.image), ...scripts.map(p => p.image ?? '')].filter((x, i, l) => x && l.indexOf(x) === i).slice(0, 22) };
+  const maps = [...new Map(store.filter(c => /^mlo/i.test(c.name)).flatMap(c => c.packages ?? []).filter(p => p.total_price > 0).map(p => [p.id, p])).values()];
+  const passes = [false, true].map(mlos => ({ mlos, plans: plans.filter(p => p.mlos === mlos).map(({ id, price, months }) => ({ id, price, months })) })).filter(p => p.plans.length);
+  const plus: HomePlus = { plans: passes[0]?.plans ?? [], passes, mlos: maps.filter(p => p.image).map(p => ({ id: p.id, name: p.name, image: p.image! })), mloCount: maps.length, mloTotal: maps.filter(m => !scripts.some(x => x.id === m.id)).reduce((n, p) => n + p.total_price, 0), count: scripts.length, total: scripts.reduce((n, p) => n + p.total_price, 0), pictures: [...drops.map(p => p.image), ...scripts.map(p => p.image ?? '')].filter((x, i, l) => x && l.indexOf(x) === i).slice(0, 22) };
   const hospital = [7931343, 7931123, 7931129].map(id => all.find(p => p.id === id));
   return { tabs, drops, plus, scripts: scripts.filter(p => p.image).map(p => ({ id: p.id, name: p.name, image: p.image! })), hospital: hospital.every(p => !!p) ? hospital.map(p => toHomeProduct(p!)) : [], names: all.map(p => ({ id: p.id, name: p.name })) };
 }

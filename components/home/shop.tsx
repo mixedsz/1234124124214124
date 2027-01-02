@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { useCurrency } from '@/contexts/currency-context';
-import type { HomePlus, HomeProduct } from '@/lib/home';
+import type { HomePlus, HomeProduct, Plan } from '@/lib/home';
 import { useBuy } from './use-buy';
 
 /** $30 instead of $30.00 */
@@ -137,6 +137,9 @@ export function SubscribeCard({ plus }: { plus: HomePlus }) {
 
 /** The lowest price per month over all plans */
 export const cheapest = (plus: HomePlus) => Math.min(...plus.plans.map(p => p.price / p.months));
+export const lowest = (plans: Plan[]) => plans.reduce((a, b) => (b.price / b.months < a.price / a.months ? b : a));
+export const savedOn = (p: Plan, month: Plan) => Math.round((1 - p.price / (month.price * p.months)) * 100);
+export const passName = (mlos: boolean) => (mlos ? 'All Scripts + MLOs' : 'All Scripts');
 export const WITH_IT = ['Access to all current scripts', 'New scripts on release day', 'Priority support', 'Early access to new features', 'Exclusive Discord channels', 'Script customization help'];
 
 export function Subscription({ plus }: { plus: HomePlus }) {
@@ -156,12 +159,12 @@ export function Subscription({ plus }: { plus: HomePlus }) {
               <ul className="pts sm:grid-cols-2" style={{ '--glow': '#5f8dff' } as React.CSSProperties}>{WITH_IT.map(x => <li key={x}>{x}</li>)}</ul>
             </div>
             <div className="plans">
-              {plus.plans.map((p, i) => {
-                const saved = Math.round((1 - p.price / (month.price * p.months)) * 100), best = i === plus.plans.length - 1 && plus.plans.length > 1;
+              {plus.passes.map(pass => {
+                const low = lowest(pass.plans), one = pass.plans.find(p => p.months === 1), saved = one ? savedOn(low, one) : 0;
                 return (
-                  <Link key={p.id} href="/subscription" className={`plan ${best ? 'best' : ''}`}>
-                    <span><b style={{ fontSize: 19 }}>{p.months === 1 ? 'Monthly' : `${p.months} months`}</b>{saved > 0 && <span className="save">Save {saved}%</span>}<br /><small>{p.months === 1 ? 'Billed every month' : `${short(formatPrice(p.price / p.months))} a month`}</small></span>
-                    <span className="price">{short(formatPrice(p.price))}</span>
+                  <Link key={pass.plans[0].id} href="/subscription" className={`plan ${pass.mlos ? 'best' : ''}`}>
+                    <span><b style={{ fontSize: 19 }}>{passName(pass.mlos)}</b>{saved > 0 && <span className="save">Save {saved}%</span>}<br /><small>{pass.mlos ? `${plus.count} scripts and ${plus.mloCount} MLOs` : `${plus.count} scripts`}{low.months > 1 && `, ${short(formatPrice(low.price))} every ${low.months} months`}</small></span>
+                    <span style={{ textAlign: 'right' }}><span className="price">{short(formatPrice(low.price / low.months))}</span><br /><small>a month</small></span>
                   </Link>
                 );
               })}

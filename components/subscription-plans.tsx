@@ -8,17 +8,17 @@ import { useBasket } from '@/contexts/basket-context';
 import { useCurrency } from '@/contexts/currency-context';
 import { createBasket, getAuthUrl } from '@/lib/tebex';
 import type { HomePlus } from '@/lib/home';
-import { cheapest, short, WITH_IT } from '@/components/home/shop';
+import { lowest, passName, savedOn, short, WITH_IT } from '@/components/home/shop';
 
 export function SubscriptionPlans({ plus, scripts }: { plus: HomePlus; scripts: { id: number; name: string; image: string }[] }) {
-  const [chosen, setChosen] = useState(plus.plans.at(-1)?.id);
+  const [term, setTerm] = useState(lowest(plus.passes.flatMap(p => p.plans).concat({ id: 0, price: 1e9, months: 1 })).months);
   const [all, setAll] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [pendingSubId, setPendingSubId] = useState<number | null>(null);
   const [adding, setAdding] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<number | null>(null);
   const [fiveMToast, setFiveMToast] = useState(false);
   const [fiveMToastUsername, setFiveMToastUsername] = useState<string | null>(null);
   const { isAuthenticated, addItem, username } = useBasket();
@@ -53,13 +53,13 @@ export function SubscriptionPlans({ plus, scripts }: { plus: HomePlus; scripts: 
       return;
     }
     setAdding(id);
-    setFailed(false);
+    setFailed(null);
     try {
       await addItem(id, 1);
       router.push('/cart');
     } catch {
       setAdding(null);
-      setFailed(true);
+      setFailed(id);
     }
   }, [isAuthenticated, addItem, router]);
 
@@ -89,48 +89,73 @@ export function SubscriptionPlans({ plus, scripts }: { plus: HomePlus; scripts: 
   };
 
   const money = (n: number) => short(formatPrice(n));
-  const month = plus.plans.find(p => p.months === 1);
-  const plan = plus.plans.find(p => p.id === chosen);
-  const half = Math.ceil(plus.pictures.length / 2), rows = [plus.pictures.slice(0, half), plus.pictures.slice(half)].filter(r => r.length > 4);
-
+  const terms = [...new Set(plus.passes.flatMap(p => p.plans.map(x => x.months)))].sort((a, b) => a - b);
+  const saving = (months: number) => Math.max(0, ...plus.passes.map(({ plans }) => { const one = plans.find(p => p.months === 1), it = plans.find(p => p.months === months); return one && it ? savedOn(it, one) : 0; }));
+  const maps = plus.mlos.map(m => m.image), covers = scripts.map(x => x.image);
   return (
     <>
       <section className="sub">
-        <div className="wall" aria-hidden="true">{rows.map((r, n) => <div key={n}>{[...r, ...r].map((src, i) => <img key={i} src={src} alt="" width={224} height={126} />)}</div>)}</div>
         <div className="in">
-          <div>
+          <div className="top">
             <h1>Every script. One price.</h1>
-            <p className="lead">{month && plus.total > month.price ? `Our ${plus.count} scripts cost ${money(plus.total)} one by one. With a subscription you get them all from ${money(cheapest(plus))} a month.` : 'Get all of our current scripts, plus new scripts on release day.'}</p>
-            <ul className="pts sm:grid-cols-2" style={{ '--glow': '#5f8dff' } as React.CSSProperties}>{WITH_IT.map(x => <li key={x}>{x}</li>)}</ul>
+            <p className="lead">{plus.total > 0 && `Our ${plus.count} scripts cost ${money(plus.total)} one by one. `}Get them all with a subscription, and add every MLO if you want the maps too.</p>
           </div>
-          {plan ? (
-            <div className="pick">
-              <h2>Choose your plan</h2>
-              <div className="plans" role="radiogroup" aria-label="Plan">
-                {plus.plans.map(p => {
-                  const saved = month ? Math.round((1 - p.price / (month.price * p.months)) * 100) : 0;
-                  return (
-                    <label key={p.id} className="plan">
-                      <input type="radio" name="plan" checked={p.id === chosen} onChange={() => { setChosen(p.id); setFailed(false); }} />
-                      <i aria-hidden="true" />
-                      <span className="what"><b>{p.months === 1 ? 'Monthly' : `${p.months} months`}</b>{saved > 0 && <span className="save">Save {saved}%</span>}<small>{p.months === 1 ? 'Billed every month' : `${money(p.price)} billed every ${p.months} months`}</small></span>
-                      <span className="cost"><span className="price">{money(p.price / p.months)}</span><small>a month</small></span>
-                    </label>
-                  );
-                })}
+          {plus.passes.length ? <>
+            {terms.length > 1 && (
+              <div className="term" role="radiogroup" aria-label="How long">
+                {terms.map(m => (
+                  <label key={m}>
+                    <input type="radio" name="term" checked={m === term} onChange={() => { setTerm(m); setFailed(null); }} />
+                    <span>{m === 1 ? '1 month' : `${m} months`}{saving(m) > 0 && <b className="save">Save {saving(m)}%</b>}</span>
+                  </label>
+                ))}
               </div>
-              <button type="button" className="btn blue" disabled={adding !== null} onClick={() => handleSubscribeNow(plan.id)}>{adding !== null && <Loader2 className="w-5 h-5 animate-spin" />}{adding !== null ? 'Adding' : `Subscribe for ${money(plan.price)}`}</button>
-              <p className="due">{failed ? <span role="alert" style={{ color: '#ff9aa5' }}>The plan could not be added to your cart. Try again.</span> : `${money(plan.price)} today, then every ${plan.months === 1 ? 'month' : `${plan.months} months`}.`}</p>
+            )}
+            <div className={`passes ${plus.passes.length === 1 ? 'one' : ''}`}>
+              {plus.passes.map(({ mlos, plans }) => {
+                const plan = plans.find(p => p.months === term) ?? plans[0], month = plans.find(p => p.months === 1);
+                const saved = month ? savedOn(plan, month) : 0, worth = plus.total + (mlos ? plus.mloTotal : 0);
+                const shots = mlos ? [...maps.slice(0, 4), ...covers.slice(0, 2)] : covers.slice(0, 6);
+                return (
+                  <article key={plans[0].id} className={`pass ${mlos ? 'big' : ''}`}>
+                    <div className="shots" aria-hidden="true">{shots.map(x => <img key={x} src={x} alt="" width={320} height={180} />)}</div>
+                    <div className="body">
+                      <h2>{passName(mlos)}</h2>
+                      <p className="mut">{mlos ? 'Everything in All Scripts, plus every map we sell.' : 'Every script we sell, plus new ones on release day.'}</p>
+                      <div className="amount"><span className="price">{money(plan.price / plan.months)}</span><span>a month</span>{saved > 0 && month && <><s>{money(month.price)}</s><b className="save">Save {saved}%</b></>}</div>
+                      <p className="due">{money(plan.price)} today, then every {plan.months === 1 ? 'month' : `${plan.months} months`}.</p>
+                      <button type="button" className={`btn ${mlos ? 'blue' : 'white'}`} disabled={adding !== null} onClick={() => handleSubscribeNow(plan.id)} aria-label={`Subscribe to ${passName(mlos)} for ${money(plan.price)}`}>{adding === plan.id && <Loader2 className="w-5 h-5 animate-spin" />}{adding === plan.id ? 'Adding' : `Subscribe for ${money(plan.price)}`}</button>
+                      {failed === plan.id && <p role="alert" className="due" style={{ color: '#ff9aa5' }}>The plan could not be added to your cart. Try again.</p>}
+                      <ul className="has">
+                        <li><span>Scripts</span><b>{plus.count}</b></li>
+                        <li className={mlos ? '' : 'no'}><span>MLOs</span><b>{mlos ? plus.mloCount : 'Not included'}</b></li>
+                        <li className="sum"><span>Price one by one</span><b>{money(worth)}</b></li>
+                      </ul>
+                      <ul className="pts" style={{ '--glow': '#5f8dff' } as React.CSSProperties}>{WITH_IT.slice(1).map(x => <li key={x}>{x}</li>)}</ul>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
-          ) : <div className="pick"><h2>No plans right now</h2><p className="mut" style={{ margin: '12px 0 20px' }}>Subscriptions are not available at the moment. You can still buy every script on its own.</p><Link href="/scripts" className="btn blue">Browse Scripts</Link></div>}
+          </> : <div className="pick"><h2>No plans right now</h2><p className="mut" style={{ margin: '12px 0 20px' }}>Subscriptions are not available at the moment. You can still buy every script on its own.</p><Link href="/scripts" className="btn blue">Browse Scripts</Link></div>}
         </div>
       </section>
+
+      {plus.passes.some(p => p.mlos) && plus.mlos.length > 0 && (
+        <section className="part" style={{ paddingBottom: 0 }}>
+          <div className="in">
+            <h2>The MLOs</h2>
+            <p className="mut" style={{ fontSize: 18, marginTop: 10 }}>These come with All Scripts + MLOs.</p>
+            <div className="shelf">{plus.mlos.map(m => <Link key={m.id} href={`/product/${m.id}`}><img src={m.image} alt="" width={640} height={360} loading="lazy" /><span translate="no">{m.name}</span></Link>)}</div>
+          </div>
+        </section>
+      )}
 
       {scripts.length > 0 && (
         <section className="part">
           <div className="in">
-            <h2>What&apos;s included</h2>
-            <p className="mut" style={{ fontSize: 18, marginTop: 10 }}>All {scripts.length} scripts below, and every new one the day it comes out.</p>
+            <h2>{plus.passes.some(p => p.mlos) ? 'The scripts' : <>What&apos;s included</>}</h2>
+            <p className="mut" style={{ fontSize: 18, marginTop: 10 }}>All {scripts.length} scripts come with {plus.passes.length > 1 ? 'both plans' : 'the plan'}, and every new one the day it comes out.</p>
             <div className="shelf">
               {(all ? scripts : scripts.slice(0, 12)).map(s => <Link key={s.id} href={`/product/${s.id}`}><img src={s.image} alt="" width={640} height={360} loading="lazy" /><span translate="no">{s.name}</span></Link>)}
             </div>
