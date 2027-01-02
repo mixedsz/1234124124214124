@@ -97,7 +97,7 @@ const pageOf = (p: Prize) => `${SITE_URL}/product/${p.id}`;
 
 const pictureKey = (id: number, entered: number) => mac(`picture:${id}:${entered}`).slice(0, 24);
 const pictureUrl = (p: Prize, entered?: number) =>
-  `${SITE_URL}/api/giveaway-picture/${p.id}?v=1-${p.price.replace(/\W/g, '')}${entered === undefined ? '' : `&e=${entered}&k=${pictureKey(p.id, entered)}`}`;
+  `${SITE_URL}/api/giveaway-picture/${p.id}?v=2-${p.price.replace(/\W/g, '')}${entered === undefined ? '' : `&e=${entered}&k=${pictureKey(p.id, entered)}`}`;
 
 /** The banner. `entered` is only used with its key, so nobody else can put a number on it. */
 export async function giveawayPicture(id: number, entered: string | null, key: string | null): Promise<{ png: Buffer; done: boolean } | null> {

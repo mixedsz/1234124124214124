@@ -74,7 +74,7 @@ export function Giveaways({ channels }: { channels: OptionGroup[] }) {
               <Button busy={busy === 'skip'} disabled={!!busy} onClick={() => run('skip', {}, 'Picked another one.')}>Pick another</Button>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/giveaway-picture/${next.id}`} alt={`Giveaway banner for ${next.name}`} width={1200} height={480} className="w-full h-auto rounded-lg bg-neutral-900" />
+            <img src={`/api/giveaway-picture/${next.id}?v=2`} alt={`Giveaway banner for ${next.name}`} width={1200} height={480} className="w-full h-auto rounded-lg bg-neutral-900" />
           </div>
         )}
 

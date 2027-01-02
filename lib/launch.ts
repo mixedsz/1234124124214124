@@ -83,9 +83,21 @@ async function photoOf(item: LaunchItem): Promise<string | null> {
   }
   return null;
 }
-/** The product's own picture, or else a picture from its trailer. */
-export async function giveawayPhoto(item: LaunchItem): Promise<string | null> {
-  return (await photoOf(item)) ?? still(youtubeId((await launchVideos([item]))[item.id]));
+// YouTube keeps a frame from a quarter, the middle and three quarters of every video. The middle one is nearly always gameplay.
+// These were picked by eye because another one is better. 0 is the video's own thumbnail, and the zoom cuts off black bars
+const FRAMES: Record<string, [frame: 0 | 1 | 2 | 3, zoom?: number]> = {
+  VlEGZp1hKhE: [3], x5HS0iSLJvE: [3], '8VyDMKzCvUQ': [3], j42wkCN2SQY: [0], '-C9TFnx2Di4': [3, 1.3],
+};
+/** Gameplay from the trailer. The store's own pictures are often title cards, so those only fill in when there is no video. */
+export async function giveawayPhoto(item: LaunchItem): Promise<{ src: string; zoom: number } | null> {
+  const id = youtubeId((await launchVideos([item]))[item.id]);
+  const [frame, zoom = 1] = FRAMES[id ?? ''] ?? [2];
+  if (id && frame) {
+    const res = await fetch(`https://i.ytimg.com/vi/${id}/maxres${frame}.jpg`, { signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (res?.ok) return { src: `data:image/jpeg;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`, zoom };
+  }
+  const src = (await still(id)) ?? await photoOf(item);
+  return src ? { src, zoom: 1 } : null;
 }
 const colorOf = (i: LaunchItem) => (i.mlo ? '#1f66ff' : COLORS[i.group]);
 

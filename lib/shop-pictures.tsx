@@ -202,7 +202,7 @@ export async function drawDrop(title: string, items: DropPicture[]): Promise<Buf
     </div>, w, h, fonts);
 }
 
-export interface GiveawayPicture { top: string; name: string; line: string; icon: IconName; photo: string | null; dim: boolean }
+export interface GiveawayPicture { top: string; name: string; line: string; icon: IconName; photo: { src: string; zoom: number } | null; dim: boolean }
 
 /** The banner of a weekly giveaway: the words on the left, the product on the right. */
 export async function drawGiveaway(p: GiveawayPicture): Promise<Buffer> {
@@ -216,7 +216,7 @@ export async function drawGiveaway(p: GiveawayPicture): Promise<Buffer> {
   return draw(
     <div style={{ width: w, height: h, display: 'flex', position: 'relative', fontFamily: 'Archivo', color: '#fff', backgroundColor: p.photo ? dark : '#17306f' }}>
       {p.photo
-        ? <img src={p.photo} width={853} height={h} style={{ position: 'absolute', left: w - 853 + 40, top: 0, objectFit: 'cover' }} />
+        ? <img src={p.photo.src} width={Math.round(853 * p.photo.zoom)} height={Math.round(h * p.photo.zoom)} style={{ position: 'absolute', left: Math.round(w - 387 - 853 * p.photo.zoom / 2), top: Math.round(h * (1 - p.photo.zoom) / 2), objectFit: 'cover' }} />
         : <div style={{ position: 'absolute', left: 770, top: 95, display: 'flex' }}><Icon name={p.icon} size={290} /></div>}
       {p.dim && <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, display: 'flex', backgroundColor: 'rgba(10,16,32,0.66)' }} />}
       <img src={panel} width={w} height={h} style={{ position: 'absolute', left: 0, top: 0 }} />
