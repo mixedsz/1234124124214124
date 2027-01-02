@@ -131,7 +131,7 @@ export function SubscriptionPlans({ plus, scripts }: { plus: HomePlus; scripts: 
                         <li className={mlos ? '' : 'no'}><span>MLOs</span><b>{mlos ? plus.mloCount : 'Not included'}</b></li>
                         <li className="sum"><span>Price one by one</span><b>{money(worth)}</b></li>
                       </ul>
-                      <ul className="pts" style={{ '--glow': '#5f8dff' } as React.CSSProperties}>{WITH_IT.slice(1).map(x => <li key={x}>{x}</li>)}</ul>
+                      <ul className="pts" style={{ '--glow': '#5f8dff' } as React.CSSProperties}>{WITH_IT.slice(1).map((x, i) => <li key={x}>{mlos && i === 0 ? 'New scripts and MLOs on release day' : x}</li>)}</ul>
                     </div>
                   </article>
                 );
@@ -145,7 +145,7 @@ export function SubscriptionPlans({ plus, scripts }: { plus: HomePlus; scripts: 
         <section className="part" style={{ paddingBottom: 0 }}>
           <div className="in">
             <h2>The MLOs</h2>
-            <p className="mut" style={{ fontSize: 18, marginTop: 10 }}>These come with All Scripts + MLOs.</p>
+            <p className="mut" style={{ fontSize: 18, marginTop: 10 }}>These come with All Scripts + MLOs, and every new one the day it comes out.</p>
             <div className="shelf">{plus.mlos.map(m => <Link key={m.id} href={`/product/${m.id}`}><img src={m.image} alt="" width={640} height={360} loading="lazy" /><span translate="no">{m.name}</span></Link>)}</div>
           </div>
         </section>
