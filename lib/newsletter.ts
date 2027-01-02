@@ -1,10 +1,13 @@
 import 'server-only';
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'crypto';
 import { BlobNotFoundError, head, put } from '@vercel/blob';
 import { unstable_cache } from 'next/cache';
+import { fingerprint, hasDatabase, keyOf, lock, MOVED, pairs, run, SIGNUPS_KEY, unlock } from '@/lib/database';
 import { createCoupon, listCoupons } from '@/lib/tebex-admin';
 
 // Newsletter signups.
+//
+// In the database, once the owner moved everything there: one encrypted signup per address, and at most DAILY new ones a day,
+// so a flood of fake signups can't use up the free plan. Before that they are in Blob:
 //
 // Files in this store can be opened by anyone who knows their address, so an email address is never saved readable:
 // every signup is encrypted with a key only the server has. Signups are numbered per month (2026-12/1, /2 …). Finding the
@@ -24,24 +27,6 @@ const wait = () => AbortSignal.timeout(10_000);
 const file = (month: string, n: number) => `newsletter/${month}/${n}.txt`;
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-function key(): Buffer {
-  const secret = process.env.ADMIN_SESSION_SECRET || process.env.DISCORD_CLIENT_SECRET;
-  if (!secret) throw new Error('No secret to encrypt with');
-  return createHmac('sha256', secret).update('flake-newsletter-v1').digest();
-}
-function lock(data: unknown): string {
-  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', key(), iv);
-  const body = Buffer.concat([c.update(JSON.stringify(data), 'utf8'), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
-}
-function unlock<T>(text: string): T | null {
-  try {
-    const b = Buffer.from(text, 'base64'), d = createDecipheriv('aes-256-gcm', key(), b.subarray(0, 12));
-    d.setAuthTag(b.subarray(12, 28));
-    return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8')) as T;
-  } catch { return null; }
-}
-
 const find = (name: string) => head(name, { abortSignal: wait() }).catch(err => { if (err instanceof BlobNotFoundError) return null; throw err; });
 
 /** How many signups a month has. They have no gaps, so a few looks are enough. */
@@ -53,7 +38,22 @@ async function countOf(month: string): Promise<number> {
   return low;
 }
 
+const DAILY = 200;
+let fullUntil = 0;
+/** False when signups are still kept in Blob. */
+async function saveToDatabase(email: string): Promise<boolean> {
+  if (fullUntil > Date.now()) throw new ListFull('The newsletter has no room for more signups today');
+  const day = keyOf(`signups:${new Date().toISOString().slice(0, 10)}`), id = fingerprint(email);
+  const [moved, known, busy, today] = await run<[string | null, number, string | null, number]>(['HGET', SIGNUPS_KEY, MOVED], ['HEXISTS', SIGNUPS_KEY, id], ['GET', keyOf('busy')], ['INCR', day], ['EXPIRE', day, 172_800]);
+  if (busy) throw new Error('Everything is being moved right now');
+  if (!moved) return false;
+  if (today > DAILY) { fullUntil = new Date().setUTCHours(24, 0, 0, 0); throw new ListFull('The newsletter has no room for more signups today'); }
+  if (!known) await run(['HSETNX', SIGNUPS_KEY, id, lock({ email, at: new Date().toISOString() } satisfies Signup)]);
+  return true;
+}
+
 export async function saveSignup(email: string): Promise<void> {
+  if (hasDatabase() && await saveToDatabase(email)) return;
   const month = thisMonth(), text = lock({ email, at: new Date().toISOString() } satisfies Signup);
   let n = (await countOf(month)) + 1;
   for (let attempt = 0; attempt < 4; attempt++, n++) {
@@ -77,6 +77,19 @@ function months(): string[] {
 
 /** Everyone who signed up, newest first, each address once. Only for the owner. */
 export async function listSignups(): Promise<{ signups: Signup[]; unreadable: number }> {
+  if (hasDatabase()) {
+    const all = pairs((await run<[string[]]>(['HGETALL', SIGNUPS_KEY]))[0]);
+    if (all[MOVED]) {
+      delete all[MOVED];
+      const list = Object.values(all).map(text => unlock<Signup>(text)), signups = list.filter(s => s !== null);
+      return { signups: signups.sort((a, b) => b.at.localeCompare(a.at)), unreadable: list.length - signups.length };
+    }
+  }
+  return blobSignups();
+}
+
+/** The signups in Blob, also after everything was moved. */
+export async function blobSignups(): Promise<{ signups: Signup[]; unreadable: number }> {
   let unreadable = 0;
   const found = new Map<string, Signup>();
   for (const month of months()) {
@@ -98,6 +111,14 @@ export async function listSignups(): Promise<{ signups: Signup[]; unreadable: nu
 
 /** Takes an address off the list. The number stays in use, with nothing in it. */
 export async function removeSignup(email: string): Promise<void> {
+  if (hasDatabase()) {
+    const [moved] = await run<[string | null, number]>(['HGET', SIGNUPS_KEY, MOVED], ['HDEL', SIGNUPS_KEY, fingerprint(email)]);
+    // The old copy in Blob goes too. When that fails it's only an encrypted leftover that nothing reads
+    if (moved) return removeFromBlob(email).catch(err => console.error('[Newsletter] Old copy:', String(err)));
+  }
+  return removeFromBlob(email);
+}
+async function removeFromBlob(email: string): Promise<void> {
   for (const month of months()) {
     const total = await countOf(month);
     for (let n = 1; n <= total; n++) {

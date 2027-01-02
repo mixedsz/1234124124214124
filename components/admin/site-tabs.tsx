@@ -50,7 +50,7 @@ export function Reviews() {
 }
 
 export function Website() {
-  return <div className="space-y-6"><SystemCheck /><DiscordInvite /><div className="grid lg:grid-cols-2 gap-6 items-start"><ShowcaseVideo /><FeaturedServers /></div></div>;
+  return <div className="space-y-6"><SystemCheck /><Database /><DiscordInvite /><div className="grid lg:grid-cols-2 gap-6 items-start"><ShowcaseVideo /><FeaturedServers /></div></div>;
 }
 
 interface CheckResult { group: 'Flake' | 'Venym'; name: string; status: 'ok' | 'fail' | 'off'; detail: string }
@@ -87,6 +87,44 @@ function SystemCheck() {
           </section>
         );
       })}
+    </Card>
+  );
+}
+
+interface DatabaseInfo { connected: boolean; preview: boolean; moved: string | null; files: number; signups: number; backup: string | null; canRestore: boolean }
+
+function Database() {
+  const { data, error, reload } = useLoad<DatabaseInfo>('/api/admin/database');
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState<Message>(null);
+  const move = async (action: 'move' | 'back') => {
+    if (action === 'back' && !window.confirm('Put everything back in Vercel Blob? This uses about 20 of your 2,000 Blob saves.')) return;
+    setBusy(action); setMessage(null);
+    try {
+      const r = await api<{ files: number; signups?: number; unreadable?: number }>('/api/admin/database', { action });
+      setMessage({ kind: 'ok', text: action === 'back' ? `Done. All ${r.files} files are back in Blob.` : `Done. ${r.files} files and ${r.signups} newsletter sign-ups were copied and checked one by one.${r.unreadable ? ` ${r.unreadable} sign-ups could not be read and were left in Blob.` : ''}` });
+      await reload();
+    } catch (e) { setMessage({ kind: 'error', text: (e as Error).message }); }
+    setBusy('');
+  };
+  const waiting = data?.connected && !data.moved;
+  return (
+    <Card title="Database" action={waiting && <Button kind="primary" busy={busy === 'move'} onClick={() => move('move')}>{busy ? 'Moving' : data.canRestore ? 'Put the backup back' : 'Move to the database'}</Button>}>
+      {error ? <Notice kind="error">{error}</Notice> : !data ? <p className="text-sm text-neutral-500">Checking your database…</p> : (
+        <div className="text-sm text-neutral-400 space-y-2">
+          {!data.connected && <p>No database is connected, so your settings are saved in Vercel Blob. Add Upstash for Redis under Storage in Vercel, then redeploy.</p>}
+          {waiting && (data.canRestore
+            ? <p className="text-yellow-300">Your database is empty. The last backup is from {when(data.backup!)}.</p>
+            : <p>Your database is connected but not in use yet. Moving copies your settings, reviews, docs and newsletter sign-ups, and takes under a minute. Nothing in Blob is deleted. Don&apos;t save anything else until it&apos;s done.</p>)}
+          {data.moved && <>
+            <p><span className="text-green-300 font-medium">In use.</span> {data.files} files and {data.signups} newsletter sign-ups since {when(data.moved)}.</p>
+            {!data.preview && <p>{data.backup ? `Last backup: ${when(data.backup)}. A new one is made every day.` : 'No backup yet. One is made every day.'}</p>}
+            {!data.preview && <button onClick={() => move('back')} disabled={!!busy} className="text-neutral-500 underline hover:text-white disabled:opacity-50">{busy === 'back' ? 'Going back…' : 'Go back to Blob'}</button>}
+          </>}
+          {data.preview && <p>This is a test version of your website. It gets its own copy, so your live website stays as it is.</p>}
+        </div>
+      )}
+      {message && <div className="mt-4"><Notice kind={message.kind}>{message.text}</Notice></div>}
     </Card>
   );
 }

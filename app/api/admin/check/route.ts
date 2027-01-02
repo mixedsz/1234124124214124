@@ -8,6 +8,8 @@ import { createCoupon, deleteCoupon, listCoupons, tebexAdmin } from '@/lib/tebex
 import { getPackages } from '@/lib/tebex';
 import { getVenymPackages, isVenym } from '@/lib/products';
 import { licenseDays, licenseName } from '@/lib/venym-length';
+import { movedAt } from '@/lib/store';
+import { keyOf, run as database } from '@/lib/database';
 import { venym, venymReady, type VenymState } from '@/lib/venym';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +19,11 @@ interface Check { name: string; group: 'Flake' | 'Venym'; status: 'ok' | 'fail' 
 
 async function storage(): Promise<string> {
   const text = randomBytes(12).toString('hex');
+  if (await movedAt()) {
+    const [, back] = await database<[string, string, number]>(['SET', keyOf('check'), text, 'EX', 60], ['GET', keyOf('check')], ['DEL', keyOf('check')]);
+    if (back !== text) throw new Error('A test was saved in the database but did not read back correctly.');
+    return 'Saved a test in your database, read it back and deleted it. Docs, reviews, products and settings save here.';
+  }
   const pathname = `check/${text}.json`;
   const { url } = await put(pathname, text, { access: 'public', addRandomSuffix: false, contentType: 'application/json' });
   try {

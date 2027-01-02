@@ -34,7 +34,7 @@ const PAGES: Page[] = [
   { id: 'discord', label: 'Review message', icon: MessageSquareHeart, group: 'Discord', view: <DiscordBot section="discord" />, find: ['Discord bot', 'Reviews channel', 'Lock the reviews channel'] },
   { id: 'reviews', label: 'Reviews', icon: Star, group: 'Website', view: <Reviews />, find: ['Delete a review'] },
   { id: 'docs', label: 'Documentation', icon: BookOpen, group: 'Website', view: <Docs />, find: ['Write docs for a script'] },
-  { id: 'website', label: 'Website', icon: Globe, group: 'Website', view: <Website />, find: ['Homepage video', 'Featured servers', 'Discord invite', 'Is everything working?'] },
+  { id: 'website', label: 'Website', icon: Globe, group: 'Website', view: <Website />, find: ['Homepage video', 'Featured servers', 'Discord invite', 'Is everything working?', 'Database'] },
   { id: 'venym', label: 'Venym keys', icon: KeyRound, group: 'Website', view: <Venym />, find: ['Make a key'] },
 ];
 const GROUPS = ['Store', 'Discord', 'Website'];

@@ -1,7 +1,12 @@
 import { BlobNotFoundError, del, head, list, put } from '@vercel/blob';
 import { revalidateTag, unstable_cache } from 'next/cache';
+import { FILES_KEY, hasDatabase, isPreview, keyOf, lock, MOVED, pairs, run, SIGNUPS_KEY, unlock } from '@/lib/database';
 
-// JSON files in Vercel Blob.
+// The website's own JSON files: settings, reviews, docs and so on. They are in the database (lib/database.ts) once the owner
+// moved them there in the admin panel, and in Vercel Blob before that. An encrypted backup of the whole database goes to
+// Blob every day. Visitors see that when the database can't be reached, but nothing is ever saved on top of it.
+//
+// JSON files in Vercel Blob:
 //
 // Blob's free plan allows 2,000 list/put calls in 30 days and locks the store for 30 days after that. Reading a file or
 // its details does not count. Overwriting a file can show the old version for up to a minute. So:
@@ -88,17 +93,106 @@ async function load<T>({ url, version }: Saved, pathname: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+const MODE = 'store-mode';
+type Look<T> = { moved: false } | { moved: true; data: T | null };
+async function look<T>(pathname: string): Promise<Look<T>> {
+  const [[moved, text]] = await run<[[string | null, string | null]]>(['HMGET', FILES_KEY, MOVED, pathname]);
+  if (moved) return { moved: true, data: text === null ? null : JSON.parse(text) as T };
+  await refuseEmpty();
+  return { moved: false };
+}
+
 /** Always fresh, for use right before changing something. Null when nothing was ever saved; throws when storage can't be read. */
 export async function readJson<T>(pathname: string): Promise<T | null> {
+  if (hasDatabase()) { const found = await look<T>(pathname); if (found.moved) return found.data; }
   const latest = (await currentFiles())[pathname];
   return latest ? load<T>(latest, pathname) : null;
 }
 
 /** For showing things, to visitors and in the admin panel. Refreshed by writeJson. Throws when storage can't be read. */
 export async function cachedJson<T>(pathname: string): Promise<T | null> {
+  if (hasDatabase()) {
+    try {
+      const found = await unstable_cache(() => look<T>(pathname), ['database', FILES_KEY, pathname], { tags: [pathname, MODE], revalidate: WEEK })();
+      if (found.moved) return found.data;
+    } catch (err) {
+      const backup = await recentBackup();
+      console.error(`[Store] ${pathname} from ${backup ? 'the backup' : 'Blob'}:`, String(err));
+      if (backup) return backup.files[pathname] ? JSON.parse(backup.files[pathname]) as T : null;
+    }
+  }
   const latest = (await cachedFiles())[pathname];
   // A saved version never changes, so its contents can be kept
   return latest ? unstable_cache(() => load<T>(latest, pathname), ['store', latest.url, String(latest.version)], { tags: [pathname], revalidate: WEEK })() : null;
+}
+
+// ── Backups of the database ───────────────────────────────────────────────────
+
+const BACKUP = 'config/database-backup.txt';
+export interface Backup { at: string; files: Record<string, string>; signups: Record<string, string> }
+
+/** The last backup, or null when everything was never moved (or moved back). Throws when there is one that can't be read. */
+export async function readBackup(): Promise<Backup | null> {
+  if (isPreview) return null; // only the live website makes them
+  const blob = await head(BACKUP, { abortSignal: wait() }).catch(err => { if (err instanceof BlobNotFoundError) return null; throw err; });
+  if (!blob) return null;
+  const res = await fetch(`${blob.url}?v=${new Date(blob.uploadedAt).getTime()}`, { cache: 'no-store', signal: wait() });
+  const backup = res.ok ? unlock<Backup>(await res.text()) : null;
+  if (!backup) throw new Error('The backup of the database could not be read');
+  return backup;
+}
+let recent: { until: number; backup: Backup | null } | undefined;
+async function recentBackup(): Promise<Backup | null> {
+  if (!recent || recent.until < Date.now()) recent = { until: Date.now() + 300_000, backup: await readBackup().catch(() => null) };
+  return recent.backup;
+}
+
+/** A backup means everything was moved. A database without anything in it was emptied or replaced then, and the old files in Blob must not quietly come back. */
+let neverMoved = 0;
+async function refuseEmpty(): Promise<void> {
+  if (isPreview || neverMoved > Date.now()) return;
+  const there = await head(BACKUP, { abortSignal: wait() }).catch(err => { if (err instanceof BlobNotFoundError) return null; throw err; });
+  if (there) throw new Error('The database is empty. Press "Put the backup back" on the Website page of the admin panel.');
+  neverMoved = Date.now() + 600_000;
+}
+
+/** Two copies: the newest, and one for each day of the week. */
+export async function saveBackup(): Promise<void> {
+  if (isPreview) return;
+  const [files, signups] = (await run<[string[], string[]]>(['HGETALL', FILES_KEY], ['HGETALL', SIGNUPS_KEY])).map(pairs);
+  if (!files[MOVED]) throw new Error('The database is empty, so there is nothing to back up');
+  delete files[MOVED]; delete signups[MOVED];
+  const text = lock({ at: new Date().toISOString(), files, signups } satisfies Backup);
+  await put(BACKUP.replace('.txt', `-${new Date().getUTCDay()}.txt`), text, options('text/plain', true));
+  await put(BACKUP, text, options('text/plain', true));
+  neverMoved = 0; recent = undefined;
+}
+
+/** When everything was moved to the database, or null when it's still in Blob. */
+export async function movedAt(): Promise<string | null> {
+  return hasDatabase() ? (await run<[string | null]>(['HGET', FILES_KEY, MOVED]))[0] : null;
+}
+
+/** For moving: the text of every file in Blob, and a mark that changes with every save. */
+export async function blobFiles(): Promise<{ mark: string; files: Record<string, string> }> {
+  const list = Object.entries(await currentFiles()), files: Record<string, string> = {};
+  for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map(async ([name, f]) => { files[name] = JSON.stringify(await load(f, name)); }));
+  return { mark: JSON.stringify(list.map(([name, f]) => [name, f.version]).sort()), files };
+}
+/** For moving back: saves these files to Blob again, with a single change of the index, and forgets the backup. */
+export async function toBlob(files: Record<string, string>): Promise<void> {
+  const version = Date.now(), saved: Files = {};
+  for (const [name, text] of Object.entries(files)) saved[name] = { url: (await put(`${name}.v/${version}.json`, text, options('application/json'))).url, version };
+  await changeIndex(index => { Object.assign(index, saved); });
+}
+export async function dropBackup(): Promise<void> {
+  const last = await head(BACKUP, { abortSignal: wait() }).catch(err => { if (err instanceof BlobNotFoundError) return null; throw err; });
+  if (last) await del(last.url);
+  recent = undefined;
+}
+/** Everything is read again, from the place where it is now. */
+export function forgetEverything(names: string[]): void {
+  for (const tag of [MODE, FILES, ...names]) revalidateTag(tag, { expire: 0 });
 }
 
 // ── Saving ────────────────────────────────────────────────────────────────────
@@ -124,8 +218,20 @@ function changeIndex(change: (files: Files) => void): Promise<void> {
   return next;
 }
 
+export const BUSY_KEY = keyOf('busy');
+
 export async function writeJson(pathname: string, data: unknown): Promise<void> {
   const text = JSON.stringify(data);
+  if (hasDatabase()) {
+    const [moved, busy] = await run<[string | null, string | null]>(['HGET', FILES_KEY, MOVED], ['GET', BUSY_KEY]);
+    if (busy) throw new Error('Your settings are being moved right now. Try again in a minute.');
+    if (moved) {
+      await run(['HSET', FILES_KEY, pathname, text]);
+      revalidateTag(pathname, { expire: 0 });
+      return;
+    }
+    await refuseEmpty();
+  }
   const version = Date.now();
   const { url } = await put(`${pathname}.v/${version}.json`, text, options('application/json'));
   try {
@@ -141,8 +247,12 @@ export async function writeJson(pathname: string, data: unknown): Promise<void> 
   revalidateTag(FILES, { expire: 0 });
 }
 
-/** Once a day, with one listing: repairs the index when it missed a save, and deletes all but the newest few versions (deleting is free). */
+/** Once a day. Makes a backup of the database. Without one, with one listing: repairs the index when it missed a save, and deletes all but the newest few versions (deleting is free). */
 export async function tidyStore(pathnames: string[]): Promise<void> {
+  if (hasDatabase()) {
+    if (await movedAt()) return saveBackup();
+    await refuseEmpty();
+  }
   const all = await listAll();
   const index = await readIndex();
   const missed = Object.entries(newest(all)).filter(([name, f]) => f.version > (index?.files[name]?.version ?? -1));
