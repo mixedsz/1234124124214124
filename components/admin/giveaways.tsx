@@ -6,7 +6,7 @@ import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad, when } 
 
 interface Settings { on: boolean; channelId: string; scriptMin: number; scriptMax: number; mloMax: number }
 interface Data {
-  settings: Settings; scripts: number; mlos: number;
+  pinged: number | null; bell: string | null; settings: Settings; scripts: number; mlos: number;
   current: { name: string; kind: string; ends: string; entered: number | null; link: string } | null;
   next: { id: number; name: string; kind: string; price: string; at: string } | null;
   past: { n: number; name: string; entered: number; winner: string; state: 'claimed' | 'closed' | 'waiting'; link: string }[];
@@ -42,7 +42,7 @@ export function Giveaways({ channels }: { channels: OptionGroup[] }) {
   return (
     <Card title={title} className="max-w-3xl">
       <div className="space-y-5">
-        <p className="text-sm text-neutral-400 leading-relaxed">Every Friday at 7 PM New York time the bot picks a winner and starts the next giveaway: a script one week, an MLO the next. It pings everyone when one starts. Winners get a code that works once, and have 48 hours to claim it.</p>
+        <p className="text-sm text-neutral-400 leading-relaxed">Every Friday at 7 PM New York time the bot picks a winner and starts the next giveaway: a script one week, an MLO the next. It pings the Giveaways role when one starts, never everyone. People get that role with a button under a message that always stays last in the channel. Winners get a code that works once, and have 48 hours to claim it.</p>
 
         {current && (
           <div className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-4 flex items-center justify-between gap-4 flex-wrap">
@@ -61,10 +61,12 @@ export function Giveaways({ channels }: { channels: OptionGroup[] }) {
         <Field label="Post them in"><Select label="Giveaway channel" value={form.channelId} onChange={v => set({ channelId: v })} placeholder="Choose a channel" groups={channels} /></Field>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{price('Scripts from ($)', 'scriptMin')}{price('Scripts up to ($)', 'scriptMax')}{price('MLOs up to ($)', 'mloMax')}</div>
         <p className="text-sm text-neutral-500">{data.scripts} scripts and {data.mlos} MLOs fit the saved prices. None comes back before they all had a turn.</p>
+        {data.bell && <p className="text-sm text-neutral-500">{data.pinged !== null && `${data.pinged} ${data.pinged === 1 ? 'person has' : 'people have'} the Giveaways role. `}<a href={data.bell} target="_blank" rel="noopener noreferrer" className="underline">See the button in Discord</a></p>}
+        {data.settings.on && !data.bell && <Notice kind="info">The message where people get the Giveaways role isn&apos;t in Discord yet. Press Save to send it.</Notice>}
         {note && <Notice kind={note.kind}>{note.text}</Notice>}
         <div className="flex gap-3 flex-wrap">
           <Button kind="primary" busy={busy === 'save'} disabled={!!busy || (form.on && !form.channelId)} onClick={() => run('save', { ...form }, 'Saved.')}>Save</Button>
-          {data.settings.on && !current && <Button busy={busy === 'start'} disabled={!!busy} onClick={() => run('start', {}, 'The giveaway is posted.', `Start the giveaway for ${next?.name} now? This pings everyone in your server.`)}>Start one now</Button>}
+          {data.settings.on && !current && <Button busy={busy === 'start'} disabled={!!busy} onClick={() => run('start', {}, 'The giveaway is posted.', `Start the giveaway for ${next?.name} now? This pings everybody with the Giveaways role.`)}>Start one now</Button>}
         </div>
 
         {next && (

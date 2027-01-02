@@ -2,7 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { dmOwner } from '@/lib/auto-launch';
 import { discord, DiscordError, findGuild, type Overwrite } from '@/lib/discord';
-import { giveawayPhoto, launchItems, NO_PING, type LaunchItem } from '@/lib/launch';
+import { giveawayPhoto, launchItems, type LaunchItem } from '@/lib/launch';
 import { SITE_URL } from '@/lib/seo';
 import { letBotPost, money, safe } from '@/lib/shop';
 import { drawGiveaway } from '@/lib/shop-pictures';
@@ -14,6 +14,9 @@ import { createPrize, deleteCoupon, PRIZE } from '@/lib/tebex-admin';
 // Who entered is NOT kept in Blob, because that allows too few saves. The bot writes it in a hidden Discord channel, one
 // line per change: "#12 + id id" or "#12 - id". Reading those lines in order always gives the same answer, also when two
 // servers write at the same time.
+//
+// A start pings the Giveaways role, never everyone. People give themselves that role with the button under the message
+// that always comes last in the channel. It's a button and not a reaction, because Discord only tells this bot about buttons.
 
 const FILE = 'config/giveaways.json';
 const V2 = 1 << 15, EPHEMERAL = 1 << 6;
@@ -24,7 +27,7 @@ const MOST_WINNERS = 4;      // after this many people didn't claim, the prize i
 const BLUE = 0x1f5cff, GRAY = 0x4e5058;
 
 export type Kind = 'script' | 'mlo';
-interface Prize { n: number; kind: Kind; id: number; name: string; price: string; channelId: string; messageId: string; ends: string }
+interface Prize { n: number; kind: Kind; id: number; name: string; price: string; channelId: string; messageId: string; ends: string; role?: string }
 interface Past extends Prize { entered: number; winners: string[]; winMessageId?: string; claimBy?: string; claimed?: boolean; closed?: boolean }
 interface State {
   on: boolean; channelId: string; logId: string;
@@ -33,8 +36,10 @@ interface State {
   scriptMin: number; scriptMax: number; mloMax: number;
   used: Record<Kind, number[]>;     // nothing comes back before everything had a turn
   current: Prize | null; past: Past[];
+  role: string;                     // who gets pinged
+  bell: { channelId: string; messageId: string } | null; // the message where people get that role
 }
-const START: State = { on: false, channelId: '', logId: '', n: 0, next: 'script', nextAt: '', skip: 0, scriptMin: 18, scriptMax: 22, mloMax: 30, used: { script: [], mlo: [] }, current: null, past: [] };
+const START: State = { on: false, channelId: '', logId: '', n: 0, next: 'script', nextAt: '', skip: 0, scriptMin: 18, scriptMax: 22, mloMax: 30, used: { script: [], mlo: [] }, current: null, past: [], role: '', bell: null };
 
 const live = () => !process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'production';
 const sleep = (ms: number) => new Promise(done => setTimeout(done, ms));
@@ -132,7 +137,7 @@ const only = (...components: unknown[]) => ({ flags: V2 | EPHEMERAL, components:
 const openMessage = (p: Prize, entered: number) => ({
   flags: V2,
   components: [
-    text('||@everyone||'),
+    ...(p.role === undefined ? [text('||@everyone||')] : p.role ? [text(`<@&${p.role}>`)] : []), // from before the role existed: everyone
     box(BLUE,
       banner(pictureUrl(p), `Weekly giveaway: ${p.name}`),
       text(`## Win ${the(p)}\nThis week's free ${word(p.kind)}. It's ${p.price} in the store.`),
@@ -161,6 +166,13 @@ const winMessage = (p: Past) => {
       row(button(3, p.claimed ? 'Open my code' : 'Claim prize', `gw_claim:${p.n}`, '🎁')))],
   };
 };
+const bellMessage = (s: State, count: number | null) => ({
+  flags: V2, allowed_mentions: QUIET,
+  components: [box(BLUE,
+    text(`## Want to win the next giveaway?\nPress the button to get the <@&${s.role}> role, and you'll be pinged every time a new one starts.`),
+    text(`**Next giveaway** <t:${Math.floor(new Date(s.nextAt).getTime() / 1000)}:F>${count === null ? '' : `\n**Getting pinged** ${people(count)}`}`),
+    row(button(1, 'Ping me for giveaways', 'gw_bell', '🔔')))],
+});
 const edit = (channelId: string, messageId: string, body: object) =>
   discord('PATCH', `/channels/${channelId}/messages/${messageId}`, { allowed_mentions: QUIET, ...body }).catch(err => console.error('[Giveaway] Edit:', String(err)));
 
@@ -304,6 +316,63 @@ export async function claimPrize(i: Press, n: number): Promise<void> {
   if (p.winMessageId) await edit(p.channelId, p.winMessageId, winMessage(p));
 }
 
+// ── The Giveaways role ────────────────────────────────────────────────────────
+
+const ROLE_NAME = 'Giveaways';
+// Anybody can give themselves this role, so it may never be one that can do something in the server
+const POWERS = [1, 2, 3, 4, 5, 7, 13, 17, 22, 23, 24, 27, 28, 29, 30, 33, 34, 40].reduce((all, bit) => all | (1n << BigInt(bit)), 0n);
+interface Role { id: string; name: string; permissions?: string; position?: number; managed?: boolean }
+
+/** Finds the role, or makes it. */
+async function ensureRole(guildId: string, known: string): Promise<Role> {
+  const roles = await discord<Role[]>('GET', `/guilds/${guildId}/roles`);
+  const harmless = (role: Role) => !(BigInt(role.permissions ?? '0') & POWERS);
+  const mine = roles.find(x => x.id === known);
+  if (mine && !harmless(mine)) throw fail(`The ${mine.name} role can manage things in your server, and anybody can get it with a button. Take those permissions off that role first.`);
+  return mine ?? roles.find(x => x.name.toLowerCase() === ROLE_NAME.toLowerCase() && !x.managed && harmless(x))
+    ?? await discord<Role>('POST', `/guilds/${guildId}/roles`, { name: ROLE_NAME, permissions: '0', mentionable: false }).catch(err => {
+      if (err instanceof DiscordError && err.status === 403) throw fail('The bot needs the Manage Roles permission, to make the Giveaways role.');
+      throw err;
+    });
+}
+const roleCount = (guildId: string, role: string): Promise<number | null> =>
+  discord<Record<string, number>>('GET', `/guilds/${guildId}/roles/member-counts`).then(all => all[role] ?? 0, () => null);
+
+/** Puts the message with the button at the bottom of the channel. The old one goes, people keep the role. Changes `s`. */
+async function sendBell(s: State, guildId: string): Promise<void> {
+  const old = s.bell;
+  const sent = await discord<{ id: string }>('POST', `/channels/${s.channelId}/messages`, bellMessage(s, await roleCount(guildId, s.role)));
+  s.bell = { channelId: s.channelId, messageId: sent.id };
+  await save(s);
+  if (old) await discord('DELETE', `/channels/${old.channelId}/messages/${old.messageId}`).catch(err => { if (!(err instanceof DiscordError && err.status === 404)) console.error('[Giveaway] Old button:', String(err)); });
+}
+/** After a giveaway. A problem here never stops the giveaway itself. */
+async function bellAgain(s: State): Promise<void> {
+  if (!s.on || !s.role) return;
+  try { const { guild } = await findGuild(); if (guild) await sendBell(s, guild.id); }
+  catch (err) { console.error('[Giveaway] Button:', err); await tellOwner(`⚠️ The message where people get the Giveaways role could not be sent: ${(err as Error).message}`); }
+}
+
+/** The buttons: get the role, or stop. `roles` is what this person has right now. */
+export async function bell(i: Press, guildId: string, roles: string[], on: boolean): Promise<void> {
+  const s = await shown(), answer = on ? followUp : original;
+  if (!s.role) return void await answer(i, only(text('This is not available right now.')));
+  const stop = row(button(2, 'Stop pinging me', 'gw_bell_off'));
+  if (on && roles.includes(s.role)) return void await followUp(i, only(text('You already get pinged when a giveaway starts.'), stop));
+  try {
+    await patient(() => discord(on ? 'PUT' : 'DELETE', `/guilds/${guildId}/members/${i.user}/roles/${s.role}`));
+  } catch (err) {
+    console.error('[Giveaway] Role:', err);
+    await answer(i, only(text('❌ That did not work. Try again in a few minutes.')));
+    if (err instanceof DiscordError && err.status === 403) await tellOwner('⚠️ I can\'t give people the Giveaways role. In Server Settings, Roles, turn on Manage Roles for the bot and drag its role above Giveaways.');
+    if (err instanceof DiscordError && err.status === 404) await tellOwner('⚠️ The Giveaways role is gone. Press Save under Giveaways in the admin panel to make it again.');
+    return;
+  }
+  await answer(i, only(...(on ? [text('🔔 **Done.** You\'ll be pinged when a giveaway starts.'), stop] : [text('You won\'t be pinged for giveaways anymore.')])));
+  const count = await roleCount(guildId, s.role);
+  if (s.bell && count !== null) await edit(s.bell.channelId, s.bell.messageId, bellMessage(s, count));
+}
+
 // ── Starting and ending ───────────────────────────────────────────────────────
 
 /** A channel only admins and the bot can see. */
@@ -319,7 +388,8 @@ async function ensureLog(guildId: string, logId: string): Promise<string> {
   return made.id;
 }
 
-/** Changes `s`. Saved before posting: when something breaks in between, missing a post is better than pinging everyone twice. */
+const MAY_PING = 'In Discord, open Server Settings, Roles, the bot\'s role, and turn on "Mention @everyone, @here, and All Roles".';
+/** Changes `s`. Saved before posting: when something breaks in between, missing a post is better than pinging people twice. */
 async function start(s: State, now: number): Promise<void> {
   const { guild } = await findGuild();
   const pick = choose(s, await launchItems(true));
@@ -327,20 +397,23 @@ async function start(s: State, now: number): Promise<void> {
   const before = structuredClone(s);
   const { kind, item } = pick;
   s.logId = await ensureLog(guild.id, s.logId);
-  const p: Prize = { n: s.n + 1, kind, id: item.id, name: cleanName(item.fullName), price: money(item.amount, item.currency), channelId: s.channelId, messageId: '', ends: new Date(nextFriday(now + 2 * DAY)).toISOString() };
+  // Without the role the giveaway still starts, and nobody is pinged
+  const role = await ensureRole(guild.id, s.role).then(x => x.id, async err => { await tellOwner(`⚠️ This week's giveaway started without a ping: ${(err as Error).message}`); return ''; });
+  if (role) s.role = role;
+  const p: Prize = { n: s.n + 1, kind, id: item.id, name: cleanName(item.fullName), price: money(item.amount, item.currency), channelId: s.channelId, messageId: '', ends: new Date(nextFriday(now + 2 * DAY)).toISOString(), role };
   const turn = s.used[kind].filter(id => id !== item.id);
   const everything = (await launchItems()).filter(i => fits(s, kind, i));
   Object.assign(s, { n: p.n, current: p, nextAt: p.ends, skip: 0, next: kind === 'script' ? 'mlo' : 'script', used: { ...s.used, [kind]: everything.every(i => i.id === item.id || turn.includes(i.id)) ? [item.id] : [...turn, item.id] } });
   await save(s);
   try {
-    const sent = await discord<{ id: string; mention_everyone?: boolean }>('POST', `/channels/${p.channelId}/messages`, { ...openMessage(p, 0), allowed_mentions: { parse: ['everyone'] }, nonce: `giveaway-${p.n}`, enforce_nonce: true });
+    const sent = await discord<{ id: string; mention_roles?: string[] }>('POST', `/channels/${p.channelId}/messages`, { ...openMessage(p, 0), allowed_mentions: { roles: role ? [role] : [] }, nonce: `giveaway-${p.n}`, enforce_nonce: true });
     p.messageId = sent.id;
     await save(s);
-    if (!sent.mention_everyone) await tellOwner(`⚠️ The giveaway started in <#${p.channelId}>, but ${NO_PING[0].toLowerCase()}${NO_PING.slice(1)}`);
+    if (role && !sent.mention_roles?.includes(role)) await tellOwner(`⚠️ The giveaway started in <#${p.channelId}>, but nobody was pinged. ${MAY_PING}`);
   } catch (err) {
     console.error('[Giveaway] Start:', err);
     if (!(err instanceof DiscordError && err.status >= 400 && err.status < 500)) return; // not sure it arrived: the next check looks for it
-    Object.assign(s, before, { logId: s.logId });
+    Object.assign(s, before, { logId: s.logId, role: s.role });
     await save(s);
     await tellOwner(`❌ The giveaway could not be posted in <#${p.channelId}>: ${err.message}. Give the bot View Channel, Send Messages and Embed Links there. I'll keep trying until 10 PM.`);
     throw err;
@@ -415,6 +488,7 @@ async function tick(): Promise<void> {
     return;
   }
   const s = await load();
+  const before = s.current?.n;
   if (s.current && !s.current.messageId) await findLost(s);
   if (s.current && Date.now() >= new Date(s.current.ends).getTime()) {
     // Somebody may have pressed in the last second
@@ -426,6 +500,7 @@ async function tick(): Promise<void> {
     if (Date.now() - new Date(s.nextAt).getTime() > LATE) { s.nextAt = new Date(nextFriday(Date.now())).toISOString(); await save(s); }
     else await start(s, Date.now());
   }
+  if (s.current?.n !== before) await bellAgain(s);
 }
 
 // ── Admin panel ───────────────────────────────────────────────────────────────
@@ -443,6 +518,8 @@ export async function giveawayPanel() {
   const url = (p: Prize) => `https://discord.com/channels/${guild?.id}/${p.channelId}/${p.messageId}`;
   const names = await Promise.all(s.past.slice(-4).map(async p => (p.winners.length ? discord<{ username: string }>('GET', `/users/${p.winners.at(-1)}`).then(u => u.username, () => 'someone') : '')));
   return {
+    pinged: s.role && guild ? await roleCount(guild.id, s.role) : null,
+    bell: s.bell && `https://discord.com/channels/${guild?.id}/${s.bell.channelId}/${s.bell.messageId}`,
     settings: { on: s.on, channelId: s.channelId, scriptMin: s.scriptMin, scriptMax: s.scriptMax, mloMax: s.mloMax } satisfies GiveawaySettings,
     scripts: items.filter(i => fits(s, 'script', i)).length, mlos: items.filter(i => fits(s, 'mlo', i)).length,
     current: s.current && { name: s.current.name, kind: word(s.current.kind), ends: s.current.ends, entered, link: url(s.current) },
@@ -456,7 +533,12 @@ export async function saveGiveaways(w: GiveawaySettings): Promise<string | undef
   const s = await load();
   const turnedOn = w.on && !s.on;
   Object.assign(s, w);
-  if (!w.on) return void await save(s);
+  if (!w.on) {
+    // Nobody should sign up for something that isn't coming
+    if (s.bell) await discord('DELETE', `/channels/${s.bell.channelId}/messages/${s.bell.messageId}`).catch(err => console.error('[Giveaway] Button:', String(err)));
+    s.bell = null;
+    return void await save(s);
+  }
   const { guild } = await findGuild();
   if (!guild) throw fail('The bot is not in your server.');
   const pick = choose(s, await launchItems());
@@ -464,10 +546,21 @@ export async function saveGiveaways(w: GiveawaySettings): Promise<string | undef
   const warnings: string[] = [];
   await letBotPost(w.channelId).catch(err => { console.error('[Giveaway] Access:', String(err)); warnings.push('The bot could not check its own permissions in that channel. Make sure it may send messages there.'); });
   s.logId = await ensureLog(guild.id, s.logId).catch(() => { throw fail('The bot needs the Manage Channels permission, to make a hidden channel where it keeps the entries.'); });
+  const role = await ensureRole(guild.id, s.role);
+  s.role = role.id;
   if (!s.current) { if (turnedOn || !s.nextAt) s.nextAt = new Date(nextFriday(Date.now())).toISOString(); } else s.nextAt = s.current.ends;
   await save(s);
+  // The same message stays when it's still there
+  const there = s.bell?.channelId === s.channelId && await discord('PATCH', `/channels/${s.bell.channelId}/messages/${s.bell.messageId}`, bellMessage(s, await roleCount(guild.id, s.role))).then(() => true, err => { if (err instanceof DiscordError && err.status === 404) return false; throw err; });
+  if (!there) await sendBell(s, guild.id);
   const rights = BigInt((await discord<{ id: string; permissions?: string }[]>('GET', '/users/@me/guilds')).find(g => g.id === guild.id)?.permissions ?? '0');
-  if (!(rights & ((1n << 3n) | (1n << 17n)))) warnings.push('The bot may not ping everyone yet. In Discord, open Server Settings, Roles, the bot\'s role, and turn on "Mention @everyone, @here, and All Roles".');
+  const boss = !!(rights & (1n << 3n));
+  if (!boss && !(rights & (1n << 17n))) warnings.push(`The bot may not ping the Giveaways role yet. ${MAY_PING}`);
+  if (!boss && !(rights & (1n << 28n))) warnings.push('The bot may not give people the Giveaways role yet. In Discord, open Server Settings, Roles, the bot\'s role, and turn on Manage Roles.');
+  const [me, roles] = await Promise.all([discord<{ id: string }>('GET', '/users/@me'), discord<Role[]>('GET', `/guilds/${guild.id}/roles`)]);
+  const mine = (await discord<{ roles?: string[] }>('GET', `/guilds/${guild.id}/members/${me.id}`)).roles ?? [];
+  const at = (ids: string[]) => Math.max(0, ...roles.filter(x => ids.includes(x.id)).map(x => x.position ?? 0));
+  if (at([s.role]) >= at(mine)) warnings.push('The bot can\'t give people the Giveaways role, because that role is above the bot. In Server Settings, Roles, drag the bot\'s role above Giveaways.');
   // A real prize code is made and removed again, so a problem shows up now and not when somebody won
   if (turnedOn) await createPrize(`${PRIZE}TEST-${Date.now().toString(36).toUpperCase()}`, pick.item.id, 'Test of the giveaways').then(id => deleteCoupon(id)).catch(err => { warnings.push(`The test prize code did not work: ${(err as Error).message}`); });
   return warnings.join(' ') || undefined;
@@ -479,11 +572,13 @@ export async function giveawayAction(action: 'start' | 'end' | 'skip' | 'reroll'
   if (action === 'start') {
     if (!s.on) throw fail('Turn the giveaways on first.');
     if (s.current) throw fail('There is one running already.');
-    return start(s, Date.now());
+    await start(s, Date.now());
+    return bellAgain(s);
   }
   if (action === 'end') {
     if (!s.current?.messageId) throw fail('There is no giveaway running.');
-    return finish(s);
+    await finish(s);
+    return bellAgain(s);
   }
   if (action === 'skip') { s.skip += 1; return save(s); }
   const p = s.past.find(x => x.n === n);

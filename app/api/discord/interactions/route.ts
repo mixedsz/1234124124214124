@@ -5,7 +5,7 @@ import {
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { answerAutoLaunch } from '@/lib/auto-launch';
 import { categoryCommand } from '@/lib/category-locks';
-import { claimPrize, claimRefused, enterGiveaway, giveawayOver, leaveGiveaway } from '@/lib/giveaway';
+import { bell, claimPrize, claimRefused, enterGiveaway, giveawayOver, leaveGiveaway } from '@/lib/giveaway';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
 import { scriptChoices, showcases } from '@/lib/launch';
@@ -28,7 +28,7 @@ interface Interaction {
   app_permissions?: string;
   message?: Parameters<typeof shownText>[0];
   user?: DiscordUser;
-  member?: { user: DiscordUser; permissions: string };
+  member?: { user: DiscordUser; permissions: string; roles?: string[] };
   data?: { name?: string; custom_id?: string; values?: string[]; components?: Field[]; options?: { name: string; value: string | boolean; focused?: boolean }[] };
 }
 
@@ -108,6 +108,10 @@ export async function POST(req: NextRequest) {
       if (no) return say(no);
       after(() => (claim ? claimPrize : kind === 'gw_in' ? enterGiveaway : leaveGiveaway)(press, Number(id)).catch(err => console.error('[Giveaway]', err)));
       return NextResponse.json(claim ? { type: 5, data: { flags: EPHEMERAL } } : { type: 6 });
+    }
+    if ((kind === 'gw_bell' || kind === 'gw_bell_off') && i.guild_id) {
+      after(() => bell({ app: i.application_id, token: i.token, user: user.id }, i.guild_id!, i.member?.roles ?? [], kind === 'gw_bell').catch(err => console.error('[Giveaway]', err)));
+      return NextResponse.json({ type: 6 });
     }
     // The videos of a launch, only for the person who pressed the button
     if (kind === 'showcase') {
