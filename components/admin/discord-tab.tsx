@@ -5,6 +5,7 @@ import { Hash, Megaphone } from 'lucide-react';
 import { BotEmbed, cleanEmbed, DEFAULT_EMBED } from '@/lib/bot-embed';
 import { newEmbed, newMessage } from '@/lib/message';
 import { MessagePreview } from './discord-message';
+import { NewVideoPosts } from './embeds-tab';
 import { NewChannel } from './new-channel';
 import { CategoryLocks } from './category-locks';
 import { Giveaways } from './giveaways';
@@ -24,7 +25,9 @@ type Message = { kind: 'ok' | 'error' | 'info'; text: string } | null;
 export const channelOptions = (groups: ChannelGroup[]): OptionGroup[] =>
   groups.map(g => ({ label: g.name, options: g.channels.map(c => ({ value: c.id, label: c.name, icon: c.news ? <Megaphone className="w-4 h-4" /> : <Hash className="w-4 h-4" /> })) }));
 
-export function DiscordBot() {
+export type DiscordSection = 'discord' | 'giveaways' | 'videos' | 'scripts-channel' | 'channels';
+/** Every Discord tool has its own page. They share this component, so switching between them keeps what was typed. */
+export function DiscordBot({ section }: { section: DiscordSection }) {
   const [server, setServer] = useState('');
   const { data, error, reload } = useLoad<BotData>(`/api/admin/bot${server ? `?guild=${server}` : ''}`);
   const [made, setMade] = useState(0);
@@ -67,6 +70,16 @@ export function DiscordBot() {
 
   const set = (patch: Partial<BotEmbed>) => setEmbed(e => ({ ...e, ...patch }));
   const channels = channelOptions(data.groups);
+
+  if (section === 'giveaways') return <Giveaways channels={channels} />;
+  if (section === 'videos') return <NewVideoPosts groups={channels} />;
+  if (section === 'scripts-channel') return <ScriptsChannel channels={channels} reviewsChannel={data.config?.channelId ?? ''} />;
+  if (section === 'channels') return (
+    <div className="grid 2xl:grid-cols-2 gap-6 items-start">
+      <NewChannel key={`new-${data.guild.id}`} guild={data.guild.id} onMade={() => setMade(n => n + 1)} />
+      <CategoryLocks key={`${data.guild.id}-${made}`} guild={data.guild.id} />
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -127,10 +140,6 @@ export function DiscordBot() {
         </div>
       </Card>
 
-      <ScriptsChannel channels={channels} reviewsChannel={data.config?.channelId ?? ''} />
-      <Giveaways channels={channels} />
-      <NewChannel key={`new-${data.guild.id}`} guild={data.guild.id} onMade={() => setMade(n => n + 1)} />
-      <CategoryLocks key={`${data.guild.id}-${made}`} guild={data.guild.id} />
       <p className="text-sm text-neutral-500 leading-relaxed">Discord shows the bot as offline because it runs on your website and only wakes up when it&apos;s used. That&apos;s normal. Wrong server? <a href={data.invite} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Add the bot to another one</a>, then refresh this page.</p>
     </div>
   );

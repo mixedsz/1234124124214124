@@ -323,7 +323,7 @@ async function ensureLog(guildId: string, logId: string): Promise<string> {
 async function start(s: State, now: number): Promise<void> {
   const { guild } = await findGuild();
   const pick = choose(s, await launchItems(true));
-  if (!guild || !pick) { await tellOwner('🎉 This week\'s giveaway did not start, because nothing in the store fits the prices you set. Change them in the admin panel under Discord bot, Giveaways.'); s.nextAt = new Date(nextFriday(now)).toISOString(); return save(s); }
+  if (!guild || !pick) { await tellOwner('🎉 This week\'s giveaway did not start, because nothing in the store fits the prices you set. Change them in the admin panel under Giveaways.'); s.nextAt = new Date(nextFriday(now)).toISOString(); return save(s); }
   const before = structuredClone(s);
   const { kind, item } = pick;
   s.logId = await ensureLog(guild.id, s.logId);

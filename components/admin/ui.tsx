@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactNode, useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, Loader2 } from 'lucide-react';
 
 export async function api<T>(url: string, body?: unknown, method?: string): Promise<T> {
   let res: Response;
@@ -70,6 +70,21 @@ export function Card({ title, action, children, className = '' }: { title?: stri
         </div>
       )}
       {children}
+    </section>
+  );
+}
+
+/** A part of a long form that stays out of the way until it's needed. `now` says what is in it while it's closed. */
+export function Fold({ title, now, children }: { title: string; now: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="rounded-2xl border border-neutral-800 bg-neutral-900">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="w-full flex items-center gap-3 px-5 py-4 text-left rounded-2xl hover:bg-neutral-800/50 transition">
+        <span className="text-white font-bold">{title}</span>
+        <span className="ml-auto text-sm text-neutral-400 truncate">{now}</span>
+        <ChevronDown className={`w-4 h-4 flex-shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div className="px-5 pb-5">{children}</div>}
     </section>
   );
 }

@@ -14,7 +14,7 @@ import { channelOptions, type BotData } from './discord-tab';
 import { emojiUrl, MessagePreview, type Names, type Role } from './discord-message';
 import { pictureData, uploadPicture } from './picture';
 import { Select } from './select';
-import { api, Button, Card, inputClass, Loading, Notice, useLoad } from './ui';
+import { api, Button, Card, Fold, inputClass, Loading, Notice, useLoad } from './ui';
 
 const SAVED = 'flake-embed-draft';
 type Note = { kind: 'ok' | 'error' | 'info'; text: ReactNode } | null;
@@ -49,7 +49,7 @@ export function EmbedSender() {
   const names: Names = useMemo(() => ({ emojis: extras?.emojis, roles: extras?.roles, channels: bot?.groups.flatMap(g => g.channels) }), [extras, bot]);
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!bot) return <Loading />;
-  if (!bot.guild) return <Notice kind="info">Add the bot to your Discord server first. The button for that is under Discord bot.</Notice>;
+  if (!bot.guild) return <Notice kind="info">Add the bot to your Discord server first. The button for that is under Review message.</Notice>;
 
   const change = (next: MessageDraft) => { setDraft(next); setAsking(false); setNote(null); };
   const set = (patch: Partial<MessageDraft>) => change({ ...draft, ...patch });
@@ -86,16 +86,15 @@ export function EmbedSender() {
           {tool === 'copy' && (extras ? <CopyScreenshot ai={extras.ai} emojis={emojis} onDone={(d, pictures) => fill(d, `Copied from your screenshot. Check it against the original${pictures.length ? `, and add the pictures yourself: ${pictures.join(', ')}` : ''}.`)} /> : <Loading />)}
           {tool === 'open' && <OpenMessage onDone={(d, target) => fill(d, target ? 'Opened. Sending now changes that message.' : 'Copied from that message. Sending posts a new one from your bot.', target)} />}
         </Card>
-        <NewVideos groups={channelOptions(bot.groups)} codes={codes.data} codesError={codes.error} onSaved={codes.reload} />
         {extrasError && <Notice kind="info">Your server&apos;s emojis could not be loaded right now. Everything else works. Refresh the page in a minute to get them back.</Notice>}
 
-        <Card title="Text above the embeds">
+        <Fold title="Text above the embed" now={draft.content.trim() || 'None'}>
           <TextBox label="Message text" hideLabel lines={3} max={LIMITS.content} value={draft.content} onChange={content => set({ content })} emojis={emojis} placeholder="Optional" />
           <label className="flex gap-3 text-sm cursor-pointer mt-4">
             <input type="checkbox" className="mt-0.5 w-4 h-4 accent-blue-600" checked={draft.ping} onChange={e => set({ ping: e.target.checked })} />
             <span><span className="text-white font-medium">Notify the people and roles mentioned here</span><span className="block text-neutral-500 mt-0.5">When this is off, @everyone and roles show up but nobody gets a notification.</span></span>
           </label>
-        </Card>
+        </Fold>
 
         {draft.embeds.map((e, i) => (
           <EmbedEditor key={i} embed={e} number={i + 1} count={draft.embeds.length} emojis={emojis} onChange={patch => setEmbed(i, patch)} onMove={by => move(i, by)}
@@ -107,13 +106,13 @@ export function EmbedSender() {
           <span className="text-xs text-neutral-500">{draft.embeds.length} of {LIMITS.embeds} embeds, {messageLength(draft).toLocaleString()} of {LIMITS.total.toLocaleString()} characters</span>
         </div>
 
-        <Card title={hidesVideo(draft) ? 'Videos behind the button' : 'Video under the message'}>
+        <Fold title={hidesVideo(draft) ? 'Videos behind the button' : 'Video under the message'} now={draft.video ? 'Added' : 'None'}>
           <input aria-label="YouTube link" className={inputClass} placeholder="YouTube link (optional)" value={draft.video} onChange={e => set({ video: e.target.value.trimStart() })} />
           {draft.video && <div className="mt-3"><TextBox label={hidesVideo(draft) ? 'Text on the button' : 'Text above the video'} max={hidesVideo(draft) ? LIMITS.button : 1500} value={draft.videoText} onChange={videoText => set({ videoText })} emojis={emojis} placeholder="Watch the showcase" /></div>}
           <p className="text-xs text-neutral-500 mt-1.5">{hidesVideo(draft) ? 'Shown only to the person who presses the button. Put a space between two links.' : 'Sent as its own message right after this one, so people can play it inside Discord.'}</p>
-        </Card>
+        </Fold>
 
-        <Card title="Discount code">
+        <Fold title="Discount code" now={codeIn(draft) || 'None'}>
           {codes.error ? <Notice kind="error">{codes.error}</Notice> : !codes.data ? <Loading /> : (() => {
             const now = codeIn(draft), list = codes.data.codes;
             return <>
@@ -122,9 +121,9 @@ export function EmbedSender() {
               <p className="text-xs text-neutral-500 mt-1.5">{!draft.embeds.length ? 'Add an embed first.' : list.length ? 'Adds a small line with the code and its discount at the bottom. In the Sale template it changes the title and the text.' : 'You have no active codes. Make one under Discounts.'}</p>
             </>;
           })()}
-        </Card>
+        </Fold>
 
-        <Card title="Link buttons">
+        <Fold title="Link buttons" now={draft.buttons.length ? draft.buttons.map(b => b.label || 'No text yet').join(', ') : 'None'}>
           <div className="space-y-3">
             {draft.buttons.map((b, i) => (
               <div key={i} className="flex gap-2">
@@ -135,7 +134,7 @@ export function EmbedSender() {
             ))}
             <Button disabled={draft.buttons.length >= LIMITS.buttons} onClick={() => set({ buttons: [...draft.buttons, { label: '', url: '' }] })}><Plus className="w-4 h-4" /> Add button</Button>
           </div>
-        </Card>
+        </Fold>
       </div>
 
       <div className="xl:sticky xl:top-20 space-y-5 min-w-0 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto docs-scrollbar">
@@ -163,6 +162,11 @@ export function EmbedSender() {
 }
 
 // ── The post that goes out by itself ──────────────────────────────────────────
+
+export function NewVideoPosts({ groups }: { groups: ReturnType<typeof channelOptions> }) {
+  const codes = useLoad<Codes>('/api/admin/coupons');
+  return <div className="max-w-3xl"><NewVideos groups={groups} codes={codes.data} codesError={codes.error} onSaved={codes.reload} /></div>;
+}
 
 function NewVideos({ groups, codes, codesError, onSaved }: { groups: ReturnType<typeof channelOptions>; codes: Codes | null; codesError: string; onSaved: () => Promise<void> }) {
   const { data, error, reload } = useLoad<{ on: boolean; channelId: string }>('/api/admin/auto-launch');
