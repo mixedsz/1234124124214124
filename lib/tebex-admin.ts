@@ -47,6 +47,8 @@ export interface NewCoupon {
   /** Uses per customer. Empty = unlimited */
   perCustomer?: number;
   subscriptions?: boolean;
+  /** Only for this product. Empty = the whole basket */
+  product?: number;
   note?: string;
 }
 
@@ -82,8 +84,8 @@ const postCoupon = (c: NewCoupon) => {
   const today = new Date().toISOString().slice(0, 10);
   return tebexAdmin<unknown>('POST', '/coupons', {
     code: c.code,
-    effective_on: 'basket',
-    packages: [],
+    effective_on: c.product ? 'package' : 'basket',
+    packages: c.product ? [c.product] : [],
     categories: [],
     discount_type: c.type,
     discount_amount: c.type === 'amount' ? c.value : 0,
@@ -100,6 +102,39 @@ const postCoupon = (c: NewCoupon) => {
     note: c.note ?? 'Created in the website admin panel',
   });
 };
+
+/** Every prize code starts with this, so they never end up in a post. */
+export const PRIZE = 'WIN-';
+
+/** A code that makes one product free, once. Making the same one again changes nothing. Returns its Tebex number. */
+const making = new Map<string, Promise<number>>();
+export function createPrize(code: string, productId: number, note: string): Promise<number> {
+  const now = making.get(code) ?? makePrize(code, productId, note).finally(() => making.delete(code));
+  making.set(code, now);
+  return now;
+}
+async function makePrize(code: string, productId: number, note: string): Promise<number> {
+  const find = async () => {
+    // Two servers can make it at the same moment. The oldest stays, so it is never worth two products
+    const [first, ...extra] = (await listCoupons()).filter(c => c.code?.toUpperCase() === code).sort((a, b) => a.id - b.id);
+    for (const c of extra) await deleteCoupon(c.id);
+    return first;
+  };
+  let made = await find();
+  if (!made) {
+    const error = await postCoupon({ code, type: 'percentage', value: 100, uses: 1, expires: new Date(Date.now() + 30 * 86_400_000), note, product: productId }).then(() => null, err => err as Error);
+    made = await find(); // also when it failed: a second press can have made it first
+    if (!made) throw error ?? new Error('Tebex accepted the code, but it is not in your coupon list.');
+  }
+  // A free code for the whole store would be a disaster, so the limits are read back
+  const packages = Array.isArray(made.effective?.packages) ? made.effective.packages.map(Number) : [];
+  const once = ![true, 1, '1', 'true'].includes(made.expire?.redeem_unlimited as never);
+  if (Number(made.discount?.percentage) !== 100 || packages.length !== 1 || packages[0] !== productId || !once) {
+    await deleteCoupon(made.id);
+    throw new Error('Tebex did not limit the code to one product and one use, so it was removed again.');
+  }
+  return made.id;
+}
 
 export const deleteCoupon = (id: number) => tebexAdmin<void>('DELETE', `/coupons/${id}`);
 

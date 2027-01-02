@@ -7,6 +7,7 @@ import { newEmbed, newMessage } from '@/lib/message';
 import { MessagePreview } from './discord-message';
 import { NewChannel } from './new-channel';
 import { CategoryLocks } from './category-locks';
+import { Giveaways } from './giveaways';
 import { ScriptsChannel } from './scripts-channel';
 import { OptionGroup, Select } from './select';
 import { api, Button, Card, Field, inputClass, Loading, Notice, useLoad } from './ui';
@@ -127,6 +128,7 @@ export function DiscordBot() {
       </Card>
 
       <ScriptsChannel channels={channels} reviewsChannel={data.config?.channelId ?? ''} />
+      <Giveaways channels={channels} />
       <NewChannel key={`new-${data.guild.id}`} guild={data.guild.id} onMade={() => setMade(n => n + 1)} />
       <CategoryLocks key={`${data.guild.id}-${made}`} guild={data.guild.id} />
       <p className="text-sm text-neutral-500 leading-relaxed">Discord shows the bot as offline because it runs on your website and only wakes up when it&apos;s used. That&apos;s normal. Wrong server? <a href={data.invite} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Add the bot to another one</a>, then refresh this page.</p>

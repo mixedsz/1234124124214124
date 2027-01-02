@@ -2,7 +2,7 @@ import 'server-only';
 import type { ActiveCode } from '@/lib/code-text';
 import { activeOffer } from '@/lib/holiday-sync';
 import { cachedJson, writeJson } from '@/lib/store';
-import { listCoupons, type Coupon } from '@/lib/tebex-admin';
+import { listCoupons, PRIZE, type Coupon } from '@/lib/tebex-admin';
 
 // The discount codes that work in the store right now, and which one goes under new launch posts.
 
@@ -20,7 +20,7 @@ function readCoupon(c: Coupon, currency: string, now: number): Found | null {
   const d = c.discount ?? {}, x = c.expire ?? {};
   const percent = Number(d.percentage) || 0, amount = Number(d.value) || 0;
   const isPercent = d.type ? d.type === 'percentage' : percent > 0;
-  if (!c.code || !(isPercent ? percent : amount) || c.username) return null; // made for one customer: never for everyone
+  if (!c.code || !(isPercent ? percent : amount) || c.username || c.code.toUpperCase().startsWith(PRIZE)) return null; // made for one customer: never for everyone
   const ends = yes(x.expire_never) ? 0 : time(x.date);
   const uses = x.redeem_unlimited === undefined || yes(x.redeem_unlimited) ? Infinity : Number(x.limit ?? Infinity);
   if ((ends && ends <= now) || uses <= 0 || time(c.start_date) > now) return null;

@@ -50,7 +50,7 @@ async function findChannel(wanted?: string): Promise<Channel | null> {
 }
 
 const tellOwner = (content: string) => dmOwner({ content });
-async function dmOwner(message: object): Promise<boolean> {
+export async function dmOwner(message: object): Promise<boolean> {
   return discord<{ id: string }>('POST', '/users/@me/channels', { recipient_id: OWNER_DISCORD_ID })
     .then(dm => discord('POST', `/channels/${dm.id}/messages`, { ...message, allowed_mentions: { parse: [] } }))
     .then(() => true, err => { console.error('[Auto launch] DM:', err); return false; });

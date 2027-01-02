@@ -196,7 +196,7 @@ async function withPictures(shop: Shop, emojis?: Record<string, Emoji>): Promise
 const VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n, ATTACH = 1n << 15n, HISTORY = 1n << 16n;
 
 /** Channels only staff can type in also stop the bot, so it asks for its own exception there. */
-async function letBotPost(channelId: string) {
+export async function letBotPost(channelId: string) {
   const [me, channel] = await Promise.all([
     discord<{ id: string }>('GET', '/users/@me'),
     discord<{ permission_overwrites?: { id: string; allow: string; deny: string }[] }>('GET', `/channels/${channelId}`),

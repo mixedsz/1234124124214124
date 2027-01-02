@@ -83,6 +83,10 @@ async function photoOf(item: LaunchItem): Promise<string | null> {
   }
   return null;
 }
+/** The product's own picture, or else a picture from its trailer. */
+export async function giveawayPhoto(item: LaunchItem): Promise<string | null> {
+  return (await photoOf(item)) ?? still(youtubeId((await launchVideos([item]))[item.id]));
+}
 const colorOf = (i: LaunchItem) => (i.mlo ? '#1f66ff' : COLORS[i.group]);
 
 /** What was typed for a banner. It travels in the picture's address, signed, so nobody else can put words on Flake's banner. */

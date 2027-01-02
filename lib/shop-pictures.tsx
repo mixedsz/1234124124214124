@@ -201,3 +201,32 @@ export async function drawDrop(title: string, items: DropPicture[]): Promise<Buf
       ))}
     </div>, w, h, fonts);
 }
+
+export interface GiveawayPicture { top: string; name: string; line: string; icon: IconName; photo: string | null; dim: boolean }
+
+/** The banner of a weekly giveaway: the words on the left, the product on the right. */
+export async function drawGiveaway(p: GiveawayPicture): Promise<Buffer> {
+  const { fonts, logo } = await loadAssets();
+  const w = 1200, h = 480, dark = '#0a1020', room = 480;
+  const words = p.name.split(' ');
+  const lines = (s: number) => words.reduce((l: string[], x) => { const last = l[l.length - 1]; const next = last ? `${last} ${x}` : x; if (last !== undefined && widthOf(next) * 1.22 * s <= room) l[l.length - 1] = next; else l.push(x); return l; }, []);
+  let size = Math.floor(Math.min(60, ...words.map(x => room / (widthOf(x) * 1.22))));
+  while (size > 38 && lines(size).length > 2) size -= 2;
+  const panel = `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path d="M0 0H655L535 ${h}H0Z" fill="#1f5cff"/><path d="M0 0H643L523 ${h}H0Z" fill="${dark}"/></svg>`).toString('base64')}`;
+  return draw(
+    <div style={{ width: w, height: h, display: 'flex', position: 'relative', fontFamily: 'Archivo', color: '#fff', backgroundColor: p.photo ? dark : '#17306f' }}>
+      {p.photo
+        ? <img src={p.photo} width={853} height={h} style={{ position: 'absolute', left: w - 853 + 40, top: 0, objectFit: 'cover' }} />
+        : <div style={{ position: 'absolute', left: 770, top: 95, display: 'flex' }}><Icon name={p.icon} size={290} /></div>}
+      {p.dim && <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, display: 'flex', backgroundColor: 'rgba(10,16,32,0.66)' }} />}
+      <img src={panel} width={w} height={h} style={{ position: 'absolute', left: 0, top: 0 }} />
+      <div style={{ position: 'absolute', left: 54, top: 0, height: h, width: 560, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 32 }}>
+          <img src={logo} width={49} height={36} /><div style={{ display: 'flex', marginLeft: 14, fontWeight: 600, fontSize: 24, letterSpacing: 3 }}>FLAKE DEVELOPMENT</div>
+        </div>
+        <div style={{ display: 'flex', fontWeight: 500, fontSize: 28, color: '#8fb2ff', marginBottom: 10 }}>{p.top}</div>
+        {lines(size).map((l, i) => <div key={i} style={{ display: 'flex', fontFamily: 'Wide', fontWeight: 800, letterSpacing: -1.5, fontSize: size, lineHeight: 1.06, whiteSpace: 'nowrap' }}>{l}</div>)}
+        <div style={{ display: 'flex', fontWeight: 500, fontSize: 27, color: '#cfdaf3', marginTop: 18 }}>{p.line}</div>
+      </div>
+    </div>, w, h, fonts);
+}

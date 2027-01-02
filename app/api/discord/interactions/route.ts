@@ -5,6 +5,7 @@ import {
 import { OWNER_DISCORD_ID } from '@/lib/admin-auth';
 import { answerAutoLaunch } from '@/lib/auto-launch';
 import { categoryCommand } from '@/lib/category-locks';
+import { claimPrize, claimRefused, enterGiveaway, giveawayOver, leaveGiveaway } from '@/lib/giveaway';
 import { lookUpCustomer } from '@/lib/lookup';
 import { deleteReview } from '@/lib/reviews';
 import { scriptChoices, showcases } from '@/lib/launch';
@@ -100,6 +101,14 @@ export async function POST(req: NextRequest) {
     const [kind, id] = (i.data?.custom_id ?? '').split(':');
     if (kind === 'shop_pick') return showScript(i, Number(i.data?.values?.[0]), false);
     if (kind === 'shop_next') return showScript(i, Number(id), true);
+    if (kind === 'gw_in' || kind === 'gw_out' || kind === 'gw_claim') {
+      const press = { app: i.application_id, token: i.token, user: user.id };
+      const claim = kind === 'gw_claim';
+      const no = await (claim ? claimRefused(user.id, Number(id)) : giveawayOver(Number(id))).catch(() => 'Something went wrong. Try again in a moment.');
+      if (no) return say(no);
+      after(() => (claim ? claimPrize : kind === 'gw_in' ? enterGiveaway : leaveGiveaway)(press, Number(id)).catch(err => console.error('[Giveaway]', err)));
+      return NextResponse.json(claim ? { type: 5, data: { flags: EPHEMERAL } } : { type: 6 });
+    }
     // The videos of a launch, only for the person who pressed the button
     if (kind === 'showcase') {
       const videos = (id ?? '').split(',').filter(v => /^[\w-]{11}$/.test(v)).slice(0, 3);
