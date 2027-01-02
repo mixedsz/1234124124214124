@@ -3,15 +3,21 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  images: {
-    formats: ['image/avif', 'image/webp'],
-    remotePatterns: [
-      { protocol: 'https', hostname: '**.tebex.io' },
-      { protocol: 'https', hostname: '**.cfx-services.net' },
-      { protocol: 'https', hostname: 'forum.cfx.re' },
-      { protocol: 'https', hostname: 'cdn.discordapp.com' },
-      { protocol: 'https', hostname: 'dunb17ur4ymx4.cloudfront.net' },
-    ],
+  // Nothing uses Next's picture resizer, so it's off. Otherwise anyone could use up its free limit
+  images: { unoptimized: true },
+  poweredByHeader: false,
+  async headers() {
+    return [{
+      source: '/:path*',
+      headers: [
+        // No other website can show this one inside its own page and trick people into clicking
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+      ],
+    }];
   },
   async redirects() {
     return [

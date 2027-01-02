@@ -107,9 +107,9 @@ export async function requireOwner(req: NextRequest): Promise<NextResponse | nul
   }
   return null;
 }
-
-/** The older Discord bot authenticates to the website with this shared key. */
-export function hasBotKey(req: NextRequest): boolean {
-  const key = process.env.BLOB_WEBHOOK_PUBLIC_KEY;
-  return !!key && req.headers.get('authorization') === `Bearer ${key}`;
+ 
+/** An address on this website. Anything else becomes the homepage, so a link to us can never send somebody to another site. */
+export function ownUrl(to: unknown, origin: string): URL {
+  try { const url = new URL(String(to ?? '/'), origin); if (url.origin === origin && !url.username) return url; } catch { /* not an address */ }
+  return new URL('/', origin);
 }

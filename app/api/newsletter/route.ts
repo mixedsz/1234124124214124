@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { emailCode, newsletterCode, saveSignup } from '@/lib/newsletter';
+import { emailCode, ListFull, newsletterCode, saveSignup } from '@/lib/newsletter';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (tooMany(req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown')) return answer({ error: 'You signed up a few times already. Try again in an hour.' }, 429);
   try { await saveSignup(email); } catch (err) {
     console.error('[Newsletter] Save:', (err as Error).message);
-    return answer({ error: 'We couldn’t save your email. Try again in a minute.' }, 503);
+    return answer({ error: err instanceof ListFull ? 'Sign-ups are full for today. Please try again tomorrow.' : 'We couldn’t save your email. Try again in a minute.' }, 503);
   }
   const code = await newsletterCode().catch(err => { console.error('[Newsletter] Code:', (err as Error).message); return null; });
   if (!code) return answer({ ok: true });

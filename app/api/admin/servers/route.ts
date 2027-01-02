@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerIds, addServerId, removeServerId } from '@/lib/server-list';
-import { hasBotKey, requireOwner } from '@/lib/admin-auth';
+import { requireOwner } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
 async function authorized(req: NextRequest): Promise<boolean> {
-  return hasBotKey(req) || !(await requireOwner(req));
+  return !(await requireOwner(req));
 }
 
 export async function GET(req: NextRequest) {

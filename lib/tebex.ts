@@ -297,7 +297,6 @@ export async function addToBasket(
   }
 
   const url = `${TEBEX_API_BASE}/baskets/${ident}/packages`;
-  console.log('[Tebex:addToBasket] REQUEST', { url, body: JSON.stringify(body) });
 
   try {
     const response = await fetch(url, {
@@ -307,7 +306,6 @@ export async function addToBasket(
     });
 
     const responseText = await response.text();
-    console.log('[Tebex:addToBasket] RESPONSE', { status: response.status, body: responseText });
 
     if (!response.ok) {
       let errorJson: Record<string, unknown> = {};

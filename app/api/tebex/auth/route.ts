@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ownUrl } from '@/lib/admin-auth';
 
 const TEBEX_API_BASE = 'https://headless.tebex.io/api';
 const PUBLIC_TOKEN = process.env.NEXT_PUBLIC_TEBEX_PUBLIC_TOKEN;
 const PRIVATE_KEY = process.env.TEBEX_PRIVATE_KEY;
 
 export async function POST(request: NextRequest) {
-  const { basketIdent, returnUrl } = await request.json();
+  const { basketIdent, returnUrl } = await request.json().catch(() => ({}));
 
   if (!PRIVATE_KEY) {
     console.error('[Tebex Auth] Private key not configured');
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!basketIdent) {
+  if (typeof basketIdent !== 'string' || !/^[\w-]{8,80}$/.test(basketIdent)) {
     return NextResponse.json(
       { error: 'Basket ident required' },
       { status: 400 }
@@ -24,9 +25,8 @@ export async function POST(request: NextRequest) {
 
   try {
     // Use the accounts endpoint with private key header
-    const authUrl = `${TEBEX_API_BASE}/accounts/${PUBLIC_TOKEN}/baskets/${basketIdent}/auth?returnUrl=${encodeURIComponent(returnUrl)}`;
+    const authUrl = `${TEBEX_API_BASE}/accounts/${PUBLIC_TOKEN}/baskets/${basketIdent}/auth?returnUrl=${encodeURIComponent(ownUrl(returnUrl, request.nextUrl.origin).toString())}`;
     
-    console.log('[Tebex Auth] Requesting:', authUrl);
     
     const response = await fetch(authUrl, {
       method: 'GET',
@@ -46,7 +46,6 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await response.json();
-    console.log('[Tebex Auth] Full response:', JSON.stringify(data, null, 2));
     
     // The auth endpoint returns an array of auth providers like:
     // [{ "name": "FiveM", "url": "https://..." }]
@@ -60,12 +59,10 @@ export async function POST(request: NextRequest) {
     } else if (data && typeof data === 'object') {
       // Maybe it's a single object with url
       if (data.url) {
-        console.log('[Tebex Auth] Direct URL found:', data.url);
         return NextResponse.json({ url: data.url });
       }
     }
     
-    console.log('[Tebex Auth] Auth providers found:', authProviders.length);
     
     // Find the FiveM/CFX provider or use the first one
     let selectedUrl: string | null = null;
@@ -80,15 +77,12 @@ export async function POST(request: NextRequest) {
       
       if (fivemProvider && fivemProvider.url) {
         selectedUrl = fivemProvider.url;
-        console.log('[Tebex Auth] Found FiveM provider:', fivemProvider.name);
       } else if (authProviders[0]?.url) {
         // Use first available provider
         selectedUrl = authProviders[0].url;
-        console.log('[Tebex Auth] Using first provider:', authProviders[0].name);
       }
     }
     
-    console.log('[Tebex Auth] Selected URL:', selectedUrl ? 'Found' : 'Not found');
     
     if (!selectedUrl) {
       console.error('[Tebex Auth] No auth URL found in response');

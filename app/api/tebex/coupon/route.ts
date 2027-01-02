@@ -4,9 +4,9 @@ const TEBEX_API_BASE = 'https://headless.tebex.io/api';
 const PUBLIC_TOKEN = process.env.NEXT_PUBLIC_TEBEX_PUBLIC_TOKEN;
 
 export async function POST(request: NextRequest) {
-  const { ident, code, type } = await request.json();
+  const { ident, code, type } = await request.json().catch(() => ({}));
 
-  if (!ident || !code) {
+  if (typeof ident !== 'string' || !/^[\w-]{8,80}$/.test(ident) || typeof code !== 'string' || !code || code.length > 100) {
     return NextResponse.json({ error: 'Basket ident and code are required' }, { status: 400 });
   }
 

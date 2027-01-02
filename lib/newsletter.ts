@@ -8,9 +8,12 @@ import { createCoupon, listCoupons } from '@/lib/tebex-admin';
 //
 // Files in this store can be opened by anyone who knows their address, so an email address is never saved readable:
 // every signup is encrypted with a key only the server has. Signups are numbered per month (2026-12/1, /2 …). Finding the
-// next free number uses head(), which is free, so a signup costs one save. MAX keeps a flood of fake signups from
-// using up the store's monthly limit for the rest of the website.
-const MAX = 400;
+// next free number uses head(), which is free, so a signup costs one save. The store only allows 2,000 saves in 30 days, and a
+// flood of fake signups must never use those up. So the list can only grow this much: 15 on the first day of a month, and
+// 5 more for every day after that.
+const MAX = 165;
+const roomToday = () => 10 + 5 * new Date().getUTCDate();
+export class ListFull extends Error {}
 const FIRST_MONTH = '2026-12';
 export const NEWSLETTER_CODE = 'FLAKE10';
 export const NEWSLETTER_PERCENT = 10;
@@ -54,7 +57,7 @@ export async function saveSignup(email: string): Promise<void> {
   const month = thisMonth(), text = lock({ email, at: new Date().toISOString() } satisfies Signup);
   let n = (await countOf(month)) + 1;
   for (let attempt = 0; attempt < 4; attempt++, n++) {
-    if (n > MAX) throw new Error('The newsletter list is full for this month');
+    if (n > roomToday()) throw new ListFull('The newsletter has no room for more signups today');
     try {
       await put(file(month, n), text, { access: 'public', addRandomSuffix: false, allowOverwrite: false, contentType: 'text/plain', abortSignal: wait() });
       return;

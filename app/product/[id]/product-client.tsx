@@ -277,7 +277,6 @@ export default function ProductClientPage({ initialPackage }: { initialPackage?:
       // Pass discord_id under the exact variable identifier Tebex expects
       if (discordLinked && discordId && discordVarIdentifier) {
         varData[discordVarIdentifier] = discordId;
-        console.log('[ProductPage] Passing discord variable:', discordVarIdentifier, '=', discordId);
       } else if (discordLinked && discordId) {
         varData.discord_id = discordId;
       }

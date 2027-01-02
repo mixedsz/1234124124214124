@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractVideoId, readShowcaseVideo, writeShowcaseVideo } from '@/lib/showcase-video';
-import { hasBotKey, requireOwner } from '@/lib/admin-auth';
+import { requireOwner } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,13 +10,12 @@ export async function GET() {
   return NextResponse.json(video);
 }
 
-// POST /api/showcase-video — Discord bot calls this to update the video
+// POST /api/showcase-video — changes the video
 // Body: { videoUrl: string, title?: string }
-// Auth: the logged-in owner, or Authorization: Bearer <BLOB_WEBHOOK_PUBLIC_KEY>
+// Only for the logged-in owner
 export async function POST(request: NextRequest) {
-  if (!hasBotKey(request) && (await requireOwner(request))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = await requireOwner(request);
+  if (denied) return denied;
 
   let body: { videoUrl?: string | null; title?: string };
   try { body = await request.json(); }
